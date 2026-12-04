@@ -648,6 +648,416 @@ document.addEventListener("DOMContentLoaded", function () {
 <script src="{% static 'js/fanz-lightbox.js' %}?v=43" defer></script>
 
 {% block extra_js %}{% endblock %}
+
+<script id="fanz-youtube-handler">
+(function () {
+    "use strict";
+
+    const containers = Array.from(
+        document.querySelectorAll(".fanz-youtube-media")
+    );
+
+    if (!containers.length) return;
+
+    const players = new Map();
+    const visibility = new Map();
+    const attempted = new Set();
+
+    let active = null;
+    let stopping = null;
+    let apiPromise = null;
+
+    function visiblePlayer(entry) {
+        if (!entry || !entry.iframe) return false;
+
+        const rect = entry.iframe.getBoundingClientRect();
+
+        if (rect.width < 200 || rect.height < 200) {
+            return false;
+        }
+
+        const width = Math.max(
+            0,
+            Math.min(rect.right, window.innerWidth)
+                - Math.max(rect.left, 0)
+        );
+
+        const height = Math.max(
+            0,
+            Math.min(rect.bottom, window.innerHeight)
+                - Math.max(rect.top, 0)
+        );
+
+        return (
+            width * height / (rect.width * rect.height)
+        ) > 0.5
+            && (visibility.get(entry.iframe) || 0) > 0.5;
+    }
+
+    const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    function loadAPI() {
+        if (window.YT && window.YT.Player) {
+            return Promise.resolve();
+        }
+
+        if (apiPromise) return apiPromise;
+
+        apiPromise = new Promise(function (resolve, reject) {
+            const previous = window.onYouTubeIframeAPIReady;
+
+            window.onYouTubeIframeAPIReady = function () {
+                resolve();
+
+                if (typeof previous === "function") {
+                    previous();
+                }
+            };
+
+            const script = document.createElement("script");
+
+            script.src = "https://www.youtube.com/iframe_api";
+            script.async = true;
+            script.onerror = reject;
+
+            document.head.appendChild(script);
+        });
+
+        return apiPromise;
+    }
+
+    function pause(entry) {
+        if (!entry || !entry.ready) return;
+
+        try {
+            if (active === entry) stopping = entry;
+            entry.player.pauseVideo();
+        } catch (_) {
+            // Fail closed: do not start another automatic player.
+        }
+    }
+
+    function activate(entry, automatic) {
+        if (!entry.ready || document.hidden) return;
+
+        if (
+            automatic &&
+            (reducedMotion || !visiblePlayer(entry))
+        ) return;
+
+        if (stopping) return;
+
+        if (active && active !== entry) {
+            pause(active);
+            return;
+        }
+
+        active = entry;
+        entry.started = true;
+
+        if (automatic) {
+            entry.player.mute();
+        }
+
+        entry.player.playVideo();
+    }
+
+    async function createPlayer(container, automatic) {
+        if (players.has(container)) {
+            const entry = players.get(container);
+
+            if (!automatic) activate(entry, false);
+
+            return;
+        }
+
+        const button = container.querySelector(
+            ".fanz-youtube-load"
+        );
+
+        const target = container.querySelector(
+            ".fanz-youtube-player"
+        );
+
+        if (!button || !target) return;
+
+        let url;
+
+        try {
+            url = new URL(button.dataset.youtubeSrc);
+        } catch (_) {
+            return;
+        }
+
+        if (
+            url.origin !== "https://www.youtube-nocookie.com"
+            || url.username
+            || url.password
+        ) return;
+
+        const validVideo =
+            /^\/embed\/[A-Za-z0-9_-]{11}$/.test(url.pathname);
+
+        const validPlaylist =
+            (url.pathname === "/embed" || validVideo)
+            && url.searchParams.get("listType") === "playlist"
+            && /^[A-Za-z0-9_-]{10,128}$/.test(
+                url.searchParams.get("list") || ""
+            );
+
+        if (!validVideo && !validPlaylist) return;
+
+        if (
+            automatic &&
+            (visibility.get(container) || 0) <= 0.5
+        ) return;
+
+        if (container.clientWidth < 200) return;
+
+        const entry = {
+            container: container,
+            ready: false,
+            player: null,
+            automatic: automatic,
+            started: false,
+            iframe: null
+        };
+
+        players.set(container, entry);
+
+        try {
+            await loadAPI();
+
+            if (
+                automatic &&
+                (
+                    document.hidden ||
+                    (visibility.get(container) || 0) <= 0.5
+                )
+            ) {
+                players.delete(container);
+                attempted.delete(container);
+                return;
+            }
+
+            const clean = new URL(
+                url.pathname,
+                "https://www.youtube-nocookie.com"
+            );
+
+            if (validPlaylist) {
+                clean.searchParams.set(
+                    "listType", "playlist"
+                );
+
+                clean.searchParams.set(
+                    "list", url.searchParams.get("list")
+                );
+            }
+
+            clean.searchParams.set("autoplay", "0");
+            clean.searchParams.set("playsinline", "1");
+            clean.searchParams.set("enablejsapi", "1");
+            clean.searchParams.set(
+                "origin", window.location.origin
+            );
+
+            const iframe = document.createElement("iframe");
+
+            iframe.title = button.textContent.trim();
+            iframe.style.width = "100%";
+            iframe.style.aspectRatio = "16 / 9";
+            iframe.style.minHeight = "200px";
+            iframe.style.border = "0";
+
+            iframe.allowFullscreen = true;
+            iframe.allow =
+                "autoplay; encrypted-media; picture-in-picture";
+
+            iframe.referrerPolicy =
+                "strict-origin-when-cross-origin";
+
+            iframe.src = clean.href;
+
+            target.appendChild(iframe);
+            button.hidden = true;
+            entry.iframe = iframe;
+
+            if (observer) observer.observe(iframe);
+
+            entry.player = new YT.Player(iframe, {
+                events: {
+                    onReady: function (event) {
+                        entry.player = event.target;
+                        entry.ready = true;
+
+                        if (automatic) {
+                            evaluate();
+                        } else {
+                            activate(entry, false);
+                        }
+                    },
+
+                    onStateChange: function (event) {
+                        if (event.data === YT.PlayerState.PLAYING) {
+                            if (active && active !== entry) {
+                                pause(active);
+                            }
+
+                            active = entry;
+
+                            if (
+                                document.hidden ||
+                                !visiblePlayer(entry)
+                            ) {
+                                pause(entry);
+                            }
+
+                        } else if (
+                            event.data === YT.PlayerState.PAUSED ||
+                            event.data === YT.PlayerState.ENDED ||
+                            event.data === YT.PlayerState.CUED
+                        ) {
+                            if (stopping === entry) stopping = null;
+                            if (active === entry) active = null;
+                            evaluate();
+                        }
+                    },
+
+                    onAutoplayBlocked: function () {
+                        if (active === entry) active = null;
+                        if (stopping === entry) stopping = null;
+                        evaluate();
+                    },
+
+                    onError: function () {
+                        entry.started = true;
+                        entry.ready = true;
+
+                        if (active === entry) active = null;
+                        if (stopping === entry) stopping = null;
+
+                        evaluate();
+                    }
+                }
+            });
+
+        } catch (_) {
+            target.replaceChildren();
+            button.hidden = false;
+            players.delete(container);
+        }
+    }
+
+    document.addEventListener("click", function (event) {
+        const button = event.target.closest(
+            ".fanz-youtube-load"
+        );
+
+        if (!button) return;
+
+        const container = button.closest(
+            ".fanz-youtube-media"
+        );
+
+        if (container) {
+            attempted.add(container);
+            createPlayer(container, false);
+        }
+    });
+
+    function evaluate() {
+        if (document.hidden || stopping) return;
+
+        if (active) {
+            if (!visiblePlayer(active)) {
+                pause(active);
+            }
+
+            return;
+        }
+
+        if (reducedMotion) return;
+
+        // Avoid loading several players simultaneously.
+        if (
+            Array.from(players.values()).some(
+                entry => !entry.ready
+            )
+        ) return;
+
+        const ready = Array.from(players.values()).find(
+            entry =>
+                entry.ready &&
+                entry.automatic &&
+                !entry.started &&
+                visiblePlayer(entry)
+        );
+
+        if (ready) {
+            activate(ready, true);
+            return;
+        }
+
+        const candidates = containers.filter(
+            container =>
+                (visibility.get(container) || 0) > 0.5
+                && !attempted.has(container)
+                && container.clientWidth >= 200
+        );
+
+        candidates.sort(
+            (a, b) =>
+                visibility.get(b) - visibility.get(a)
+        );
+
+        if (candidates.length) {
+            const container = candidates[0];
+
+            attempted.add(container);
+            createPlayer(container, true);
+        }
+    }
+
+    let observer = null;
+
+    if ("IntersectionObserver" in window) {
+        observer = new IntersectionObserver(
+            function (entries) {
+                entries.forEach(function (entry) {
+                    visibility.set(
+                        entry.target,
+                        entry.intersectionRatio
+                    );
+                });
+
+                evaluate();
+            },
+            {
+                threshold: [0, 0.5, 0.51, 0.75, 1]
+            }
+        );
+
+        containers.forEach(
+            container => observer.observe(container)
+        );
+    }
+
+    document.addEventListener(
+        "visibilitychange",
+        function () {
+            if (document.hidden) {
+                players.forEach(pause);
+            } else {
+                evaluate();
+            }
+        }
+    );
+})();
+</script>
+
 </body>
 </html>
 

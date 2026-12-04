@@ -1,6 +1,7 @@
 {% load i18n %}
 {% load hashtag_tags %}
 {% load post_content %}
+{% load youtube_media %}
             <div class="feed-post-card" id="post-{{ post.id }}">
 
        <div class="feed-post-header">
@@ -142,6 +143,7 @@
 
 {% include "auctions/includes/_post_media.html" with post=post %}
 
+{% post_youtube_media post %}
 {% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
 
 {% include "auctions/includes/_post_hashtags.html" with post=post %}

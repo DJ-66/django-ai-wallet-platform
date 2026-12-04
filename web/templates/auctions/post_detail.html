@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load hashtag_tags %}
 {% load post_content %}
+{% load youtube_media %}
 {% load i18n %}
 {% block content %}
 
@@ -142,6 +143,7 @@
 
 {% endif %}
 
+{% post_youtube_media post %}
 {% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
 
 {% include "auctions/includes/_post_hashtags.html" with post=post %}

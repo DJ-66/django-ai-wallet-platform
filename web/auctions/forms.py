@@ -317,6 +317,25 @@ class FeedPostForm(forms.ModelForm):
         }
 
 
+    def clean(self):
+        cleaned = super().clean()
+
+        if cleaned.get("is_paid") and not cleaned.get("images"):
+            from auctions.templatetags.youtube_media import (
+                extract_youtube_media,
+            )
+
+            if extract_youtube_media(cleaned.get("content", "")):
+                self.add_error(
+                    "is_paid",
+                    _(
+                        "YouTube videos and playlists are free to watch. "
+                        "Upload media directly to FANZ to publish premium content."
+                    ),
+                )
+
+        return cleaned
+
     def clean_images(self):
         uploaded_files = self.cleaned_data.get("images", [])
         is_paid = self.cleaned_data.get("is_paid", False)

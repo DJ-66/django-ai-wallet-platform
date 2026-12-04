@@ -3635,3 +3635,8 @@ msgstr "Actualmente no hay paquetes de créditos FANZ disponibles."
 #: templates/auctions/public_profile.html
 msgid "SUI Checkout"
 msgstr "Pago con SUI"
+
+
+#: auctions/forms.py
+msgid "YouTube videos and playlists are free to watch. Upload media directly to FANZ to publish premium content."
+msgstr "Los videos y las listas de reproducción de YouTube son gratuitos. Sube archivos multimedia directamente a FANZ para publicar contenido premium."

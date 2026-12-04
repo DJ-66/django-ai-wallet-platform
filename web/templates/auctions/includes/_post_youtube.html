@@ -1,0 +1,14 @@
+{% for media in youtube_media %}
+<div class="fanz-youtube-media"
+     style="margin:12px 0;width:100%;max-width:720px;">
+    <button
+        type="button"
+        class="auth-primary-btn fanz-youtube-load"
+        data-youtube-src="{{ media.embed_url }}"
+        style="width:100%;aspect-ratio:16/9;min-height:200px;background:#202020;color:#fff;"
+    >
+        ▶️ {{ media.label }}
+    </button>
+    <div class="fanz-youtube-player"></div>
+</div>
+{% endfor %}

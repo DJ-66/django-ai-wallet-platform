@@ -131,6 +131,7 @@ from .founder_valuation_i18n import (
 )
 
 def hashtag_feed(request, tag_name):
+    from .youtube_discovery import get_hashtag_browsing_posts
     language = request.GET.get(
         "lang",
         getattr(request, "LANGUAGE_CODE", "en"),
@@ -141,7 +142,7 @@ def hashtag_feed(request, tag_name):
     )
 
     posts = prepare_feed_posts(
-        get_public_hashtag_posts(hashtag),
+        get_hashtag_browsing_posts(hashtag),
         language=language,
     )
 
@@ -923,6 +924,15 @@ def feed_home(request):
         posts,
         language=language,
     )
+
+    # YouTube media belongs on creator profiles and discovery feeds,
+    # rather than the general Community Feed.
+    from .templatetags.youtube_media import extract_youtube_media
+
+    posts = [
+        post for post in posts
+        if not extract_youtube_media(post.content)
+    ]
 
     business_updates = (
         BusinessUpdate.objects
@@ -4948,6 +4958,7 @@ def sunsetcam_status(request):
 
 def public_profile(request, username):
     from .models import PaymentIntent, VendingProduct
+    from .founder_youtube_showcase import select_founder_youtube_post
     profile_user = get_object_or_404(
         User,
         username__iexact=username
@@ -5033,6 +5044,15 @@ def public_profile(request, username):
     profile_posts = prepare_feed_posts(
         profile_posts_qs,
         language=language,
+    )
+
+    founder_showcase_post = (
+        select_founder_youtube_post(
+            profile_user=profile_user,
+            posts=profile_posts,
+            language=language,
+        )
+        if show_profile_credits else None
     )
 
     total_likes = sum(post.likes.count() for post in profile_posts)
@@ -5505,6 +5525,7 @@ def public_profile(request, username):
             "sunsetcam_hls_url": sunsetcam_hls_url,
             "creator_wallet": creator_wallet,
             "profile_posts": profile_posts,
+            "founder_showcase_post": founder_showcase_post,
             "unlocked_post_ids": unlocked_post_ids,
             "premium_post_count": premium_post_count,
             "total_likes": total_likes,

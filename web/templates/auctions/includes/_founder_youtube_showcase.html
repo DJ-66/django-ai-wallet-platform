@@ -1,0 +1,38 @@
+{% load i18n %}
+{% if founder_showcase_post %}
+<section id="founder-youtube-showcase" class="profile-feed-section">
+    <div class="featured-post-header">
+        <h2>⭐ {% trans "Featured Post" %}</h2>
+    </div>
+    {% with post=founder_showcase_post %}
+{% if request.user == post.user %}
+    <div class="post-owner-actions">
+        <form method="post" action="{% url 'toggle_pin_post' post.id %}">
+            {% csrf_token %}
+            <button type="submit" class="feed-like-btn">
+                📌 {% trans "Unpin" %}
+            </button>
+        </form>
+
+        <a
+        href="{% url 'translate_post' post.id %}?lang=en"
+        class="feed-like-btn">
+        🌐 {% trans "Translate / Localize" %}
+        </a>
+
+        <form method="post" action="{% url 'delete_feed_post' post.id %}">
+            {% csrf_token %}
+            <button
+                type="submit"
+                class="feed-like-btn"
+                onclick="return confirm('Delete this post?');"
+            >
+                🗑️ {% trans "Delete" %}
+            </button>
+        </form>
+    </div>
+{% endif %}
+        {% include "auctions/includes/_feed_post.html" with post=post %}
+    {% endwith %}
+</section>
+{% endif %}
