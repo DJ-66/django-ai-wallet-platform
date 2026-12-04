@@ -992,17 +992,29 @@
 
 
 {% block content %}
+{% trans "Connecting to Sui wallet…" as wp046_message_0 %}
+{% trans "Sui wallet bridge is not loaded." as wp046_message_1 %}
+{% trans "SUI payment recipient is missing." as wp046_message_2 %}
+{% trans "SUI payment amount is missing." as wp046_message_3 %}
+{% trans "Approve the SUI payment in your wallet…" as wp046_message_4 %}
+{% trans "Wallet returned no transaction digest." as wp046_message_5 %}
+{% trans "Payment published. FANZ is verifying it…" as wp046_message_6 %}
+{% trans "Unable to complete SUI payment." as wp046_message_7 %}
+{% trans "Approve the $5 Coin Rebrand payment…" as wp046_message_8 %}
+{% trans "Paid Coin Rebrand entitlement is missing." as wp046_message_9 %}
+{% trans "Transaction published. FANZ is verifying it…" as wp046_message_10 %}
+{% trans "Unable to publish transaction." as wp046_message_11 %}
 <div class="founder-tienda">
 
   <section
     class="founder-bakery-card"
-    aria-label="Coin Bakery"
+    aria-label="{% trans "Coin Bakery" %}"
     style="margin-bottom:18px;"
   >
     <div class="founder-bakery-header">
       <div>
         <div class="founder-bakery-eyebrow">
-          🧁 Coin Bakery
+          🧁 {% trans "Coin Bakery" %}
         </div>
 
         <h2 class="founder-bakery-title">
@@ -1351,7 +1363,7 @@
             <div class="founder-vending-quote-grid">
               <div class="founder-vending-quote-row">
                 <span>{% trans "Network" %}</span>
-                <strong>Sui Mainnet</strong>
+                <strong>{% trans "Sui Mainnet" %}</strong>
               </div>
 
               <div class="founder-vending-quote-row">
@@ -1521,7 +1533,7 @@
     <div class="founder-grid">
   {% for listing in fixed_listings %}
     <article class="founder-card founder-card--premium">
-      <span class="founder-badge">Premium</span>
+      <span class="founder-badge">{% trans "Premium" %}</span>
 
       <h3 class="founder-handle">
       {% if listing.founder_account.current_account %}
@@ -1644,8 +1656,9 @@
 </div>
 
           <div class="founder-property-meta">
-            Founder Property ·
-            {{ listing.founder_account.handle_length }}-char
+            {% blocktrans trimmed with chars=listing.founder_account.handle_length %}
+            Founder Property · {{ chars }}-char
+            {% endblocktrans %}
           </div>
 
           <div class="founder-price">
@@ -1902,7 +1915,7 @@
           <div class="founder-p2p-coin">
 
             <div class="founder-p2p-coin-label">
-              🪙 Custom Meme Coin
+              🪙 {% trans "Custom Meme Coin" %}
             </div>
 
             <div class="founder-p2p-coin-name">
@@ -1918,10 +1931,10 @@
             </div>
 
             <div class="founder-p2p-coin-meta">
-              Sui · Max 21B
+              {% trans "Sui · Max 21B" %}
 
               {% if listing.creator_coin_display.supply_fixed_at %}
-                · ✓ Fixed supply
+                · ✓ {% trans "Fixed supply" %}
               {% endif %}
             </div>
 
@@ -1929,24 +1942,24 @@
             {% if listing.include_creator_coin_balance %}
 
               <div class="founder-p2p-coin-included">
-                ✓ Included with this sale
+                ✓ {% trans "Included with this sale" %}
 
                 {% if listing.creator_coin_amount_base_units %}
                   <br>
-                  Coin balance committed at listing time
+                  {% trans "Coin balance committed at listing time" %}
                 {% endif %}
               </div>
 
               <div class="founder-p2p-coin-note">
-                Seller Sui wallet → Buyer Sui wallet<br>
-                FANZ custody: none · FANZ fee: credits only
+                {% trans "Seller Sui wallet → Buyer Sui wallet" %}<br>
+                {% trans "FANZ custody: none · FANZ fee: credits only" %}
               </div>
 
             {% else %}
 
               <div class="founder-p2p-coin-note">
-                Custom coin exists separately on Sui.
-                Not included in this @name listing.
+                {% trans "Custom coin exists separately on Sui." %}
+                {% trans "Not included in this @name listing." %}
               </div>
 
             {% endif %}
@@ -2030,7 +2043,7 @@
     <div class="founder-bakery-header">
       <div>
         <div class="founder-bakery-eyebrow">
-          🧁 Coin Bakery
+          🧁 {% trans "Coin Bakery" %}
         </div>
 
         <h2 class="founder-bakery-title">
@@ -2067,7 +2080,7 @@
 
       <div class="founder-vending-quote-row">
         <span>{% trans "Network" %}</span>
-        <strong>Sui Mainnet</strong>
+        <strong>{% trans "Sui Mainnet" %}</strong>
       </div>
 
       <div class="founder-vending-quote-row">
@@ -2207,7 +2220,7 @@
               formaction="{% url 'prepare_founder_coin_rebrand' %}"
               class="founder-button founder-button--premium"
             >
-              🧁 100 FANZ Credits ⚡
+              🧁 {% trans "100 FANZ Credits" %} ⚡
             </button>
 
             <button
@@ -2288,7 +2301,7 @@
 
             <div class="founder-vending-quote-row">
               <span>{% trans "Network" %}</span>
-              <strong>Sui Mainnet</strong>
+              <strong>{% trans "Sui Mainnet" %}</strong>
             </div>
 
             <div class="founder-vending-quote-row">
@@ -2596,12 +2609,12 @@ document.addEventListener(
 
           if (status) {
             status.textContent =
-              "Connecting to Sui wallet…";
+              "{{ wp046_message_0|escapejs }}";
           }
 
           if (!window.FANZSuiWallet) {
             throw new Error(
-              "Sui wallet bridge is not loaded."
+              "{{ wp046_message_1|escapejs }}"
             );
           }
 
@@ -2613,19 +2626,19 @@ document.addEventListener(
 
           if (!recipientAddress) {
             throw new Error(
-              "SUI payment recipient is missing."
+              "{{ wp046_message_2|escapejs }}"
             );
           }
 
           if (!amountMist) {
             throw new Error(
-              "SUI payment amount is missing."
+              "{{ wp046_message_3|escapejs }}"
             );
           }
 
           if (status) {
             status.textContent =
-              "Approve the SUI payment in your wallet…";
+              "{{ wp046_message_4|escapejs }}";
           }
 
           const result =
@@ -2637,7 +2650,7 @@ document.addEventListener(
 
           if (!result?.digest) {
             throw new Error(
-              "Wallet returned no transaction digest."
+              "{{ wp046_message_5|escapejs }}"
             );
           }
 
@@ -2646,7 +2659,7 @@ document.addEventListener(
 
           if (status) {
             status.textContent =
-              "Payment published. FANZ is verifying it…";
+              "{{ wp046_message_6|escapejs }}";
           }
 
           verifyForm.submit();
@@ -2661,7 +2674,7 @@ document.addEventListener(
             status.textContent =
               error instanceof Error
                 ? error.message
-                : "Unable to complete SUI payment.";
+                : "{{ wp046_message_7|escapejs }}";
           }
 
           button.disabled = false;
@@ -2713,12 +2726,12 @@ document.addEventListener(
 
           if (status) {
             status.textContent =
-              "Connecting to Sui wallet…";
+              "{{ wp046_message_0|escapejs }}";
           }
 
           if (!window.FANZSuiWallet) {
             throw new Error(
-              "Sui wallet bridge is not loaded."
+              "{{ wp046_message_1|escapejs }}"
             );
           }
 
@@ -2730,19 +2743,19 @@ document.addEventListener(
 
           if (!recipientAddress) {
             throw new Error(
-              "SUI payment recipient is missing."
+              "{{ wp046_message_2|escapejs }}"
             );
           }
 
           if (!amountMist) {
             throw new Error(
-              "SUI payment amount is missing."
+              "{{ wp046_message_3|escapejs }}"
             );
           }
 
           if (status) {
             status.textContent =
-              "Approve the $5 Coin Rebrand payment…";
+              "{{ wp046_message_8|escapejs }}";
           }
 
           const result =
@@ -2754,7 +2767,7 @@ document.addEventListener(
 
           if (!result?.digest) {
             throw new Error(
-              "Wallet returned no transaction digest."
+              "{{ wp046_message_5|escapejs }}"
             );
           }
 
@@ -2763,7 +2776,7 @@ document.addEventListener(
 
           if (status) {
             status.textContent =
-              "Payment published. FANZ is verifying it…";
+              "{{ wp046_message_6|escapejs }}";
           }
 
           verifyForm.submit();
@@ -2778,7 +2791,7 @@ document.addEventListener(
             status.textContent =
               error instanceof Error
                 ? error.message
-                : "Unable to complete SUI payment.";
+                : "{{ wp046_message_7|escapejs }}";
           }
 
           button.disabled = false;
@@ -2828,7 +2841,7 @@ document.addEventListener(
 
           if (status) {
             status.textContent =
-              "Connecting to Sui wallet…";
+              "{{ wp046_message_0|escapejs }}";
           }
 
           const ownerAddress =
@@ -2848,7 +2861,7 @@ document.addEventListener(
             !paymentIntentId
           ) {
             throw new Error(
-              "Paid Coin Rebrand entitlement is missing."
+              "{{ wp046_message_9|escapejs }}"
             );
           }
 
@@ -2856,7 +2869,7 @@ document.addEventListener(
             !window.FANZSuiWallet
           ) {
             throw new Error(
-              "Sui wallet bridge is not loaded."
+              "{{ wp046_message_1|escapejs }}"
             );
           }
 
@@ -2869,7 +2882,7 @@ document.addEventListener(
 
           if (!result?.digest) {
             throw new Error(
-              "Wallet returned no transaction digest."
+              "{{ wp046_message_5|escapejs }}"
             );
           }
 
@@ -2880,7 +2893,7 @@ document.addEventListener(
 
           if (status) {
             status.textContent =
-              "Transaction published. FANZ is verifying it…";
+              "{{ wp046_message_10|escapejs }}";
           }
 
           verifyForm.submit();
@@ -2895,7 +2908,7 @@ document.addEventListener(
             status.textContent =
               error instanceof Error
                 ? error.message
-                : "Unable to publish transaction.";
+                : "{{ wp046_message_11|escapejs }}";
           }
 
           button.disabled = false;

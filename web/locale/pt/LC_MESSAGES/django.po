@@ -3185,3 +3185,394 @@ msgstr "Compre. Promova. Revenda. $$$!"
 #: auctions/templates/auctions/founder_tienda.html
 msgid "— Deeded Virtual Assets —"
 msgstr "— Ativos Virtuais com Título de Propriedade —"
+
+msgid "100 FANZ Credits"
+msgstr "100 créditos FANZ"
+
+msgid ""
+"3-4 character Founder names. Premium 1-2 character names are available "
+"through Fixed Price listings and Founder search."
+msgstr ""
+"@Nomes Fundador de 3 a 4 caracteres. Os nomes premium de 1 a 2 caracteres "
+"estão disponíveis nas propriedades de preço fixo e na busca de Fundadores."
+
+msgid "Add Sui wallet to include coin"
+msgstr "Adicione uma carteira Sui para incluir a moeda"
+
+msgid ""
+"After your wallet performs the rebrand, submit the Sui transaction digest. "
+"FANZ independently verifies the exact on-chain change."
+msgstr ""
+"Depois que sua carteira realizar o redesign, envie o identificador da "
+"transação Sui. A FANZ verifica de forma independente a alteração exata na "
+"blockchain."
+
+msgid "Amount"
+msgstr "Valor"
+
+msgid "Approve the $5 Coin Rebrand payment…"
+msgstr "Aprove o pagamento de $5 pelo redesign…"
+
+msgid "Approve the SUI payment in your wallet…"
+msgstr "Aprove o pagamento SUI na sua carteira…"
+
+msgid ""
+"Approve the prepared image change with the current owner wallet. FANZ "
+"captures the transaction digest and verifies the on-chain rebrand "
+"automatically."
+msgstr ""
+"Aprove a alteração de imagem preparada com a carteira do proprietário atual."
+" A FANZ registra o identificador da transação e verifica automaticamente o "
+"redesign na blockchain."
+
+#, python-format
+msgid "Available wallet: %(credits)s credits."
+msgstr "Saldo disponível: %(credits)s créditos."
+
+msgid ""
+"BTC and DOGE confirmation times are estimates and vary with network "
+"conditions."
+msgstr ""
+"Os tempos de confirmação de BTC e DOGE são estimativas e variam conforme as "
+"condições da rede."
+
+#, python-format
+msgid "BUY @%(handle)s FOUNDER BUNDLE"
+msgstr "COMPRAR PACOTE FUNDADOR @%(handle)s"
+
+#, python-format
+msgid "BUY @%(handle)s GIFT BUNDLE"
+msgstr "COMPRAR PACOTE DE PRESENTE @%(handle)s"
+
+msgid "Budget held"
+msgstr "Orçamento retido"
+
+msgid "Cancel / Release Hold"
+msgstr "Cancelar / Liberar fundos"
+
+msgid ""
+"Changing your FANZ profile avatar does not automatically change your coin. A"
+" coin image changes only when the current owner deliberately starts a "
+"rebrand here in the FANZ Bakery."
+msgstr ""
+"Alterar o avatar do seu perfil FANZ não modifica automaticamente sua moeda. "
+"A imagem só muda quando o proprietário atual inicia um redesign aqui na FANZ"
+" Bakery."
+
+msgid "Check @Name / Lock Quote"
+msgstr "Verificar @Nome / Fixar cotação"
+
+msgid ""
+"Choose an owned Founder coin and the new HTTPS image URL. FANZ prepares and "
+"validates the intended on-chain image change."
+msgstr ""
+"Selecione uma moeda Fundador de sua propriedade e a nova URL HTTPS da "
+"imagem. A FANZ prepara e valida a alteração de imagem prevista na "
+"blockchain."
+
+msgid "Choose your coin"
+msgstr "Selecione sua moeda"
+
+msgid "Coin"
+msgstr "Moeda"
+
+msgid "Coin Bakery"
+msgstr "Coin Bakery"
+
+msgid "Coin Rebrands"
+msgstr "Redesign de moedas"
+
+msgid "Coin balance committed at listing time"
+msgstr "Saldo de moedas comprometido no momento do anúncio"
+
+msgid "Connecting to Sui wallet…"
+msgstr "Conectando à carteira Sui…"
+
+msgid "Custom Meme Coin"
+msgstr "Meme coin personalizada"
+
+msgid "Custom coin exists separately on Sui."
+msgstr "A moeda personalizada existe separadamente na Sui."
+
+msgid ""
+"Enter the Founder name you want and the maximum FANZ credit budget you are "
+"willing to commit. FANZ will calculate the current List Price, reserve the "
+"property, and hold your budget for the reservation window."
+msgstr ""
+"Informe o @Nome Fundador desejado e o orçamento máximo em créditos FANZ que "
+"deseja comprometer. A FANZ calculará o preço de lista atual, reservará a "
+"propriedade e manterá seu orçamento retido durante o período de reserva."
+
+msgid "FANZ custody: none · FANZ fee: credits only"
+msgstr "Custódia FANZ: nenhuma · Taxa FANZ: apenas créditos"
+
+msgid "FANZ service fee"
+msgstr "Taxa de serviço FANZ"
+
+#, python-format
+msgid "FREE %(coin)s custom meme coin included when a Sui wallet is provided."
+msgstr ""
+"A meme coin personalizada %(coin)s é incluída GRÁTIS ao informar uma "
+"carteira Sui."
+
+msgid "FREE matching coin"
+msgstr "Moeda correspondente GRÁTIS"
+
+msgid "FREE matching custom meme coin — optional"
+msgstr "Meme coin personalizada correspondente GRÁTIS — opcional"
+
+msgid "Fastest"
+msgstr "Mais rápido"
+
+msgid "Find Your @Name"
+msgstr "Encontre seu @Nome"
+
+msgid "Fixed supply"
+msgstr "Oferta fixa"
+
+msgid "For Me"
+msgstr "Para mim"
+
+msgid "Founder"
+msgstr "Fundador"
+
+msgid "Founder @Name"
+msgstr "@Nome Fundador"
+
+msgid "Founder coin"
+msgstr "Moeda Fundador"
+
+msgid ""
+"Genesis branding is included with vending. Later rebrands are $5.00 / 100 "
+"FANZ Credits. The image URL must use HTTPS."
+msgstr ""
+"A imagem inicial está incluída na compra. Os redesigns posteriores custam "
+"$5.00 / 100 créditos FANZ. A URL da imagem deve usar HTTPS."
+
+msgid "Genesis image"
+msgstr "Imagem inicial"
+
+#, python-format
+msgid "Gift for %(name)s %(email)s"
+msgstr "Presente para %(name)s %(email)s"
+
+msgid "Gift message"
+msgstr "Mensagem do presente"
+
+msgid "Gift recipient email"
+msgstr "E-mail do destinatário"
+
+msgid "Gift recipient name — optional"
+msgstr "Nome do destinatário — opcional"
+
+msgid ""
+"Give your Founder coin a new look. Genesis branding is included with "
+"vending; every later on-chain image change is a $5 rebrand."
+msgstr ""
+"Dê uma nova imagem à sua moeda Fundador. A imagem inicial está incluída na "
+"compra; cada alteração posterior na blockchain é um redesign de $5."
+
+msgid ""
+"Give your Founder coin a new look. Genesis branding is included with "
+"vending; every later on-chain image change is a rebrand."
+msgstr ""
+"Dê uma nova imagem à sua moeda Fundador. A imagem inicial está incluída na "
+"compra; cada alteração posterior na blockchain é um redesign."
+
+msgid "Go to Rebrands"
+msgstr "Ir para redesigns"
+
+msgid "Image action"
+msgstr "Ação de imagem"
+
+msgid "Included with this sale"
+msgstr "Incluída nesta venda"
+
+msgid "Included with vending"
+msgstr "Incluída na compra"
+
+msgid ""
+"Leave blank to buy only the @Name. Add a Sui address to receive the matching"
+" fixed-supply NameFanz coin after purchase."
+msgstr ""
+"Deixe em branco para comprar apenas o @Nome. Adicione um endereço Sui para "
+"receber a moeda NameFanz correspondente, de oferta fixa, após a compra."
+
+msgid "List Price"
+msgstr "Preço de lista"
+
+msgid "Matching Creator Economy"
+msgstr "Economia de criadores vinculada"
+
+msgid "Maximum budget"
+msgstr "Orçamento máximo"
+
+msgid "Network"
+msgstr "Rede"
+
+msgid "Network gas"
+msgstr "Taxa de rede"
+
+msgid "New image"
+msgstr "Nova imagem"
+
+msgid "New image URL"
+msgstr "URL da nova imagem"
+
+msgid "Not included in this @name listing."
+msgstr "Não está incluída neste anúncio de @Nome."
+
+msgid "ONE GIFT · THREE WINS"
+msgstr "UM PRESENTE · TRÊS BENEFÍCIOS"
+
+msgid "Owner wallet"
+msgstr "Carteira do proprietário"
+
+msgid "Paid"
+msgstr "Pago"
+
+msgid "Paid Coin Rebrand entitlement is missing."
+msgstr "Falta o direito ao redesign de moeda adquirido mediante pagamento."
+
+msgid "Paid by current owner wallet"
+msgstr "Paga pela carteira do proprietário atual"
+
+msgid "Pay $5 Rebrand with Sui Wallet"
+msgstr "Pagar redesign de $5 com carteira Sui"
+
+msgid "Pay Coin Rebrand with SUI"
+msgstr "Pagar redesign de moeda com SUI"
+
+msgid ""
+"Pay from your Sui wallet. FANZ captures the transaction digest and verifies "
+"the payment automatically."
+msgstr ""
+"Pague com sua carteira Sui. A FANZ registra o identificador da transação e "
+"verifica o pagamento automaticamente."
+
+msgid "Pay with SUI"
+msgstr "Pagar com SUI"
+
+msgid "Pay with Sui Wallet"
+msgstr "Pagar com carteira Sui"
+
+msgid "Payment entitlement"
+msgstr "Direito adquirido mediante pagamento"
+
+msgid "Payment published. FANZ is verifying it…"
+msgstr "Pagamento publicado. A FANZ está verificando…"
+
+msgid "Personalized Gift Delivery"
+msgstr "Entrega de presente personalizada"
+
+msgid "Premium"
+msgstr "Premium"
+
+msgid "Prepare Coin Rebrand"
+msgstr "Preparar redesign de moeda"
+
+msgid "Prepare Rebrand"
+msgstr "Preparar redesign"
+
+msgid ""
+"Prepare a coin rebrand first. FANZ will then connect the current owner "
+"wallet for signing and automatic verification."
+msgstr ""
+"Primeiro prepare um redesign de moeda. A FANZ conectará a carteira do "
+"proprietário atual para assinatura e verificação automática."
+
+msgid "Price memory until"
+msgstr "Preço mantido até"
+
+msgid "Purchase mode"
+msgstr "Modalidade de compra"
+
+msgid "Quote expires"
+msgstr "A cotação expira"
+
+msgid "Quoted SUI / USD"
+msgstr "Cotação SUI / USD"
+
+msgid "Rebrand fee"
+msgstr "Taxa de redesign"
+
+msgid "Recipient can add wallet at claim"
+msgstr "O destinatário pode adicionar uma carteira ao resgatar o presente"
+
+msgid "Reserved until"
+msgstr "Reservado até"
+
+msgid "SUI payment amount is missing."
+msgstr "Falta o valor do pagamento SUI."
+
+msgid "SUI payment recipient is missing."
+msgstr "Falta o destinatário do pagamento SUI."
+
+msgid "Scarce Founder Property"
+msgstr "Propriedade Fundador de disponibilidade limitada"
+
+msgid "Secure email claim link + your message"
+msgstr "Link seguro de resgate por e-mail + sua mensagem"
+
+msgid "Seller Sui wallet → Buyer Sui wallet"
+msgstr "Carteira Sui do vendedor → Carteira Sui do comprador"
+
+msgid "Send as Gift"
+msgstr "Enviar como presente"
+
+msgid "Send to"
+msgstr "Enviar para"
+
+msgid "Sign & Publish Rebrand"
+msgstr "Assinar e publicar redesign"
+
+msgid "Sign & Publish with Sui Wallet"
+msgstr "Assinar e publicar com carteira Sui"
+
+msgid "Sui Mainnet"
+msgstr "Rede principal da Sui"
+
+msgid "Sui wallet bridge is not loaded."
+msgstr "A conexão com a carteira Sui não está disponível."
+
+msgid "Sui · Max 21B"
+msgstr "Sui · Máx. 21 bilhões"
+
+msgid ""
+"This payment purchases the Coin Rebrand entitlement. After payment, your "
+"current coin owner wallet will sign the separate on-chain rebrand "
+"transaction."
+msgstr ""
+"Este pagamento adquire o direito ao redesign da moeda. Após o pagamento, a "
+"carteira do proprietário atual assinará a transação separada de redesign na "
+"blockchain."
+
+msgid "Transaction published. FANZ is verifying it…"
+msgstr "Transação publicada. A FANZ está verificando…"
+
+msgid "Unable to complete SUI payment."
+msgstr "Não foi possível concluir o pagamento SUI."
+
+msgid "Unable to publish transaction."
+msgstr "Não foi possível publicar a transação."
+
+msgid "Verify Transaction"
+msgstr "Verificar transação"
+
+msgid "Wallet returned no transaction digest."
+msgstr "A carteira não retornou o identificador da transação."
+
+msgid "YOUR FOUNDER BUNDLE"
+msgstr "SEU PACOTE FUNDADOR"
+
+msgid "You do not currently own an active Founder coin available for rebranding."
+msgstr "Atualmente você não possui uma moeda Fundador ativa disponível para redesign."
+
+msgid "Your FANZ wallet will be created automatically when needed."
+msgstr "Sua carteira FANZ será criada automaticamente quando necessário."
+
+msgid "Your Founder identity + matching coin"
+msgstr "Sua identidade Fundador + moeda correspondente"
+
+msgid "confirmation required"
+msgstr "confirmação necessária"
