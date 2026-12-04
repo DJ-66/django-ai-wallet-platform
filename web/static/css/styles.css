@@ -6,7 +6,7 @@
 html,
 body {
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 body {
@@ -7409,6 +7409,14 @@ Allow the content to wrap safely in every language.
 
 #bannerCropCanvas:active {
     cursor: grabbing;
+}
+
+/* WP04.7: Global sticky navigation */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: #e5d0ff;
 }
 
 .site-header nav {
