@@ -3581,3 +3581,32 @@ msgstr "confirmação necessária"
 #: businesses/models.py
 msgid "Groups/Clubs"
 msgstr "Grupos/Clubes"
+
+
+#: templates/auctions/public_profile.html
+msgid "Buy FANZ Credits"
+msgstr "Comprar créditos FANZ"
+
+#: templates/auctions/public_profile.html
+msgid "Choose a FANZ Credit package and pay securely with BTC, SUI, or DOGE."
+msgstr "Escolha um pacote de créditos FANZ e pague com segurança usando BTC, SUI ou DOGE."
+
+#: templates/auctions/public_profile.html
+msgid "FANZ Credit Pack"
+msgstr "Pacote de créditos FANZ"
+
+#: templates/auctions/public_profile.html
+msgid "FANZ Credits"
+msgstr "Créditos FANZ"
+
+#: templates/auctions/public_profile.html
+msgid "Login to Buy"
+msgstr "Entre para comprar"
+
+#: templates/auctions/public_profile.html
+msgid "No FANZ Credit packages are currently available."
+msgstr "Nenhum pacote de créditos FANZ está disponível no momento."
+
+#: templates/auctions/public_profile.html
+msgid "SUI Checkout"
+msgstr "Pagamento com SUI"
