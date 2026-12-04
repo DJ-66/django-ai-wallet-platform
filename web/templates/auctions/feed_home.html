@@ -4,12 +4,255 @@
 {% load hashtag_tags %}
 {% block content %}
 
+<style id="wp09-community-feed-composer">
+.community-feed-composer {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.community-feed-compose-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 16px;
+    margin: 0;
+    border-radius: 12px;
+    background: #21478e;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.community-feed-compose-toggle::-webkit-details-marker {
+    display: none;
+}
+
+.community-feed-compose-toggle:focus-visible {
+    outline: 3px solid #8b5cf6;
+    outline-offset: 3px;
+}
+
+.community-feed-compose-pencil {
+    margin-left: auto;
+    font-size: 1.15rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* WP09: Compact horizontal media selection. */
+#community-feed-composer .feed-media-type-selector {
+    width: 100%;
+    min-width: 0;
+}
+
+#community-feed-composer .feed-media-type-selector > div,
+#community-feed-composer .feed-media-type-selector > ul {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+#community-feed-composer .feed-media-type-selector label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    margin: 0;
+}
+
+@media (max-width: 768px) {
+    #community-feed-composer .feed-media-type-selector > div,
+    #community-feed-composer .feed-media-type-selector > ul {
+        gap: 8px 12px;
+    }
+}
+
+.community-feed-composer[open]
+.community-feed-compose-toggle {
+    margin-bottom: 18px;
+}
+
+@media (max-width: 768px) {
+    .community-feed-compose-toggle {
+        padding: 11px 12px;
+    }
+}
+
+/* WP09: Horizontal publishing access options. */
+
+#community-feed-composer .feed-access-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+}
+
+#community-feed-composer .feed-access-option {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 8px;
+}
+
+#community-feed-composer .feed-access-option-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+    gap: 5px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+#community-feed-composer .feed-access-option-content small {
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+#community-feed-composer .alltags-promotion-text {
+    white-space: normal;
+}
+
+@media (max-width: 640px) {
+    #community-feed-composer .feed-access-options {
+        gap: 5px;
+    }
+
+    #community-feed-composer .feed-access-option {
+        padding: 8px 4px;
+        font-size: 0.8rem;
+    }
+
+    #community-feed-composer .feed-access-option-content {
+        gap: 4px;
+    }
+
+    #community-feed-composer .feed-access-option-content small {
+        font-size: 0.68rem;
+    }
+}
+
+
+/* WP09: Four equal-width media selection columns. */
+
+#community-feed-composer .feed-media-type-selector {
+    width: 100%;
+    min-width: 0;
+}
+
+#community-feed-composer .feed-media-type-selector > div,
+#community-feed-composer .feed-media-type-selector > ul,
+#community-feed-composer .feed-media-type-selector #id_media_type {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+#community-feed-composer .feed-media-type-selector #id_media_type > div,
+#community-feed-composer .feed-media-type-selector li {
+    width: auto !important;
+    min-width: 0;
+    margin: 0;
+    text-align: center;
+}
+
+#community-feed-composer .feed-media-type-selector label {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 2px;
+    text-align: center;
+    white-space: normal;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+#community-feed-composer .feed-media-type-selector input[type="radio"] {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+/* Retain the real file input for uploads and accessibility.
+   The existing styled label remains the visible upload button. */
+
+#community-feed-composer .feed-media-upload input[type="file"] {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+#community-feed-composer .feed-media-upload:focus-within
+.feed-media-upload-button {
+    outline: 3px solid #8b5cf6;
+    outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+    #community-feed-composer .feed-media-type-selector #id_media_type {
+        gap: 4px;
+    }
+
+    #community-feed-composer .feed-media-type-selector label {
+        font-size: 0.8rem;
+    }
+}
+
+</style>
+
+
 <div class="feed-page">
 
     <div class="feed-layout">
 
         <div class="feed-compose-card">
             <h2>{% trans "Community Feed" %}</h2>
+
+            <details id="community-feed-composer"
+                     class="community-feed-composer"
+                     {% if form.errors %}open{% endif %}>
+
+                <summary class="community-feed-compose-toggle">
+                    <span>{% trans "Create Post" %}</span>
+                    <span class="community-feed-compose-pencil"
+                          aria-hidden="true">✏️</span>
+                </summary>
+
 
             <form
                 id="community-feed-compose-form"
@@ -117,6 +360,19 @@
 </div>
 
 <div class="feed-access-options">
+    <label class="feed-access-option feed-public-option">
+        {{ form.is_public }}
+
+        <span class="feed-access-option-content">
+            <span class="feed-access-option-icon">🌎</span>
+
+            <span>
+                <strong>{% trans "Public Post" %}</strong>
+                <small>{% trans "Visible to the FANZ community" %}</small>
+            </span>
+        </span>
+    </label>
+
     <label class="feed-access-option feed-alltags-option">
         {{ form.alltags_requested }}
 
@@ -132,19 +388,6 @@
                 <small>
                     {% trans "Permanent syndication to all hashtag feeds, Max 1 per 24hrs, Free image posts only." %}
                 </small>
-            </span>
-        </span>
-    </label>
-
-    <label class="feed-access-option feed-public-option">
-        {{ form.is_public }}
-
-        <span class="feed-access-option-content">
-            <span class="feed-access-option-icon">🌎</span>
-
-            <span>
-                <strong>{% trans "Public Post" %}</strong>
-                <small>{% trans "Visible to the FANZ community" %}</small>
             </span>
         </span>
     </label>
@@ -196,6 +439,7 @@
 </div>
 </div>
 </form>
+            </details>
     </div>
 <div
     id="feed-upload-guide-modal"
