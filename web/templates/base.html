@@ -16,6 +16,36 @@
   <link rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤩</text>
 </svg>">
+
+<style id="fanz-footer-clearance">
+:root {
+    --fanz-footer-height: 80px;
+    --fanz-footer-clearance: 16px;
+}
+
+main.container {
+    padding-bottom: calc(
+        var(--fanz-footer-height)
+        + var(--fanz-footer-clearance)
+        + env(safe-area-inset-bottom, 0px)
+    ) !important;
+}
+
+html {
+    scroll-padding-bottom: calc(
+        var(--fanz-footer-height)
+        + var(--fanz-footer-clearance)
+        + env(safe-area-inset-bottom, 0px)
+    );
+}
+
+@media (max-width: 640px) {
+    :root {
+        --fanz-footer-height: 72px;
+    }
+}
+</style>
+
 </head>
 
 <body>
@@ -1115,6 +1145,85 @@ document.addEventListener("DOMContentLoaded", function () {
                 evaluate();
             }
         }
+    );
+})();
+</script>
+
+
+<script id="fanz-footer-clearance-controller">
+(function () {
+    "use strict";
+
+    const footer = document.getElementById("site-footer");
+
+    if (!footer) {
+        return;
+    }
+
+    const root = document.documentElement;
+    const mobileQuery = window.matchMedia("(max-width: 640px)");
+
+    let frame = 0;
+
+    function measureFooter() {
+        frame = 0;
+
+        const measured = Math.ceil(
+            footer.getBoundingClientRect().height
+        );
+
+        if (measured <= 0) {
+            return;
+        }
+
+        // Reserve room for the mobile copyright row
+        // even when it is temporarily collapsed.
+        const mobileReserve = mobileQuery.matches ? 23 : 0;
+
+        const clearance = measured + mobileReserve;
+
+        const value = clearance + "px";
+
+        if (
+            root.style.getPropertyValue("--fanz-footer-height")
+            !== value
+        ) {
+            root.style.setProperty(
+                "--fanz-footer-height",
+                value
+            );
+        }
+    }
+
+    function scheduleMeasurement() {
+        if (!frame) {
+            frame = window.requestAnimationFrame(measureFooter);
+        }
+    }
+
+    measureFooter();
+
+    if ("ResizeObserver" in window) {
+        const observer = new ResizeObserver(scheduleMeasurement);
+        observer.observe(footer);
+    }
+
+    window.addEventListener(
+        "resize",
+        scheduleMeasurement,
+        {passive: true}
+    );
+
+    window.addEventListener(
+        "orientationchange",
+        scheduleMeasurement,
+        {passive: true}
+    );
+
+    window.addEventListener(
+        "load",
+        scheduleMeasurement,
+        {once: true}
     );
 })();
 </script>
