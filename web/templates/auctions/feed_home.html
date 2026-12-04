@@ -233,6 +233,59 @@
     }
 }
 
+
+/* WP09: Two-row publishing options and unlock price. */
+
+#community-feed-composer .feed-access-options {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+}
+
+#community-feed-composer .feed-premium-price-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+}
+
+#community-feed-composer .feed-premium-price-row
+.feed-unlock-price-section {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    text-align: center;
+    margin: 0;
+}
+
+#community-feed-composer .feed-unlock-price-control {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+}
+
+#community-feed-composer .feed-unlock-price-control input {
+    width: 100px;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+#community-feed-composer .feed-alltags-option
+.feed-access-option-content small {
+    max-width: 100%;
+    overflow-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+    #community-feed-composer .feed-premium-price-row {
+        gap: 6px;
+    }
+}
+
 </style>
 
 
@@ -392,7 +445,11 @@
         </span>
     </label>
 
-    <label class="feed-access-option feed-premium-option">
+
+</div>
+
+<div class="feed-premium-price-row">
+<label class="feed-access-option feed-premium-option">
         {{ form.is_paid }}
 
         <span class="feed-access-option-content">
@@ -404,8 +461,6 @@
             </span>
         </span>
     </label>
-</div>
-
 <div class="feed-unlock-price-section">
     <label
         for="{{ form.unlock_price.id_for_label }}"
@@ -421,6 +476,7 @@
             {% trans "Credits" %}
         </span>
     </div>
+</div>
 </div>
 
 <div class="feed-submit-row">
