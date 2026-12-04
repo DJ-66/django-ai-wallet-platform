@@ -286,6 +286,77 @@
     }
 }
 
+
+/* WP09: Inline checkbox, icon and option title. */
+
+#community-feed-composer .feed-access-option {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 6px;
+}
+
+#community-feed-composer .feed-access-option > input {
+    flex-shrink: 0;
+    margin: 3px 0 0;
+}
+
+#community-feed-composer .feed-access-option-content {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    gap: 5px;
+}
+
+#community-feed-composer .feed-access-option-icon {
+    flex-shrink: 0;
+    line-height: 1.4;
+}
+
+#community-feed-composer
+.feed-access-option-content > span:last-child {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+
+#community-feed-composer
+.feed-access-option-content small {
+    display: block;
+    margin-top: 4px;
+    text-align: left;
+}
+
+#community-feed-composer .alltags-responsive-label {
+    display: inline;
+}
+
+#community-feed-composer .alltags-promotion-text {
+    display: inline;
+    white-space: normal;
+}
+
+#community-feed-composer .feed-premium-price-row {
+    align-items: start;
+}
+
+@media (max-width: 640px) {
+    #community-feed-composer .feed-access-option {
+        gap: 4px;
+        padding: 8px 2px;
+    }
+
+    #community-feed-composer .feed-access-option-content {
+        gap: 4px;
+    }
+}
+
 </style>
 
 
