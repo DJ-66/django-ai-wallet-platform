@@ -4,6 +4,22 @@ from .models import BusinessListing
 
 
 CATEGORY_ALIASES = {
+    # Groups and clubs — English, Spanish, Portuguese
+    "groups_clubs": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "group": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "groups": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "club": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "clubs": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "group/club": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "groups/clubs": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "grupo": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "grupos": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "clubes": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "clube": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "grupo/club": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "grupo/clube": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+    "grupos/clubes": BusinessListing.INDUSTRY_GROUPS_CLUBS,
+
     # Restaurants — English
     "restaurant": BusinessListing.INDUSTRY_RESTAURANT,
     "restaurants": BusinessListing.INDUSTRY_RESTAURANT,

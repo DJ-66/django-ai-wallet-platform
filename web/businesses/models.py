@@ -14,6 +14,7 @@ class BusinessListing(models.Model):
     INDUSTRY_TRANSPORTATION = "transportation"
     INDUSTRY_RETAIL = "retail"
     INDUSTRY_SERVICES = "services"
+    INDUSTRY_GROUPS_CLUBS = "groups_clubs"
 
     INDUSTRY_CHOICES = [
         (INDUSTRY_REAL_ESTATE, _("Real Estate")),
@@ -24,6 +25,7 @@ class BusinessListing(models.Model):
         (INDUSTRY_TRANSPORTATION, _("Transportation")),
         (INDUSTRY_RETAIL, _("Retail")),
         (INDUSTRY_SERVICES, _("Services")),
+        (INDUSTRY_GROUPS_CLUBS, _("Groups/Clubs")),
     ]
 
     name = models.CharField(max_length=255)

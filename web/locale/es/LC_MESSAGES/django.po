@@ -3601,3 +3601,8 @@ msgstr "Tu identidad Fundador + moneda correspondiente"
 
 msgid "confirmation required"
 msgstr "confirmación requerida"
+
+
+#: businesses/models.py
+msgid "Groups/Clubs"
+msgstr "Grupos/Clubes"
