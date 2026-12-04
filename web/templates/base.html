@@ -681,6 +681,33 @@ document.addEventListener("DOMContentLoaded", function () {
     max-width: 100%;
     margin: 0 auto;
 }
+
+/* WP05.1E — Match YouTube media to its containing card. */
+
+.feed-post-card .feed-content > .fanz-youtube-media {
+    width: calc(100% + 40px) !important;
+    max-width: none;
+    margin-left: -20px !important;
+    margin-right: -20px !important;
+}
+
+.fanz-youtube-player iframe,
+.fanz-youtube-load {
+    width: 100% !important;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    min-height: 200px;
+    box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+    .feed-post-card .feed-content > .fanz-youtube-media {
+        width: calc(100% + 28px) !important;
+        margin-left: -14px !important;
+        margin-right: -14px !important;
+    }
+}
+
 </style>
 
 <script id="fanz-youtube-handler">
