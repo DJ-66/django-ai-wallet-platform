@@ -7947,3 +7947,22 @@ Allow the content to wrap safely in every language.
         padding: 12px 14px !important;
     }
 }
+
+
+/* WP05.0: Desktop auction detail images */
+@media (min-width: 769px) {
+    .auction-gallery #mainAuctionMedia.gallery-main:has(> img) {
+        width: 100%;
+        max-width: 900px;
+        padding: 24px;
+    }
+
+    .auction-gallery #mainAuctionMedia > img {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        max-height: 1200px;
+        object-fit: contain;
+        padding: 24px;
+    }
+}
