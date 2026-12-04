@@ -75,6 +75,7 @@
         </span>
         {% endif %}
 
+        {% if not is_credit_storefront %}
         <div class="profile-stats">
             <div class="profile-stat">
                 📝 {{ profile_posts|length }}
@@ -92,6 +93,7 @@
                 ⭐ {{ fan_count_display }} Fanz
             </div>
         </div>
+        {% endif %}
 
         {% if show_creator_earnings %}
             <div class="creator-earnings-card">
@@ -115,9 +117,9 @@
             </div>
         {% endif %}
 
-            {% if display_bio or profile.location or profile.website %}
+            {% if profile.location or profile.website or display_bio and not is_credit_storefront %}
                 <div class="profile-about-block">
-                    {% if display_bio %}
+                    {% if display_bio and not is_credit_storefront %}
                         <p class="profile-bio">
                             {{ display_bio|linebreaksbr }}
                         </p>
