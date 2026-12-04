@@ -46,6 +46,74 @@ html {
 }
 </style>
 
+
+<style id="fanz-cinema-mode">
+html.fanz-cinema-active {
+    overflow: hidden !important;
+}
+
+html.fanz-cinema-active body {
+    overflow: hidden !important;
+}
+
+html.fanz-cinema-active .site-header,
+html.fanz-cinema-active #site-footer,
+html.fanz-cinema-active .platform-mode-banner {
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+.fanz-cinema-active .fanz-cinema-player {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2147483000 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #000 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.fanz-cinema-active .fanz-cinema-player iframe {
+    display: block !important;
+    width: min(100vw, calc(100vh * 16 / 9)) !important;
+    width: min(100vw, calc(100dvh * 16 / 9)) !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    border: 0 !important;
+}
+
+.fanz-cinema-exit {
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(255,255,255,.5);
+    border-radius: 50%;
+    background: rgba(0,0,0,.65);
+    color: #fff;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.fanz-cinema-exit:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+</style>
+
 </head>
 
 <body>
@@ -758,8 +826,208 @@ document.addEventListener("DOMContentLoaded", function () {
     let stopping = null;
     let apiPromise = null;
 
+
+    // WP05.1F — FANZ Cinema Mode.
+    const cinemaRoot = document.documentElement;
+
+    const cinemaLandscape = window.matchMedia(
+        "(orientation: landscape)"
+    );
+
+    const cinemaTouch = window.matchMedia(
+        "(pointer: coarse)"
+    );
+
+    let cinemaEntry = null;
+    let cinemaTarget = null;
+    let cinemaExit = null;
+    let cinemaDismissed = false;
+    let cinemaRestoring = false;
+    let cinemaScroll = null;
+
+    function cinemaEligible() {
+        return cinemaLandscape.matches
+            && cinemaTouch.matches
+            && navigator.maxTouchPoints > 0
+            && Math.min(screen.width, screen.height) <= 600
+            && !document.hidden
+            && !document.fullscreenElement
+            && !document.webkitFullscreenElement;
+    }
+
+    function cinemaPlaying(entry) {
+        if (!entry || !entry.ready || !entry.iframe) {
+            return false;
+        }
+
+        try {
+            return entry.player.getPlayerState()
+                === YT.PlayerState.PLAYING;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function enterCinema(entry) {
+        if (
+            cinemaEntry ||
+            cinemaDismissed ||
+            cinemaRestoring ||
+            stopping ||
+            !cinemaEligible() ||
+            !cinemaPlaying(entry)
+        ) return;
+
+        const target = entry.iframe.parentElement;
+
+        if (
+            !target ||
+            !target.classList.contains("fanz-youtube-player")
+        ) return;
+
+        cinemaScroll = {
+            x: window.scrollX,
+            y: window.scrollY
+        };
+
+        cinemaEntry = entry;
+        cinemaTarget = target;
+
+        cinemaExit = document.createElement("button");
+
+        cinemaExit.type = "button";
+        cinemaExit.className = "fanz-cinema-exit";
+        cinemaExit.textContent = "×";
+
+        const language = (
+            document.documentElement.lang || "en"
+        ).toLowerCase().split("-")[0];
+
+        const labels = {
+            en: "Exit Cinema Mode",
+            es: "Salir del modo cine",
+            pt: "Sair do modo cinema"
+        };
+
+        cinemaExit.setAttribute(
+            "aria-label",
+            labels[language] || labels.en
+        );
+
+        cinemaExit.addEventListener(
+            "click",
+            function () {
+                leaveCinema(true);
+            }
+        );
+
+        // Preserve the original iframe and YT.Player.
+        // No iframe relocation or recreation.
+        target.classList.add("fanz-cinema-player");
+        target.appendChild(cinemaExit);
+
+        cinemaRoot.classList.add("fanz-cinema-active");
+    }
+
+    function leaveCinema(manual) {
+        if (manual) cinemaDismissed = true;
+
+        if (!cinemaEntry) return;
+
+        cinemaRestoring = true;
+
+        if (cinemaExit) cinemaExit.remove();
+
+        if (cinemaTarget) {
+            cinemaTarget.classList.remove(
+                "fanz-cinema-player"
+            );
+        }
+
+        cinemaRoot.classList.remove(
+            "fanz-cinema-active"
+        );
+
+        cinemaEntry = null;
+        cinemaTarget = null;
+        cinemaExit = null;
+
+        const previous = cinemaScroll;
+        cinemaScroll = null;
+
+        if (previous) {
+            window.scrollTo(previous.x, previous.y);
+        }
+
+        window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(function () {
+                cinemaRestoring = false;
+                evaluate();
+            });
+        });
+    }
+
+    function syncCinema() {
+        if (!cinemaLandscape.matches) {
+            cinemaDismissed = false;
+            leaveCinema(false);
+            return;
+        }
+
+        if (!cinemaEligible()) {
+            leaveCinema(false);
+            return;
+        }
+
+        if (!cinemaEntry && active) {
+            enterCinema(active);
+        }
+    }
+
+    function cinemaOrientationChanged() {
+        // Process the orientation before normal
+        // visibility-based playback evaluation.
+        syncCinema();
+    }
+
+    if (cinemaLandscape.addEventListener) {
+        cinemaLandscape.addEventListener(
+            "change", cinemaOrientationChanged
+        );
+    } else {
+        cinemaLandscape.addListener(
+            cinemaOrientationChanged
+        );
+    }
+
+    window.addEventListener(
+        "resize", cinemaOrientationChanged,
+        {passive: true}
+    );
+
+    document.addEventListener(
+        "keydown",
+        function (event) {
+            if (event.key === "Escape" && cinemaEntry) {
+                leaveCinema(true);
+            }
+        }
+    );
+
+    document.addEventListener(
+        "fullscreenchange", syncCinema
+    );
+
+    document.addEventListener(
+        "webkitfullscreenchange", syncCinema
+    );
+
     function visiblePlayer(entry) {
         if (!entry || !entry.iframe) return false;
+
+        if (cinemaEntry === entry) {
+            return !document.hidden;
+        }
 
         const rect = entry.iframe.getBoundingClientRect();
 
@@ -999,6 +1267,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
                             active = entry;
 
+                            syncCinema();
+
                             if (
                                 document.hidden ||
                                 !visiblePlayer(entry)
@@ -1013,6 +1283,14 @@ document.addEventListener("DOMContentLoaded", function () {
                         ) {
                             if (stopping === entry) stopping = null;
                             if (active === entry) active = null;
+
+                            if (
+                                cinemaEntry === entry &&
+                                event.data === YT.PlayerState.ENDED
+                            ) {
+                                leaveCinema(true);
+                            }
+
                             evaluate();
                         }
                     },
@@ -1024,6 +1302,10 @@ document.addEventListener("DOMContentLoaded", function () {
                     },
 
                     onError: function () {
+                        if (cinemaEntry === entry) {
+                            leaveCinema(true);
+                        }
+
                         entry.started = true;
                         entry.ready = true;
 
@@ -1061,6 +1343,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function evaluate() {
         if (document.hidden || stopping) return;
+
+        syncCinema();
+
+        if (cinemaEntry || cinemaRestoring) return;
 
         if (active) {
             if (!visiblePlayer(active)) {
@@ -1140,6 +1426,7 @@ document.addEventListener("DOMContentLoaded", function () {
         "visibilitychange",
         function () {
             if (document.hidden) {
+                leaveCinema(true);
                 players.forEach(pause);
             } else {
                 evaluate();
