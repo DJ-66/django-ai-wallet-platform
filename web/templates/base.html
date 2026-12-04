@@ -649,6 +649,40 @@ document.addEventListener("DOMContentLoaded", function () {
 
 {% block extra_js %}{% endblock %}
 
+
+<style id="fanz-youtube-presentation">
+.fanz-youtube-media {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin: 6px auto;
+}
+.fanz-youtube-load {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.fanz-youtube-load[hidden] {
+    display: none !important;
+}
+.fanz-youtube-player {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+.fanz-youtube-player iframe {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+}
+</style>
+
 <script id="fanz-youtube-handler">
 (function () {
     "use strict";

@@ -31,7 +31,8 @@
 
     {% if post.content %}
         <div class="post-detail-content">
-            {{ post|post_main_caption|render_post_content }}
+            {% post_youtube_media post %}
+{{ post|youtube_post_caption }}
         </div>
     {% endif %}
 
@@ -143,7 +144,7 @@
 
 {% endif %}
 
-{% post_youtube_media post %}
+
 {% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
 
 {% include "auctions/includes/_post_hashtags.html" with post=post %}

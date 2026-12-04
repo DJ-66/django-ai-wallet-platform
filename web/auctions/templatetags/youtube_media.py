@@ -112,3 +112,34 @@ def post_youtube_media(context, post):
             })
 
     return {"youtube_media": results}
+
+
+@register.filter
+def youtube_post_caption(post):
+    """Remove redundant standalone URLs without changing stored content."""
+
+    caption = post_main_caption(post)
+
+    result = post_youtube_media({}, post)
+
+    if not result["youtube_media"]:
+        return render_post_content(caption)
+
+    represented = {
+        item["embed_url"]
+        for item in result["youtube_media"]
+    }
+
+    lines = []
+
+    for line in str(caption).splitlines():
+        media = parse_youtube_url(line.strip())
+
+        if media and media["embed_url"] in represented:
+            continue
+
+        lines.append(line)
+
+    return render_post_content(
+        "\n".join(lines).strip()
+    )

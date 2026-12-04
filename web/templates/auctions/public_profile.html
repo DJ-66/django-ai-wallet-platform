@@ -148,6 +148,7 @@
             {% endif %}
 
         {% if request.user.is_authenticated and request.user != profile_user %}
+<div class="profile-compact-actions">
             {% if show_profile_fan or profile_user.username|lower == "fanz" %}
             <a href="{% url 'toggle_fan' profile_user.username %}"
                class="auth-primary-btn profile-tip-btn profile-fan-btn">
@@ -160,10 +161,7 @@
             </a>
             {% endif %}
 
-            <div
-                class="profile-action-gap"
-                aria-hidden="true"
-            ></div>
+
 
          {% if show_profile_message and profile_user.username|lower != "sunsetcam" %}
          <a href="{% url 'start_conversation' profile_user.username %}"
@@ -178,7 +176,8 @@
             </a>
             {% endif %}
             
-        {% endif %}
+        </div>
+{% endif %}
 
         {% if profile.youtube or profile.instagram or profile.x_url or profile.tiktok or profile.telegram or profile.whatsapp or profile.featured_link_1_url or profile.featured_link_2_url or profile.featured_link_3_url %}
             <div class="profile-social-links">
@@ -1599,13 +1598,14 @@
 
    <div class="feed-content">
 
-{{ post|post_main_caption|render_post_content }}
+{% post_youtube_media post %}
+{{ post|youtube_post_caption }}
 
 {% if not post.is_paid or request.user == post.user or post.id in unlocked_post_ids %}
     {% include "auctions/includes/_post_media.html" with post=post %}
 {% endif %}
 
-{% post_youtube_media post %}
+
 {% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
 
 {% include "auctions/includes/_post_hashtags.html" with post=post %}
@@ -1744,13 +1744,14 @@
     {% endif %}
 
     <div class="feed-content">
-        {{ post|post_main_caption|render_post_content }}
+        {% post_youtube_media post %}
+{{ post|youtube_post_caption }}
 
 {% if not post.is_paid or request.user == post.user or post.id in unlocked_post_ids %}
     {% include "auctions/includes/_post_media.html" with post=post %}
 {% endif %}
 
-{% post_youtube_media post %}
+
 {% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
 
 {% include "auctions/includes/_post_hashtags.html" with post=post %}
@@ -1938,6 +1939,47 @@
 </div>
 </div>
 {% include "auctions/includes/_feed_post_scripts.html" %}
+
+
+<style id="profile-compact-action-layout">
+.profile-compact-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    margin: 10px auto;
+}
+
+.profile-public-card .profile-compact-actions > a {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: auto !important;
+    max-width: 180px !important;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 10px 6px;
+    font-size: 0.85rem;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.profile-compact-actions:empty {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .profile-public-card .profile-compact-actions > a {
+        font-size: 0.75rem;
+        padding: 9px 4px;
+    }
+}
+</style>
 
 <style id="profile-avatar-desktop-position">
 @media (min-width: 601px) {
