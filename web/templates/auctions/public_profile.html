@@ -277,12 +277,6 @@
             </div>
         {% endif %}
 
-        <button
-            type="button"
-            class="auth-primary-btn profile-share-btn"
-            data-url="{{ request.scheme }}://{{ request.get_host }}{% url 'public_profile_root' profile_user.username %}">
-            🔗 {% trans "Share Profile" %}
-        </button>
 
         {% if request.user.is_authenticated and request.user == profile_user %}
             <a href="{% url 'edit_profile' %}" class="auth-primary-btn profile-edit-btn">
@@ -642,12 +636,6 @@
         </section>
 
         <style>
-            .profile-share-btn {
-                margin-top: .2rem;
-                margin-bottom: .2rem;
-                padding-top: .45rem;
-                padding-bottom: .45rem;
-            }
 
             .support-me-section {
                 width: 100%;
@@ -661,12 +649,6 @@
             }
 
             @media (max-width: 600px) {
-                .profile-share-btn {
-                    margin-top: 0;
-                    margin-bottom: 0;
-                    padding-top: .35rem;
-                    padding-bottom: .35rem;
-                }
 
                 .support-me-section {
                     margin-top: .25rem;
@@ -2019,12 +2001,6 @@
         padding-bottom: .48rem !important;
     }
 
-    .profile-share-btn {
-        margin-top: .2rem !important;
-        margin-bottom: 0 !important;
-        padding-top: .38rem !important;
-        padding-bottom: .38rem !important;
-    }
 
     /* Pull capability modules toward profile card */
     .support-me-section,
@@ -2045,14 +2021,6 @@
         margin-bottom: .25rem !important;
     }
 
-    /*
-     * Share is the final normal profile action.
-     * Do not leave a large empty tail below it.
-     */
-    .profile-share-btn {
-        margin-top: .25rem !important;
-        margin-bottom: 0 !important;
-    }
 
     .profile-public-card {
         min-height: 0 !important;
@@ -2062,26 +2030,6 @@
 }
 </style>
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const shareBtn = document.querySelector(".profile-share-btn");
-
-    if (!shareBtn) return;
-
-    shareBtn.addEventListener("click", function () {
-        const url = shareBtn.dataset.url;
-        const originalText = shareBtn.innerHTML;
-
-        navigator.clipboard.writeText(url).then(() => {
-            shareBtn.innerHTML = "✅ {% trans 'Copied' %}";
-
-            setTimeout(() => {
-                shareBtn.innerHTML = originalText;
-            }, 1500);
-        });
-    });
-});
-</script>
 
 <div
     id="premiumUnlockModal"
