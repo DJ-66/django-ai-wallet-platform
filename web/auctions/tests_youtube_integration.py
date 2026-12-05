@@ -358,3 +358,203 @@ class YouTubeIntegrationTests(TestCase):
             self.assertNotIn(post.pk, ids)
 
         self.assertEqual(len(ids), len(set(ids)))
+
+class FounderMultimediaHTTPTests(TestCase):
+
+    def setUp(self):
+        User = get_user_model()
+
+        self.founder = User.objects.create_user(
+            username="DJ"
+        )
+
+        self.fashion = User.objects.create_user(
+            username="Fashion"
+        )
+
+        self.short_name = User.objects.create_user(
+            username="KYRA"
+        )
+
+        self.viewer = User.objects.create_user(
+            username="ordinary_viewer"
+        )
+
+        self.tag = Hashtag.objects.create(
+            name="foundermultimediaprobe"
+        )
+
+        self.fashion_video = self.make_post(
+            self.fashion, "FashionVideoProbe", VIDEO
+        )
+
+        self.fashion_playlist = self.make_post(
+            self.fashion, "FashionPlaylistProbe", PLAYLIST
+        )
+
+        self.founder_video = self.make_post(
+            self.founder, "FounderVideoProbe", VIDEO
+        )
+
+        self.short_playlist = self.make_post(
+            self.short_name, "ShortNamePlaylistProbe", PLAYLIST
+        )
+
+    def make_post(self, author, title, content):
+        post = FeedPost.objects.create(
+            user=author,
+            title=title,
+            content=content,
+            is_public=True,
+            is_paid=False,
+        )
+
+        post.hashtags.add(self.tag)
+
+        return post
+
+    def profile(self, user):
+        return self.client.get(
+            reverse(
+                "public_profile_root",
+                args=[user.username],
+            ),
+            {"lang": "en"},
+        )
+
+    def detail(self, post):
+        return self.client.get(
+            reverse("post_detail", args=[post.pk]),
+            {"lang": "en"},
+        )
+
+    def assert_player_denied(self, response, post):
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, post.title)
+        self.assertContains(response, post.content)
+
+        self.assertNotContains(
+            response,
+            'data-youtube-src="https://www.youtube-nocookie.com/embed',
+        )
+
+    def test_fashion_profile_has_links_without_players(self):
+        response = self.profile(self.fashion)
+
+        for post in (
+            self.fashion_video,
+            self.fashion_playlist,
+        ):
+            self.assert_player_denied(response, post)
+
+    def test_fashion_video_detail_has_no_player(self):
+        self.assert_player_denied(
+            self.detail(self.fashion_video),
+            self.fashion_video,
+        )
+
+    def test_fashion_playlist_detail_has_no_player(self):
+        self.assert_player_denied(
+            self.detail(self.fashion_playlist),
+            self.fashion_playlist,
+        )
+
+    def test_founder_viewer_cannot_enable_fashion_player(self):
+        self.client.force_login(self.founder)
+
+        self.assert_player_denied(
+            self.profile(self.fashion),
+            self.fashion_playlist,
+        )
+
+    def test_fashion_owner_cannot_enable_player(self):
+        self.client.force_login(self.fashion)
+
+        self.assert_player_denied(
+            self.detail(self.fashion_video),
+            self.fashion_video,
+        )
+
+    def test_founder_video_player_preserved(self):
+        self.client.force_login(self.viewer)
+
+        response = self.detail(self.founder_video)
+
+        self.assertContains(
+            response,
+            'data-youtube-src="https://www.youtube-nocookie.com/embed/L2x5Z4zvroE?',
+        )
+
+    def test_four_character_name_without_property_can_embed(self):
+        self.assertFalse(
+            FounderAccount.objects.filter(
+                current_account=self.short_name
+            ).exists()
+        )
+
+        response = self.profile(self.short_name)
+
+        self.assertContains(
+            response,
+            'data-youtube-src="https://www.youtube-nocookie.com/embed?',
+        )
+
+        self.assertContains(
+            response,
+            "PL1234567890abcdefghijk",
+        )
+
+    def test_hashtag_browsing_enforces_author_eligibility(self):
+        response = self.client.get(
+            reverse(
+                "hashtag_feed",
+                args=[self.tag.name],
+            ),
+            {"lang": "en"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response,
+            "FashionVideoProbe",
+        )
+
+        self.assertContains(
+            response,
+            "FounderVideoProbe",
+        )
+
+        # Only the two eligible authors may emit players.
+        self.assertContains(
+            response,
+            'data-youtube-src="https://www.youtube-nocookie.com/embed',
+            count=2,
+        )
+
+    def test_pinned_fashion_post_cannot_embed(self):
+        self.fashion_playlist.is_pinned = True
+
+        self.fashion_playlist.save(
+            update_fields=["is_pinned"]
+        )
+
+        self.assert_player_denied(
+            self.profile(self.fashion),
+            self.fashion_playlist,
+        )
+
+    def test_platform_account_flag_does_not_grant_player(self):
+        from auctions.models import UserProfile
+
+        profile, _ = UserProfile.objects.get_or_create(
+            user=self.fashion
+        )
+
+        profile.is_platform_account = True
+        profile.save(update_fields=["is_platform_account"])
+
+        self.assert_player_denied(
+            self.profile(self.fashion),
+            self.fashion_video,
+        )

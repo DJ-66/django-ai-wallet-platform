@@ -10,6 +10,7 @@ from auctions.templatetags.post_content import (
     render_post_content,
 )
 from auctions.youtube_embeds import parse_youtube_url
+from auctions.validators import is_valid_founder_handle
 
 register = template.Library()
 
@@ -79,6 +80,19 @@ def post_youtube_media(context, post):
         not getattr(post, "is_public", False)
         or getattr(post, "is_paid", True)
         or getattr(post, "deleted_at", None)
+    ):
+        return {"youtube_media": []}
+
+    # Multimedia privileges belong to the actual post
+    # author, not the viewer or the account's operator.
+    # Paid subdomain capabilities are not implemented.
+    author = getattr(post, "user", None)
+    username = getattr(author, "username", "")
+
+    if (
+        not isinstance(username, str)
+        or not 1 <= len(username) <= 4
+        or not is_valid_founder_handle(username)
     ):
         return {"youtube_media": []}
 

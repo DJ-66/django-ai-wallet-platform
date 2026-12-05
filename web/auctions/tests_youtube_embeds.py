@@ -233,6 +233,145 @@ class YouTubeTests(SimpleTestCase):
             )
 
 
+
+class FounderMultimediaEligibilityTests(SimpleTestCase):
+
+    def media_for(self, username, content=WATCH, viewer=None):
+        author = NS(
+            pk=7,
+            username=username,
+            profile=NS(is_platform_account=True),
+        )
+
+        post = make_post(
+            user=author,
+            content=content,
+            display_content=content,
+        )
+
+        return post_youtube_media(
+            {
+                "language": "en",
+                "request": NS(user=viewer),
+            },
+            post,
+        )["youtube_media"]
+
+    def test_all_four_founder_lengths_allow_video(self):
+        for name in ("D", "DJ", "ABC", "KYRA"):
+            with self.subTest(name=name):
+                media = self.media_for(name)
+
+                self.assertEqual(len(media), 1)
+                self.assertEqual(media[0]["kind"], "video")
+
+    def test_all_four_founder_lengths_allow_playlist(self):
+        for name in ("D", "DJ", "ABC", "FANZ"):
+            with self.subTest(name=name):
+                media = self.media_for(name, PLAYLIST)
+
+                self.assertEqual(len(media), 1)
+                self.assertEqual(media[0]["kind"], "playlist")
+
+    def test_nonfounder_names_deny_video(self):
+        for name in ("Fashion", "Music", "creator"):
+            with self.subTest(name=name):
+                self.assertEqual(self.media_for(name), [])
+
+    def test_nonfounder_names_deny_playlist(self):
+        for name in ("Fashion", "Music", "creator"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self.media_for(name, PLAYLIST), []
+                )
+
+    def test_founder_viewer_cannot_grant_privilege(self):
+        viewer = NS(
+            pk=1,
+            username="DJ",
+            is_authenticated=True,
+            is_superuser=True,
+        )
+
+        self.assertEqual(
+            self.media_for("Fashion", WATCH, viewer), []
+        )
+
+        self.assertEqual(
+            self.media_for("Fashion", PLAYLIST, viewer), []
+        )
+
+    def test_nonfounder_viewer_can_watch_founder_media(self):
+        viewer = NS(
+            pk=99,
+            username="ordinary_viewer",
+            is_authenticated=True,
+        )
+
+        self.assertEqual(
+            len(self.media_for("DJ", WATCH, viewer)), 1
+        )
+
+    def test_canonical_numeric_and_symbol_handles(self):
+        for name in ("1234", "A+B", "A_B", "A-B", "A.B"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    len(self.media_for(name)), 1
+                )
+
+    def test_invalid_founder_characters_denied(self):
+        for name in ("", "A!B", "A/B", "A B", "ABCDE"):
+            with self.subTest(name=name):
+                self.assertEqual(self.media_for(name), [])
+
+    def test_missing_author_denied(self):
+        post = make_post(user=None)
+
+        self.assertEqual(
+            post_youtube_media({}, post)["youtube_media"],
+            [],
+        )
+
+    def test_nonfounder_caption_preserves_hyperlink(self):
+        from auctions.templatetags.youtube_media import (
+            youtube_post_caption,
+        )
+
+        author = NS(
+            pk=7,
+            username="Fashion",
+            profile=NS(is_platform_account=True),
+        )
+
+        for url in (WATCH, PLAYLIST):
+            with self.subTest(url=url):
+                post = make_post(
+                    user=author,
+                    content=url,
+                    display_content=url,
+                )
+
+                html = str(youtube_post_caption(post))
+
+                self.assertIn(url, html)
+                self.assertIn("<a ", html)
+                self.assertNotIn("<iframe", html)
+                self.assertEqual(post.content, url)
+
+    def test_nonfounder_player_markup_absent(self):
+        media = self.media_for("Fashion", PLAYLIST)
+
+        html = render_to_string(
+            "auctions/includes/_post_youtube.html",
+            {"youtube_media": media},
+        )
+
+        self.assertNotIn("fanz-youtube-load", html)
+        self.assertNotIn("data-youtube-src", html)
+        self.assertNotIn("<iframe", html)
+
+
+
 class FounderYouTubeTests(SimpleTestCase):
 
     @patch(
