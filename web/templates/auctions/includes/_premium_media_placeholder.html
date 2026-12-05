@@ -1,0 +1,20 @@
+{% load i18n %}
+
+<div class="fanz-premium-media-placeholder"
+     style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:24px;">
+
+    {% for media in post.media.all %}
+        {% if media.is_active %}
+
+            {% if media.media_type == "audio" %}
+                <span>🎵 {% trans "Premium Audio" %}</span>
+            {% elif media.media_type == "video" %}
+                <span>▶️ {% trans "Premium Video" %}</span>
+            {% elif media.media_type == "pdf" %}
+                <span>📄 {% trans "Premium PDF" %}</span>
+            {% endif %}
+
+        {% endif %}
+    {% endfor %}
+
+</div>

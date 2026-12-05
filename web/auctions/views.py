@@ -5697,6 +5697,106 @@ def translate_post(request, post_id):
     if language not in ("en", "es", "pt"):
         language = "en"
 
+    from django.db import transaction
+    from django.http import HttpResponseBadRequest
+    from auctions.models import PremiumPostCover
+    from auctions.premium_cover_forms import PremiumPostCoverForm
+    from auctions.premium_covers import premium_cover_eligible
+
+    cover_eligible = premium_cover_eligible(post)
+
+    cover = (
+        PremiumPostCover.objects.filter(post=post).first()
+        if cover_eligible else None
+    )
+
+    cover_form = (
+        PremiumPostCoverForm(
+            instance=cover or PremiumPostCover(post=post)
+        )
+        if cover_eligible else None
+    )
+
+    cover_action = (
+        request.POST.get("premium_cover_action")
+        if request.method == "POST"
+        else None
+    )
+
+    if cover_action is not None:
+
+        if cover_action not in ("save", "remove"):
+            return HttpResponseBadRequest("Invalid cover action.")
+
+        with transaction.atomic():
+            post = get_object_or_404(
+                FeedPost.objects.select_for_update(),
+                id=post_id,
+                user=request.user,
+            )
+
+            if not premium_cover_eligible(post):
+                return HttpResponseBadRequest(
+                    "This post is not eligible for premium covers."
+                )
+
+            cover = (
+                PremiumPostCover.objects
+                .select_for_update()
+                .filter(post=post)
+                .first()
+            )
+
+            destination = (
+                f"{reverse('translate_post', args=[post.id])}"
+                f"?lang={language}"
+            )
+
+            if cover_action == "remove":
+                if cover:
+                    cover.delete()
+
+                return redirect(destination)
+
+            cover_form = PremiumPostCoverForm(
+                request.POST,
+                request.FILES,
+                instance=cover or PremiumPostCover(post=post),
+            )
+
+            if cover_form.is_valid():
+                cover_form.save()
+                return redirect(destination)
+
+        # Invalid cover submissions must not save post translations.
+        translation = (
+            FeedPostTranslation.objects
+            .filter(post=post, language=language)
+            .first()
+        )
+
+        if translation is None:
+            translation = FeedPostTranslation(
+                post=post,
+                language=language,
+                title=post.title if language == "en" else "",
+                content=post.content if language == "en" else "",
+            )
+
+        return render(
+            request,
+            "auctions/translate_post.html",
+            {
+                "post": post,
+                "translation": translation,
+                "form": FeedPostTranslationForm(instance=translation),
+                "language": language,
+                "cover_eligible": True,
+                "cover": cover,
+                "cover_form": cover_form,
+            },
+        )
+
     translation, created = FeedPostTranslation.objects.get_or_create(
         post=post,
         language=language,
@@ -5746,6 +5846,9 @@ def translate_post(request, post_id):
             "translation": translation,
             "form": form,
             "language": language,
+            "cover_eligible": cover_eligible,
+            "cover": cover,
+            "cover_form": cover_form,
         },
     )
 

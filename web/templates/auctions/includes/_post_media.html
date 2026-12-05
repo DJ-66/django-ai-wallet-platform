@@ -1,4 +1,8 @@
-{% load i18n %}
+{% load i18n premium_cover %}
+
+{% get_premium_cover post as premium_cover %}
+
+{% include "auctions/includes/_premium_cover.html" %}
 <div class="feed-cover-media">
     {% for media in post.media.all %}
         {% if media.is_active %}

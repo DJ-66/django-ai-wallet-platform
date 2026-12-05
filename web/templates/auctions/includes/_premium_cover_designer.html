@@ -1,0 +1,293 @@
+{% load i18n %}
+
+{% if cover_eligible %}
+<section id="premium-cover-designer"
+         style="margin-top:32px;padding-top:24px;border-top:1px solid #ccc;">
+
+    <h2>{% trans "Premium Cover (Optional)" %}</h2>
+
+    <p>
+        {% trans "Upload one shared cover image for all languages. Add optional localized text. FANZ branding is applied automatically." %}
+    </p>
+
+    <div class="pc-simple-grid">
+
+        <div>
+
+            <div id="pc-preview"
+                 data-language="{{ language }}"
+                 data-brand="{{ post.user.profile.display_name|default:post.user.username }}"
+                 style="aspect-ratio:2/3;background:#080808;color:#fff;display:flex;flex-direction:column;box-sizing:border-box;padding:4%;gap:2%;border-radius:10px;overflow:hidden;container-type:inline-size;">
+
+                <header style="text-align:center;overflow-wrap:anywhere;">
+                    <strong id="pc-preview-title"
+                            style="display:block;color:#efff00;font-size:5.5cqw;line-height:1.15;">
+                        {{ post.user.profile.display_name|default:post.user.username }}
+                    </strong>
+
+                    <span id="pc-preview-subtitle"
+                          style="display:block;font-size:3.6cqw;line-height:1.2;margin-top:4px;">
+                    </span>
+                </header>
+
+                <div style="flex:1;min-height:0;overflow:hidden;border:1px solid #efff00;background:#111;">
+
+                    <img id="pc-preview-image"
+                         {% if cover and cover.artwork %}
+                         src="{{ cover.artwork.url }}"
+                         {% endif %}
+                         alt="{% trans 'Cover artwork' %}"
+                         style="display:block;width:100%;height:100%;object-fit:contain;">
+
+                </div>
+
+                <footer style="background:#000;color:#efff00;font-weight:800;text-align:center;font-size:5.5cqw;overflow-wrap:anywhere;">
+                    ♥ Fanz.to/{{ post.user.username }}
+                </footer>
+
+            </div>
+
+            <p>{% trans "Portrait preview" %} · 2:3</p>
+
+        </div>
+
+        <form method="post"
+              enctype="multipart/form-data"
+              class="profile-translate-form pc-simple-form"
+              id="pc-cover-form">
+
+            {% csrf_token %}
+
+            <input type="hidden"
+                   name="premium_cover_action"
+                   value="save">
+
+            <input type="hidden" name="show_text" value="on">
+            <input type="hidden" name="text_position" value="bottom">
+            <input type="hidden" name="title_size" value="56">
+            <input type="hidden" name="artwork_zoom" value="100">
+            <input type="hidden" name="artwork_position_x" value="50">
+            <input type="hidden" name="artwork_position_y" value="50">
+
+            {{ cover_form.errors }}
+
+            {{ cover_form.artwork.label_tag }}
+            {{ cover_form.artwork }}
+
+            <p>
+                {% trans "JPEG, PNG or WebP. Maximum 10 MB." %}
+            </p>
+
+            <label style="display:flex;align-items:flex-start;gap:8px;">
+                {{ cover_form.public_artwork_consent }}
+                {{ cover_form.public_artwork_consent.label }}
+            </label>
+
+            <p>
+                {% trans "Optional cover text" %}
+            </p>
+
+            <label for="pc-preview-language">
+                {% trans "Language" %}
+            </label>
+
+            <select id="pc-preview-language">
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="pt">Português</option>
+            </select>
+
+            <fieldset data-cover-language="en">
+                <legend>English</legend>
+
+                <label for="{{ cover_form.title_en.id_for_label }}">
+                    {% trans "Product title" %}
+                </label>
+                {{ cover_form.title_en }}
+
+                <label for="{{ cover_form.subtitle_en.id_for_label }}">
+                    {% trans "Subtitle (optional)" %}
+                </label>
+                {{ cover_form.subtitle_en }}
+            </fieldset>
+
+            <fieldset data-cover-language="es">
+                <legend>Español</legend>
+
+                <label for="{{ cover_form.title_es.id_for_label }}">
+                    {% trans "Product title" %}
+                </label>
+                {{ cover_form.title_es }}
+
+                <label for="{{ cover_form.subtitle_es.id_for_label }}">
+                    {% trans "Subtitle (optional)" %}
+                </label>
+                {{ cover_form.subtitle_es }}
+            </fieldset>
+
+            <fieldset data-cover-language="pt">
+                <legend>Português</legend>
+
+                <label for="{{ cover_form.title_pt.id_for_label }}">
+                    {% trans "Product title" %}
+                </label>
+                {{ cover_form.title_pt }}
+
+                <label for="{{ cover_form.subtitle_pt.id_for_label }}">
+                    {% trans "Subtitle (optional)" %}
+                </label>
+                {{ cover_form.subtitle_pt }}
+            </fieldset>
+
+            <p>
+                {% trans "Empty localized text falls back to English. Leave all text fields empty for artwork-only presentation with automatic FANZ branding." %}
+            </p>
+
+            <div class="profile-translate-actions">
+                <button type="submit">
+                    {% trans "Save Premium Cover" %}
+                </button>
+            </div>
+
+        </form>
+
+    </div>
+
+    {% if cover %}
+    <form method="post"
+          class="profile-translate-form">
+
+        {% csrf_token %}
+
+        <input type="hidden"
+               name="premium_cover_action"
+               value="remove">
+
+        <div class="profile-translate-actions">
+            <button type="submit">
+                {% trans "Remove Premium Cover" %}
+            </button>
+        </div>
+
+    </form>
+    {% endif %}
+
+</section>
+
+<style>
+.pc-simple-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.pc-simple-form fieldset {
+    min-width: 0;
+    margin: 14px 0;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+
+.pc-simple-form input[type="checkbox"] {
+    width: auto;
+    flex: 0 0 auto;
+}
+
+.pc-simple-form select {
+    width: 100%;
+    padding: 8px;
+}
+
+#pc-preview-image:not([src]) {
+    visibility: hidden;
+}
+
+@media (max-width:640px) {
+    .pc-simple-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #pc-preview {
+        width: min(100%, 300px);
+        margin-inline: auto;
+    }
+}
+</style>
+
+<script>
+(function () {
+    "use strict";
+
+    const form = document.getElementById("pc-cover-form");
+    const preview = document.getElementById("pc-preview");
+
+    if (!form || !preview) return;
+
+    const image = document.getElementById("pc-preview-image");
+    const heading = document.getElementById("pc-preview-title");
+    const subtitle = document.getElementById("pc-preview-subtitle");
+    const language = document.getElementById("pc-preview-language");
+
+    const brand = preview.dataset.brand;
+    const originalSource = image.getAttribute("src");
+
+    const field = name => form.elements.namedItem(name);
+
+    let objectURL = null;
+
+    language.value = preview.dataset.language || "en";
+
+    function refresh() {
+        const lang = language.value;
+
+        const title = field(`title_${lang}`).value.trim()
+            || field("title_en").value.trim();
+
+        const sub = field(`subtitle_${lang}`).value.trim()
+            || field("subtitle_en").value.trim();
+
+        if (!title) {
+            heading.textContent = brand;
+        } else if (lang === "es" || lang === "pt") {
+            heading.textContent = `${title} de ${brand}`;
+        } else {
+            heading.textContent = `${brand}'s ${title}`;
+        }
+
+        subtitle.textContent = sub;
+
+        form.querySelectorAll("[data-cover-language]")
+            .forEach(function (group) {
+                group.hidden = group.dataset.coverLanguage !== lang;
+            });
+    }
+
+    field("artwork").addEventListener("change", function () {
+        if (objectURL) {
+            URL.revokeObjectURL(objectURL);
+            objectURL = null;
+        }
+
+        if (this.files.length) {
+            objectURL = URL.createObjectURL(this.files[0]);
+            image.src = objectURL;
+        } else if (originalSource) {
+            image.src = originalSource;
+        } else {
+            image.removeAttribute("src");
+        }
+    });
+
+    form.addEventListener("input", refresh);
+    form.addEventListener("change", refresh);
+
+    window.addEventListener("pagehide", function () {
+        if (objectURL) URL.revokeObjectURL(objectURL);
+    });
+
+    refresh();
+})();
+</script>
+{% endif %}

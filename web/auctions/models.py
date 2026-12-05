@@ -4199,3 +4199,101 @@ class LegacyAIPublicationLease(models.Model):
             f"AI preparation lease "
             f"publication={self.publication_id}"
         )
+
+
+class PremiumPostCover(models.Model):
+    """Public marketing artwork, separate from purchased media."""
+
+    TEXT_POSITION_CHOICES = [
+        ("top", "Top"),
+        ("center", "Center"),
+        ("bottom", "Bottom"),
+    ]
+
+    post = models.OneToOneField(
+        FeedPost,
+        on_delete=models.CASCADE,
+        related_name="premium_cover",
+    )
+
+    artwork = models.ImageField(
+        upload_to="feed/premium_covers/",
+    )
+
+    show_text = models.BooleanField(default=False)
+
+    text_position = models.CharField(
+        max_length=10,
+        choices=TEXT_POSITION_CHOICES,
+        default="bottom",
+    )
+
+    title_size = models.PositiveSmallIntegerField(
+        default=56,
+    )
+
+    artwork_zoom = models.PositiveSmallIntegerField(
+        default=100,
+    )
+
+    artwork_position_x = models.PositiveSmallIntegerField(
+        default=50,
+    )
+
+    artwork_position_y = models.PositiveSmallIntegerField(
+        default=50,
+    )
+
+    title_en = models.CharField(max_length=120, blank=True, default="")
+    title_es = models.CharField(max_length=120, blank=True, default="")
+    title_pt = models.CharField(max_length=120, blank=True, default="")
+
+    subtitle_en = models.CharField(max_length=200, blank=True, default="")
+    subtitle_es = models.CharField(max_length=200, blank=True, default="")
+    subtitle_pt = models.CharField(max_length=200, blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    title_size__gte=32,
+                    title_size__lte=96,
+                ),
+                name="premium_cover_title_size_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    artwork_zoom__gte=100,
+                    artwork_zoom__lte=300,
+                ),
+                name="premium_cover_zoom_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    artwork_position_x__gte=0,
+                    artwork_position_x__lte=100,
+                ),
+                name="premium_cover_x_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    artwork_position_y__gte=0,
+                    artwork_position_y__lte=100,
+                ),
+                name="premium_cover_y_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    text_position__in=[
+                        "top", "center", "bottom",
+                    ],
+                ),
+                name="premium_cover_text_position_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Premium cover for post {self.post_id}"

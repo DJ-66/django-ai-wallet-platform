@@ -776,6 +776,7 @@ def prepare_feed_posts(posts, language=None):
         "user",
         "user__profile",
         "scheduled_publication",
+        "premium_cover",
     )
 
     if isinstance(posts, QuerySet):

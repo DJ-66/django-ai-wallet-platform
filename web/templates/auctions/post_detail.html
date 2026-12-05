@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load hashtag_tags %}
+{% load premium_cover %}
 {% load post_content %}
 {% load youtube_media %}
 {% load i18n %}
@@ -54,7 +55,17 @@
   {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
   <div class="locked-post-card">
 
-    {% if post.image %}
+
+    {% get_premium_cover post as premium_cover %}
+    {% has_premium_multimedia post as premium_cover_eligible %}
+
+    {% if premium_cover %}
+        {% include "auctions/includes/_premium_cover.html" %}
+    {% elif premium_cover_eligible %}
+        {% include "auctions/includes/_premium_media_placeholder.html" %}
+    {% else %}
+
+{% if post.image %}
       <div class="premium-preview">
         <img src="{{ post.image.url }}" class="feed-image premium-blur">
         <div class="premium-overlay">
@@ -63,7 +74,10 @@
       </div>
     {% endif %}
 
-    <p class="locked-post-title">
+
+    {% endif %}
+
+<p class="locked-post-title">
       🔒 {% trans "Premium content locked" %}
     </p>
 
@@ -81,7 +95,10 @@
 
   </div>
 {% else %}
-  {% for media in post.media.all %}
+  {% get_premium_cover post as premium_cover %}
+{% include "auctions/includes/_premium_cover.html" %}
+
+{% for media in post.media.all %}
     {% if media.is_active %}
         {% if media.media_type == "image" %}
         <a
