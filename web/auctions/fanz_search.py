@@ -727,6 +727,8 @@ def _search_posts(query, limit):
         FeedPost.objects
         .filter(
             is_public=True,
+            is_paid=False,
+            deleted_at__isnull=True,
         )
         .filter(
             Q(title__icontains=query)

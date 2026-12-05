@@ -235,6 +235,11 @@ def discovery_hub(request):
 
     recent_posts = (
         FeedPost.objects
+        .filter(
+            is_public=True,
+            is_paid=False,
+            deleted_at__isnull=True,
+        )
         .select_related("user")
         .prefetch_related("hashtags")
         .order_by("-created_at")[:20]
@@ -913,6 +918,9 @@ def feed_home(request):
             Q(
                 is_pinned=True,
                 user__username__iexact="DJ",
+                is_public=True,
+                is_paid=False,
+                deleted_at__isnull=True,
             )
         )
 
@@ -5051,6 +5059,12 @@ def public_profile(request, username):
         user=profile_user,
     ).order_by("-is_pinned", "-created_at")
 
+    profile_posts_qs = visible_posts_for_viewer(
+        profile_posts_qs,
+        request.user,
+        include_official_policy=True,
+    )
+
     premium_post_count = profile_posts_qs.filter(
         is_paid=True
     ).count()
@@ -5562,6 +5576,40 @@ def public_profile(request, username):
         }
     )
 
+
+OFFICIAL_PRIVACY_POLICY_POST_IDS = (
+    1192, 1193, 1194, 1195,
+    1197, 1198, 1199, 1200,
+)
+
+
+def visible_posts_for_viewer(
+    queryset,
+    viewer,
+    *,
+    include_official_policy=False,
+):
+    """Return posts visible to the viewer under the existing flags."""
+    visibility = Q(is_public=True) | Q(is_paid=True)
+
+    if viewer.is_authenticated:
+        visibility |= Q(user_id=viewer.pk)
+
+    if include_official_policy:
+        visibility |= Q(
+            pk__in=OFFICIAL_PRIVACY_POLICY_POST_IDS,
+            user__username__iexact="PrivacyPolicy",
+            user__profile__is_platform_account=True,
+            is_public=False,
+            is_paid=False,
+        )
+
+    return queryset.filter(
+        visibility,
+        deleted_at__isnull=True,
+    )
+
+
 def post_detail(request, post_id):
     language = request.GET.get(
         "lang",
@@ -5581,6 +5629,12 @@ def post_detail(request, post_id):
             "translations",
         )
         .filter(id=post_id)
+    )
+
+    post_queryset = visible_posts_for_viewer(
+        post_queryset,
+        request.user,
+        include_official_policy=True,
     )
 
     prepared_posts = prepare_feed_posts(
@@ -5698,7 +5752,13 @@ def translate_post(request, post_id):
 @login_required
 @transaction.atomic
 def toggle_post_like(request, post_id):
-    post = get_object_or_404(FeedPost.objects.select_for_update(), id=post_id)
+    post = get_object_or_404(
+        visible_posts_for_viewer(
+            FeedPost.objects.select_for_update(),
+            request.user,
+        ),
+        id=post_id,
+    )
 
     like, created = PostLike.objects.get_or_create(
         post=post,
@@ -5738,7 +5798,13 @@ def toggle_post_like(request, post_id):
 @login_required
 @transaction.atomic
 def unlock_feed_post(request, post_id):
-    post = get_object_or_404(FeedPost.objects.select_for_update(), id=post_id)
+    post = get_object_or_404(
+        visible_posts_for_viewer(
+            FeedPost.objects.select_for_update(),
+            request.user,
+        ),
+        id=post_id,
+    )
 
     if post.user == request.user:
         messages.info(request, "You already own this post.")
@@ -6025,7 +6091,13 @@ def delete_feed_post(request, post_id):
 @transaction.atomic
 def add_post_comment(request, post_id):
 
-    post = get_object_or_404(FeedPost.objects.select_for_update(), id=post_id)
+    post = get_object_or_404(
+        visible_posts_for_viewer(
+            FeedPost.objects.select_for_update(),
+            request.user,
+        ),
+        id=post_id,
+    )
 
     if request.method == "POST":
 
