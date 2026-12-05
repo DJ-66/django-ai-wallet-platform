@@ -1,0 +1,96 @@
+"""User-initiated Pinterest sharing of public, free image posts."""
+
+from urllib.parse import urlencode, urlsplit
+
+from django import template
+from django.urls import reverse
+from django.utils.html import strip_tags
+
+register = template.Library()
+
+
+def eligible_image_url(post):
+    """Return an eligible image URL, or None."""
+
+    if (
+        not post.pk
+        or not post.is_public
+        or post.is_paid
+        or post.deleted_at is not None
+    ):
+        return None
+
+    media_items = list(post.media.all())
+
+    active = [
+        media for media in media_items
+        if media.is_active
+    ]
+
+    # Pinterest V1 shares image posts only.
+    if any(media.media_type != "image" for media in active):
+        return None
+
+    if len(active) > 3:
+        return None
+
+    if active:
+        for media in active:
+            if media.file:
+                return media.file.url
+
+        return None
+
+    # Match existing legacy image fallback behavior.
+    if not media_items and post.image:
+        return post.image.url
+
+    return None
+
+
+@register.simple_tag(takes_context=True)
+def pinterest_share_url(context, post):
+    image = eligible_image_url(post)
+
+    if not image:
+        return ""
+
+    request = context.get("request")
+
+    if request is None:
+        return ""
+
+    # Use the canonical public FANZ destination.
+    origin = "https://fanz.to"
+
+    destination = origin + reverse(
+        "post_detail",
+        args=[post.pk],
+    )
+
+    # Accept only locally hosted public media.
+    parsed = urlsplit(image)
+
+    if (
+        parsed.scheme
+        or parsed.netloc
+        or not parsed.path.startswith("/media/")
+        or image.startswith("//")
+        or "\\" in image
+    ):
+        return ""
+
+    image_url = origin + image
+
+    description = strip_tags(
+        post.title or "Discover FANZ"
+    ).strip()[:120]
+
+    return (
+        "https://www.pinterest.com/pin/create/button/?"
+        + urlencode({
+            "url": destination,
+            "media": image_url,
+            "description": description,
+        })
+    )
