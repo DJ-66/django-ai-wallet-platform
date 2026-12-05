@@ -5,6 +5,45 @@
 
 {% block content %}
 
+<style id="wp10-hashtag-pagination">
+
+.hashtag-post-pagination {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 18px auto;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.hashtag-pagination-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.hashtag-pagination-controls a {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 36px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+}
+
+.hashtag-pagination-count {
+    text-align: center;
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+</style>
+
+
 {% get_current_language as LANGUAGE_CODE %}
 
 <div class="hashtag-page">
@@ -156,7 +195,7 @@
 
                 {% if auction_page.has_previous %}
                     <a
-                        href="?auction_page={{ auction_page.previous_page_number }}&lang={{ LANGUAGE_CODE }}"
+                        href="?auction_page={{ auction_page.previous_page_number }}&amp;post_page={{ post_page.number }}&amp;lang={{ language|urlencode }}"
                     >
                         ← {% trans "Previous" %}
                     </a>
@@ -172,7 +211,7 @@
 
                 {% if auction_page.has_next %}
                     <a
-                        href="?auction_page={{ auction_page.next_page_number }}&lang={{ LANGUAGE_CODE }}"
+                        href="?auction_page={{ auction_page.next_page_number }}&amp;post_page={{ post_page.number }}&amp;lang={{ language|urlencode }}"
                     >
                         {% trans "Next" %} →
                     </a>
@@ -196,6 +235,51 @@
             {% trans "No posts found." %}
         </div>
     {% endfor %}
+
+    {% if post_page.paginator.num_pages > 1 %}
+        <nav class="discovery-pagination hashtag-post-pagination"
+             aria-label="{% trans 'Posts' %}">
+
+            <div class="hashtag-pagination-controls">
+
+                {% if post_page.has_previous %}
+                    <a href="?post_page=1&amp;auction_page={{ auction_page.number }}&amp;lang={{ language|urlencode }}"
+                       aria-label="{% trans 'Previous' %} 1">
+                        «
+                    </a>
+
+                    <a href="?post_page={{ post_page.previous_page_number }}&amp;auction_page={{ auction_page.number }}&amp;lang={{ language|urlencode }}">
+                        ← {% trans "Previous" %}
+                    </a>
+                {% endif %}
+
+                <span aria-current="page">
+                    {% blocktrans with current=post_page.number total=post_page.paginator.num_pages %}
+                        Page {{ current }} of {{ total }}
+                    {% endblocktrans %}
+                </span>
+
+                {% if post_page.has_next %}
+                    <a href="?post_page={{ post_page.next_page_number }}&amp;auction_page={{ auction_page.number }}&amp;lang={{ language|urlencode }}">
+                        {% trans "Next" %} →
+                    </a>
+
+                    <a href="?post_page={{ post_page.paginator.num_pages }}&amp;auction_page={{ auction_page.number }}&amp;lang={{ language|urlencode }}"
+                       aria-label="{% trans 'Next' %} {{ post_page.paginator.num_pages }}">
+                        »
+                    </a>
+                {% endif %}
+
+            </div>
+
+            <div class="hashtag-pagination-count">
+                {{ post_page.start_index }}–{{ post_page.end_index }}
+                / {{ post_page.paginator.count }}
+            </div>
+
+        </nav>
+    {% endif %}
+
 
 </div>
 

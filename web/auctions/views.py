@@ -141,10 +141,23 @@ def hashtag_feed(request, tag_name):
         name=tag_name.lower()
     )
 
+    post_queryset = get_hashtag_browsing_posts(hashtag)
+
+    post_paginator = Paginator(
+        post_queryset,
+        25,
+    )
+
+    post_page = post_paginator.get_page(
+        request.GET.get("post_page")
+    )
+
     posts = prepare_feed_posts(
-        get_hashtag_browsing_posts(hashtag),
+        post_page.object_list,
         language=language,
     )
+
+    post_page.object_list = posts
 
     auction_queryset = get_live_hashtag_auctions(hashtag)
 
@@ -184,6 +197,7 @@ def hashtag_feed(request, tag_name):
         {
             "hashtag": hashtag,
             "posts": posts,
+            "post_page": post_page,
             "auction_page": auction_page,
             "trending_hashtags": trending_hashtags,
             "live_auction_count": live_auction_count,
