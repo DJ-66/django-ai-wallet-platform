@@ -936,29 +936,139 @@ class PremiumCoverTests(TestCase):
         self.assertNotContains(response, cover.artwork.url)
         self.assertNotContains(response, self.media.file.url)
 
-    def test_premium_cover_does_not_enable_hashtag_discovery(self):
+    def test_public_premium_hashtag_displays_cover_only(self):
         from auctions.models import Hashtag
 
-        tag, created = Hashtag.objects.get_or_create(
+        tag, _ = Hashtag.objects.get_or_create(
             name="premiumcoverregression",
         )
 
         self.post.hashtags.add(tag)
-
         cover = self.create_cover()
+
+        url = reverse(
+            "hashtag_feed",
+            args=[tag.name],
+        )
+
+        for media_type in ("image", "audio", "video", "pdf"):
+            self.media.media_type = media_type
+            self.media.save(update_fields=["media_type"])
+
+            for anonymous in (True, False):
+                with self.subTest(
+                    media_type=media_type,
+                    anonymous=anonymous,
+                ):
+                    self.client.logout()
+
+                    if not anonymous:
+                        self.client.force_login(self.customer)
+
+                    response = self.client.get(url)
+
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, cover.artwork.url)
+                    self.assertContains(response, "locked-post-card")
+                    self.assertNotContains(response, self.media.file.url)
+
+    def test_private_premium_hashtag_remains_hidden(self):
+        from auctions.models import Hashtag
+
+        tag, _ = Hashtag.objects.get_or_create(
+            name="privatepremiumregression",
+        )
+
+        self.post.hashtags.add(tag)
+        cover = self.create_cover()
+
+        self.post.is_public = False
+        self.post.save(update_fields=["is_public"])
 
         self.client.force_login(self.customer)
 
         response = self.client.get(
-            reverse(
-                "hashtag_feed",
-                args=[tag.name],
-            )
+            reverse("hashtag_feed", args=[tag.name])
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, cover.artwork.url)
         self.assertNotContains(response, self.media.file.url)
+
+    def test_premium_hashtag_existing_purchaser_access(self):
+        from auctions.models import Hashtag
+
+        tag, _ = Hashtag.objects.get_or_create(
+            name="purchasedpremiumregression",
+        )
+
+        self.post.hashtags.add(tag)
+        cover = self.create_cover()
+        purchase = self.grant_purchase()
+
+        self.client.force_login(self.customer)
+
+        for media_type in ("image", "audio", "video", "pdf"):
+            with self.subTest(media_type=media_type):
+                self.media.media_type = media_type
+                self.media.save(update_fields=["media_type"])
+
+                response = self.client.get(
+                    reverse("hashtag_feed", args=[tag.name])
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, cover.artwork.url)
+                self.assertContains(response, self.media.file.url)
+                self.assertNotContains(response, "locked-post-card")
+
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.price_paid, 50)
+
+    def test_premium_hashtag_owner_access(self):
+        from auctions.models import Hashtag
+
+        tag, _ = Hashtag.objects.get_or_create(
+            name="ownerpremiumregression",
+        )
+
+        self.post.hashtags.add(tag)
+        cover = self.create_cover()
+
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            reverse("hashtag_feed", args=[tag.name])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, cover.artwork.url)
+        self.assertContains(response, self.media.file.url)
+        self.assertNotContains(response, "locked-post-card")
+
+    def test_premium_hashtag_without_cover_hides_multimedia(self):
+        from auctions.models import Hashtag
+
+        tag, _ = Hashtag.objects.get_or_create(
+            name="nocoverpremiumregression",
+        )
+
+        self.post.hashtags.add(tag)
+
+        self.client.force_login(self.customer)
+
+        for media_type in ("audio", "video", "pdf"):
+            with self.subTest(media_type=media_type):
+                self.media.media_type = media_type
+                self.media.save(update_fields=["media_type"])
+
+                response = self.client.get(
+                    reverse("hashtag_feed", args=[tag.name])
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "locked-post-card")
+                self.assertNotContains(response, self.media.file.url)
 
     def test_http_eight_image_purchase_retains_full_gallery(self):
         self.media.delete()
@@ -1002,3 +1112,119 @@ class PremiumCoverTests(TestCase):
             premium_cover_brand(self.post),
             self.owner.username,
         )
+
+
+
+    def commercial_discovery_url(self):
+        from auctions.models import (
+            DiscoveryHub,
+            DiscoveryHubTranslation,
+            Hashtag,
+        )
+
+        tag, _ = Hashtag.objects.get_or_create(
+            name="premiumcommercehub",
+        )
+
+        self.post.hashtags.add(tag)
+
+        hub = DiscoveryHub.objects.create(
+            hashtag=tag.name,
+            slug="premium-commerce-hub",
+            title="Premium Commerce",
+            is_active=True,
+        )
+
+        DiscoveryHubTranslation.objects.create(
+            hub=hub,
+            language="en",
+            title="Premium Commerce",
+            template_name="default",
+            is_active=True,
+        )
+
+        return reverse(
+            "discovery_hub_detail",
+            args=[hub.slug],
+        ) + "?lang=en"
+
+    def test_discovery_hub_anonymous_locked(self):
+        url = self.commercial_discovery_url()
+        cover = self.create_cover()
+
+        self.client.logout()
+
+        for media_type in ("image", "audio", "video", "pdf"):
+            with self.subTest(media_type=media_type):
+                self.media.media_type = media_type
+                self.media.save(update_fields=["media_type"])
+
+                response = self.client.get(url)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, cover.artwork.url)
+                self.assertContains(response, "locked-post-card")
+                self.assertNotContains(response, self.media.file.url)
+
+    def test_discovery_hub_customer_locked(self):
+        url = self.commercial_discovery_url()
+        cover = self.create_cover()
+
+        self.client.force_login(self.customer)
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, cover.artwork.url)
+        self.assertContains(response, "locked-post-card")
+        self.assertNotContains(response, self.media.file.url)
+
+    def test_discovery_hub_purchaser_access(self):
+        url = self.commercial_discovery_url()
+        cover = self.create_cover()
+        purchase = self.grant_purchase()
+
+        self.client.force_login(self.customer)
+
+        for media_type in ("image", "audio", "video", "pdf"):
+            with self.subTest(media_type=media_type):
+                self.media.media_type = media_type
+                self.media.save(update_fields=["media_type"])
+
+                response = self.client.get(url)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, cover.artwork.url)
+                self.assertContains(response, self.media.file.url)
+                self.assertNotContains(response, "locked-post-card")
+
+        purchase.refresh_from_db()
+        self.assertEqual(purchase.price_paid, 50)
+
+    def test_discovery_hub_owner_access(self):
+        url = self.commercial_discovery_url()
+        cover = self.create_cover()
+
+        self.client.force_login(self.owner)
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, cover.artwork.url)
+        self.assertContains(response, self.media.file.url)
+        self.assertNotContains(response, "locked-post-card")
+
+    def test_discovery_hub_private_premium_hidden(self):
+        url = self.commercial_discovery_url()
+        cover = self.create_cover()
+
+        self.post.is_public = False
+        self.post.save(update_fields=["is_public"])
+
+        self.client.force_login(self.customer)
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, cover.artwork.url)
+        self.assertNotContains(response, self.media.file.url)

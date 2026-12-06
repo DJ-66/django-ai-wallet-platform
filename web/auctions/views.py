@@ -355,6 +355,15 @@ def discovery_hub_detail(request, slug):
         hub,
         hashtag=hashtag,
     )
+    unlocked_post_ids = set()
+
+    if request.user.is_authenticated:
+        unlocked_post_ids = set(
+            PostUnlock.objects.filter(
+                user=request.user,
+            ).values_list("post_id", flat=True)
+        )
+
     template_key = translation.template_name or "default"
     template_name = f"auctions/discovery/{template_key}.html"
 
@@ -367,6 +376,7 @@ def discovery_hub_detail(request, slug):
             "language": language,
             "hashtag": hashtag,
             "posts": posts,
+            "unlocked_post_ids": unlocked_post_ids,
             "businesses": businesses,
             "events": events,
             "metrics": metrics,

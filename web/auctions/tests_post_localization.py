@@ -1429,11 +1429,31 @@ class FeedPostLocalizedDiscoveryTests(TestCase):
             1,
         )
 
-    def test_paid_post_does_not_enter_public_discovery(self):
-        from auctions.services import get_public_hashtag_posts
+    def test_public_premium_discovery_preserves_privacy(self):
+        from auctions.services import (
+            get_public_hashtag_posts,
+        )
 
+        self.post.is_public = True
         self.post.is_paid = True
-        self.post.save(update_fields=["is_paid"])
+        self.post.unlock_price = 100
+
+        self.post.save(
+            update_fields=[
+                "is_public",
+                "is_paid",
+                "unlock_price",
+            ]
+        )
+
+        self.assertTrue(
+            get_public_hashtag_posts(self.tag)
+            .filter(pk=self.post.pk)
+            .exists()
+        )
+
+        self.post.is_public = False
+        self.post.save(update_fields=["is_public"])
 
         self.assertFalse(
             get_public_hashtag_posts(self.tag)

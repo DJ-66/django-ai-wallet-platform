@@ -93,35 +93,62 @@ class AllTagsDiscoveryTests(TestCase):
             .exists()
         )
 
-    def test_paid_promoted_post_hidden(self):
-        purchase_alltags_promotion(
+    def test_promoted_public_premium_post_visible(self):
+        promotion = purchase_alltags_promotion(
             creator=self.creator,
             post=self.post,
         )
 
         self.post.is_paid = True
-        self.post.save(update_fields=["is_paid"])
+        self.post.unlock_price = 100
+        self.post.save(
+            update_fields=["is_paid", "unlock_price"]
+        )
 
-        self.assertFalse(
+        self.assertTrue(
             get_public_hashtag_posts(self.travel)
             .filter(pk=self.post.pk)
             .exists()
         )
 
-    def test_removed_image_hides_promotion(self):
-        purchase_alltags_promotion(
+        self.assertEqual(
+            get_public_hashtag_post_count(self.travel),
+            1,
+        )
+
+        promotion.refresh_from_db()
+        self.assertFalse(promotion.premium_at_purchase)
+
+    def test_removed_image_retains_valid_text_promotion(self):
+        promotion = purchase_alltags_promotion(
             creator=self.creator,
             post=self.post,
         )
 
+        self.assertTrue(self.post.content.strip())
+
         self.post.image = ""
         self.post.save(update_fields=["image"])
 
-        self.assertFalse(
+        self.assertTrue(
             get_public_hashtag_posts(self.travel)
             .filter(pk=self.post.pk)
             .exists()
         )
+
+        self.assertEqual(
+            get_public_hashtag_post_count(self.travel),
+            1,
+        )
+
+        promotion.refresh_from_db()
+        self.assertEqual(
+            promotion.wallet_transaction.amount,
+            20,
+        )
+
+        wallet = BidWallet.objects.get(user=self.creator)
+        self.assertEqual(wallet.credits, 80)
 
 
     def test_forbidden_media_hides_promotion(self):

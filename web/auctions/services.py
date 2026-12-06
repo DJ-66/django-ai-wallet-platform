@@ -977,7 +977,7 @@ def _get_public_hashtag_post_queryset(hashtag):
 
 def get_public_hashtag_posts(hashtag, limit=None):
     """
-    Return public, free hashtag posts eligible for public discovery surfaces.
+    Return public free and premium posts eligible for hashtag discovery.
 
     This queryset is shared by hashtag feeds, Discovery Hubs, and future
     search, syndication, API, and AI consumers.
@@ -994,7 +994,7 @@ def get_public_hashtag_posts(hashtag, limit=None):
             "hashtags",
             "likes",
         )
-        .order_by("-created_at")
+        .order_by("-created_at", "-pk")
     )
 
     if limit is not None:
@@ -1005,7 +1005,7 @@ def get_public_hashtag_posts(hashtag, limit=None):
 
 def get_public_hashtag_post_count(hashtag):
     """
-    Return the total number of public, free hashtag posts eligible
+    Return the total number of public free and premium posts eligible
     for public Discovery surfaces.
     """
     return _get_public_hashtag_post_queryset(hashtag).count()
@@ -1013,54 +1013,49 @@ def get_public_hashtag_post_count(hashtag):
 
 def _get_public_discovery_eligible_posts():
     """
-    Build the shared queryset for public, free hashtag posts eligible
-    for public Discovery surfaces.
+    Public free and premium commercial discovery.
 
-    Keep Discovery eligibility rules here so listing and metric
-    capabilities cannot drift apart.
+    Preserve native multimedia access restrictions.
+    Public visibility never overrides premium access.
     """
-    from django.db.models import Count, Q
-
+    from django.db.models import Exists, OuterRef, Q
     from .models import FeedPost, FeedPostMedia
+
+    supported_types = [
+        FeedPostMedia.MEDIA_TYPE_IMAGE,
+        FeedPostMedia.MEDIA_TYPE_VIDEO,
+        FeedPostMedia.MEDIA_TYPE_AUDIO,
+        FeedPostMedia.MEDIA_TYPE_PDF,
+    ]
+
+    multimedia_types = [
+        FeedPostMedia.MEDIA_TYPE_VIDEO,
+        FeedPostMedia.MEDIA_TYPE_AUDIO,
+        FeedPostMedia.MEDIA_TYPE_PDF,
+    ]
+
+    active_media = FeedPostMedia.objects.filter(
+        post_id=OuterRef("pk"),
+        is_active=True,
+    )
+
+    unsupported_media = active_media.exclude(
+        media_type__in=supported_types
+    )
+
+    native_multimedia = active_media.filter(
+        media_type__in=multimedia_types
+    )
 
     return (
         FeedPost.objects
         .filter(
             is_public=True,
-            is_paid=False,
+            deleted_at__isnull=True,
         )
-        .annotate(
-            active_image_count=Count(
-                "media",
-                filter=Q(
-                    media__is_active=True,
-                    media__media_type=FeedPostMedia.MEDIA_TYPE_IMAGE,
-                ),
-                distinct=True,
-            ),
-            forbidden_media_count=Count(
-                "media",
-                filter=Q(
-                    media__is_active=True,
-                    media__media_type__in=[
-                        FeedPostMedia.MEDIA_TYPE_VIDEO,
-                        FeedPostMedia.MEDIA_TYPE_AUDIO,
-                        FeedPostMedia.MEDIA_TYPE_PDF,
-                    ],
-                ),
-                distinct=True,
-            ),
-        )
+        .filter(~Exists(unsupported_media))
         .filter(
-            forbidden_media_count=0,
-            active_image_count__lte=3,
-        )
-        .filter(
-            Q(active_image_count__gte=1)
-            |
-            (
-                Q(image__isnull=False)
-                & ~Q(image="")
-            )
+            Q(is_paid=True)
+            | ~Exists(native_multimedia)
         )
     )

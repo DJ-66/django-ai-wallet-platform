@@ -3615,3 +3615,38 @@ msgstr "Pagamento com SUI"
 #: auctions/forms.py
 msgid "YouTube videos and playlists are free to watch. Upload media directly to FANZ to publish premium content."
 msgstr "Os vídeos e playlists do YouTube são gratuitos. Envie arquivos de mídia diretamente para o FANZ para publicar conteúdo premium."
+
+
+#: templates/auctions/feed_home.html
+msgid "#allTags — Promote Everywhere"
+msgstr "#allTags — Promova em todos os lugares"
+
+
+#: templates/auctions/feed_home.html
+msgid "Promote Everywhere"
+msgstr "Promova em todos os lugares"
+
+
+#: templates/auctions/feed_home.html
+msgid "(20 CR) Perm. syndication = All hashtag feeds."
+msgstr "(20 CR) Divulgação perm. = Todos os feeds de hashtags."
+
+
+#: templates/auctions/feed_home.html
+msgid "Free Posts: Max 1 per 24hrs."
+msgstr "Posts grátis: Máx. 1 a cada 24 h."
+
+
+#: templates/auctions/feed_home.html
+msgid "Premium: Unlimited #allTags (20 CR each)."
+msgstr "Premium: #allTags ilimitado (20 CR cada)."
+
+
+#: templates/auctions/feed_home.html
+msgid "Public discovery enabled"
+msgstr "Visibilidade pública"
+
+
+#: templates/auctions/feed_home.html
+msgid "Promote this post permanently across FANZ hashtag feeds for 20 FANZ Credits?"
+msgstr "Promover este post permanentemente em todos os hashtags do FANZ por 20 créditos?"

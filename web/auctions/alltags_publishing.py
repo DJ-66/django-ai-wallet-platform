@@ -33,7 +33,6 @@ def publish_interactive_post(*, form, user, alltags=False, on_media_saved=None):
             post.content = post.content.strip()
 
             if post.is_paid:
-                post.is_public = False
                 if post.unlock_price < 1:
                     post.unlock_price = 1
             else:

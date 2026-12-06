@@ -311,20 +311,46 @@ class YouTubeIntegrationTests(TestCase):
             'id="founder-youtube-showcase"',
         )
 
-    def test_youtube_does_not_change_commercial_discovery(self):
-        from auctions.services import get_public_hashtag_posts
+    def test_public_youtube_posts_share_discovery_policy(self):
+        from auctions.services import (
+            get_public_hashtag_posts,
+            get_public_hashtag_post_count,
+        )
+        from auctions.youtube_discovery import (
+            get_hashtag_browsing_posts,
+        )
 
-        original_ids = set(
+        commercial_ids = list(
             get_public_hashtag_posts(self.tag)
             .values_list("pk", flat=True)
         )
 
-        self.assertNotIn(self.video.pk, original_ids)
-        self.assertNotIn(self.playlist.pk, original_ids)
+        browsing_ids = list(
+            get_hashtag_browsing_posts(self.tag)
+            .values_list("pk", flat=True)
+        )
+
+        self.assertIn(self.video.pk, commercial_ids)
+        self.assertIn(self.playlist.pk, commercial_ids)
+
+        self.assertEqual(commercial_ids, browsing_ids)
+
+        self.assertEqual(
+            len(commercial_ids),
+            len(set(commercial_ids)),
+        )
+
+        self.assertEqual(
+            get_public_hashtag_post_count(self.tag),
+            len(commercial_ids),
+        )
 
     def test_youtube_hashtag_visibility_boundaries(self):
         from auctions.youtube_discovery import (
             get_hashtag_browsing_posts,
+        )
+        from auctions.templatetags.youtube_media import (
+            extract_youtube_media,
         )
 
         private = self.make_post(
@@ -332,7 +358,7 @@ class YouTubeIntegrationTests(TestCase):
         )
 
         paid = self.make_post(
-            "PaidVideo", VIDEO, is_paid=True
+            "PaidVideo", VIDEO, is_paid=True, is_public=True
         )
 
         deleted = self.make_post(
@@ -354,8 +380,23 @@ class YouTubeIntegrationTests(TestCase):
         self.assertIn(self.video.pk, ids)
         self.assertIn(self.playlist.pk, ids)
 
-        for post in (private, paid, deleted, fake):
-            self.assertNotIn(post.pk, ids)
+        # Public visibility and premium access are independent.
+        # This is a listing assertion, not upload authorization.
+        paid.refresh_from_db()
+        self.assertTrue(paid.is_public)
+        self.assertTrue(paid.is_paid)
+        self.assertIn(paid.pk, ids)
+
+        self.assertNotIn(private.pk, ids)
+        self.assertNotIn(deleted.pk, ids)
+
+        # An ordinary public text/link post remains discoverable.
+        self.assertIn(fake.pk, ids)
+
+        # A deceptive hostname must never become a YouTube player.
+        self.assertFalse(
+            extract_youtube_media(fake.content)
+        )
 
         self.assertEqual(len(ids), len(set(ids)))
 

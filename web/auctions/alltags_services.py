@@ -69,7 +69,7 @@ def purchase_alltags_promotion(*, creator, post):
             "Only the post creator may purchase promotion."
         )
 
-    if not post.is_public or post.is_paid:
+    if not post.is_public or post.deleted_at is not None:
         raise AllTagsPromotionDenied(
             AllTagsPromotionDenied.INELIGIBLE_POST
         )
@@ -94,10 +94,14 @@ def purchase_alltags_promotion(*, creator, post):
 
     now = timezone.now()
 
-    recent = AllTagsPromotion.objects.filter(
-        creator=locked_creator,
-        created_at__gt=now - ALLTAGS_COOLDOWN,
-    ).exists()
+    recent = (
+        not post.is_paid
+        and AllTagsPromotion.objects.filter(
+            creator=locked_creator,
+            premium_at_purchase=False,
+            created_at__gt=now - ALLTAGS_COOLDOWN,
+        ).exists()
+    )
 
     if recent:
         raise AllTagsPromotionDenied(
@@ -168,6 +172,7 @@ def purchase_alltags_promotion(*, creator, post):
         post=post,
         wallet_transaction=payment,
         price_credits=ALLTAGS_PRICE_CREDITS,
+        premium_at_purchase=post.is_paid,
     )
 
     return promotion

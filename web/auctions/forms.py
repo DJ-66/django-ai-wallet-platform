@@ -259,7 +259,7 @@ class FeedPostForm(forms.ModelForm):
     alltags_requested = forms.BooleanField(
         required=False,
         initial=False,
-        label=_("#allTags — Promote Everywhere (20 CR)"),
+        label=_("#allTags — Promote Everywhere"),
     )
 
     MEDIA_TYPE_CHOICES = (

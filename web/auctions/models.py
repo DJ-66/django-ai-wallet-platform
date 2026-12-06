@@ -4038,8 +4038,9 @@ class AllTagsPromotion(models.Model):
     """
     Permanent FANZ hashtag distribution entitlement.
 
-    Purchase frequency is limited to one per creator
+    Free promotions are limited to one per creator
     per rolling 24 hours by the billing service.
+    Premium promotions have no frequency limit.
     """
 
     creator = models.ForeignKey(
@@ -4062,6 +4063,11 @@ class AllTagsPromotion(models.Model):
         related_name="alltags_promotion",
     )
 
+    premium_at_purchase = models.BooleanField(
+        default=False,
+        editable=False,
+    )
+
     price_credits = models.PositiveIntegerField(
         default=20,
     )
@@ -4079,6 +4085,34 @@ class AllTagsPromotion(models.Model):
                 name="alltags_promotion_price_20",
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+
+        update_fields = kwargs.get("update_fields")
+
+        writes_classification = (
+            update_fields is None
+            or "premium_at_purchase" in update_fields
+        )
+
+        if not self._state.adding and writes_classification:
+            using = kwargs.get("using") or self._state.db
+
+            stored = (
+                type(self).objects.using(using)
+                .values_list(
+                    "premium_at_purchase", flat=True
+                )
+                .get(pk=self.pk)
+            )
+
+            if stored != self.premium_at_purchase:
+                raise ValidationError(
+                    "AllTags purchase classification is immutable."
+                )
+
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return (

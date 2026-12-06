@@ -163,34 +163,55 @@ class AllTagsBillingTests(TestCase):
             AllTagsPromotion.objects.count(), 0
         )
 
-    def test_paid_post_rejected(self):
+    def test_public_premium_post_accepted(self):
         post = self.make_post()
         post.is_paid = True
-        post.save(update_fields=["is_paid"])
-
-        with self.assertRaises(ValidationError):
-            purchase_alltags_promotion(
-                creator=self.creator,
-                post=post,
-            )
-
-        self.assertEqual(
-            AllTagsPromotion.objects.count(), 0
+        post.unlock_price = 100
+        post.save(
+            update_fields=["is_paid", "unlock_price"]
         )
 
-    def test_text_only_post_rejected(self):
+        promotion = purchase_alltags_promotion(
+            creator=self.creator,
+            post=post,
+        )
+
+        self.assertTrue(promotion.premium_at_purchase)
+        self.assertEqual(promotion.price_credits, 20)
+        self.assertEqual(
+            promotion.wallet_transaction.amount, 20
+        )
+
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.credits, 80)
+        self.assertEqual(
+            AllTagsPromotion.objects.count(), 1
+        )
+
+        post.refresh_from_db()
+        self.assertTrue(post.is_paid)
+        self.assertTrue(post.is_public)
+        self.assertEqual(post.unlock_price, 100)
+
+    def test_public_text_only_post_accepted(self):
         post = self.make_post()
         post.image = ""
         post.save(update_fields=["image"])
 
-        with self.assertRaises(ValidationError):
-            purchase_alltags_promotion(
-                creator=self.creator,
-                post=post,
-            )
+        promotion = purchase_alltags_promotion(
+            creator=self.creator,
+            post=post,
+        )
 
+        self.assertFalse(promotion.premium_at_purchase)
         self.assertEqual(
-            AllTagsPromotion.objects.count(), 0
+            promotion.wallet_transaction.amount, 20
+        )
+
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.credits, 80)
+        self.assertEqual(
+            AllTagsPromotion.objects.count(), 1
         )
 
     def test_deleted_post_preserves_cooldown(self):

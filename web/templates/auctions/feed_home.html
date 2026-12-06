@@ -492,7 +492,7 @@
 
             <span>
                 <strong>{% trans "Public Post" %}</strong>
-                <small>{% trans "Visible to the FANZ community" %}</small>
+                <small>{% trans "Public discovery enabled" %}</small>
             </span>
         </span>
     </label>
@@ -506,11 +506,13 @@
                 <strong>
                     <span class="alltags-responsive-label">
     <strong>#allTags</strong>
-    <span class="alltags-promotion-text">— {% trans "Promote Everywhere (20 CR)" %}</span>
+    <span class="alltags-promotion-text">— {% trans "Promote Everywhere" %}</span>
 </span>
                 </strong>
                 <small>
-                    {% trans "Permanent syndication to all hashtag feeds, Max 1 per 24hrs, Free image posts only." %}
+                    {% trans "(20 CR) Perm. syndication = All hashtag feeds." %}<br>
+                    {% trans "Free Posts: Max 1 per 24hrs." %}<br>
+                    {% trans "Premium: Unlimited #allTags (20 CR each)." %}
                 </small>
             </span>
         </span>
@@ -1030,7 +1032,7 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 
 
-{% trans "Promote this post permanently across eligible FANZ hashtag feeds for 20 FANZ Credits? Maximum one promotion every 24 hours." as alltags_confirmation_message %}
+{% trans "Promote this post permanently across FANZ hashtag feeds for 20 FANZ Credits?" as alltags_confirmation_message %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const form = document.getElementById(
@@ -1106,6 +1108,11 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 
 
+<style>
+.feed-alltags-option[hidden] {
+    display: none !important;
+}
+</style>
 <script id="alltags-checkbox-sync">
 document.addEventListener("DOMContentLoaded", function () {
     const form = document.getElementById(
@@ -1119,60 +1126,34 @@ document.addEventListener("DOMContentLoaded", function () {
     const publicPost = form.querySelector(
         'input[name="is_public"]'
     );
-    const paidPost = form.querySelector(
-        'input[name="is_paid"]'
-    );
 
-    if (!alltags || !publicPost || !paidPost) return;
+    if (!alltags || !publicPost) return;
 
-    function selectPaid() {
-        if (!paidPost.checked) return;
-        publicPost.checked = false;
-        alltags.checked = false;
-    }
+    const option = alltags.closest(".feed-alltags-option");
 
-    alltags.addEventListener("change", function () {
-        if (alltags.checked) {
-            paidPost.checked = false;
-            publicPost.checked = true;
-        }
-    });
+    function syncPromotionEligibility() {
+        const eligible = publicPost.checked;
 
-    publicPost.addEventListener("change", function () {
-        if (publicPost.checked) {
-            paidPost.checked = false;
-        } else {
+        if (!eligible) {
             alltags.checked = false;
+            const confirmation = form.querySelector(
+                'input[name="alltags_confirmed"]'
+            );
+            if (confirmation) confirmation.value = "";
         }
-    });
 
-    paidPost.addEventListener("change", selectPaid);
+        alltags.disabled = !eligible;
 
-    // Existing media/price handlers may set paidPost.checked
-    // programmatically without dispatching a change event.
-    const unlockPrice = form.querySelector(
-        'input[name="unlock_price"]'
-    );
-    const mediaInputs = form.querySelectorAll(
-        'input[name="media_type"], input[name="images"]'
-    );
-
-    if (unlockPrice) {
-        unlockPrice.addEventListener("input", selectPaid);
-        unlockPrice.addEventListener("change", selectPaid);
+        if (option) {
+            option.hidden = !eligible;
+        }
     }
 
-    mediaInputs.forEach(function (input) {
-        input.addEventListener("change", function () {
-            // Run after existing media handlers have updated Paid Post.
-            queueMicrotask(selectPaid);
-        });
-    });
+    publicPost.addEventListener(
+        "change", syncPromotionEligibility
+    );
 
-    // Preserve existing form defaults on initial page load.
-    if (paidPost.checked) {
-        selectPaid();
-    }
+    syncPromotionEligibility();
 });
 </script>
 
@@ -1183,7 +1164,7 @@ document.addEventListener("DOMContentLoaded", function () {
 @media (max-width: 600px) {
     .alltags-promotion-text {
         display: block;
-        white-space: nowrap;
+        white-space: normal;
     }
 }
 </style>

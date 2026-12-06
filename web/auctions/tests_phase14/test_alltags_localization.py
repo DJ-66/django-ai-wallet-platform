@@ -10,46 +10,23 @@ from auctions.views import feed_home
 
 
 class AllTagsLocalizationTests(SimpleTestCase):
-    PROMOTION_COPY = {
-        "en": (
-            "Promote Everywhere (20 CR)",
-            (
-                "Permanent syndication to all hashtag feeds, Max 1 per "
-                "24hrs, Free image posts only."
-            ),
-            (
-                "Promote this post permanently across eligible FANZ "
-                "hashtag feeds for 20 FANZ Credits? Maximum one promotion "
-                "every 24 hours."
-            ),
-        ),
-        "es": (
-            "Promocionar en todas partes (20 CR)",
-            (
-                "Distribución permanente en todos los feeds de hashtags, "
-                "máximo 1 cada 24 h, solo publicaciones gratuitas con "
-                "imágenes."
-            ),
-            (
-                "¿Promocionar esta publicación permanentemente en los feeds "
-                "de hashtags elegibles de FANZ por 20 créditos FANZ? Máximo "
-                "una promoción cada 24 horas."
-            ),
-        ),
-        "pt": (
-            "Promover em todos os lugares (20 CR)",
-            (
-                "Distribuição permanente em todos os feeds de hashtags, no "
-                "máximo 1 a cada 24 h, somente publicações gratuitas com "
-                "imagens."
-            ),
-            (
-                "Promover esta publicação permanentemente nos feeds de "
-                "hashtags qualificados da FANZ por 20 créditos FANZ? No "
-                "máximo uma promoção a cada 24 horas."
-            ),
-        ),
-    }
+    PROMOTION_COPY = {'en': ('Promote Everywhere',
+            '(20 CR) Perm. syndication = All hashtag feeds.',
+            'Free Posts: Max 1 per 24hrs.',
+            'Premium: Unlimited #allTags (20 CR each).',
+            'Promote this post permanently across FANZ hashtag feeds for 20 FANZ Credits?'),
+     'es': ('Promociona en todas partes',
+            '(20 CR) Difusión perm. = Todos los feeds de hashtags.',
+            'Posts gratis: Máx. 1 cada 24 h.',
+            'Premium: #allTags ilimitado (20 CR c/u).',
+            '¿Promocionar este post permanentemente en todos los hashtags de FANZ por 20 '
+            'créditos?'),
+     'pt': ('Promova em todos os lugares',
+            '(20 CR) Divulgação perm. = Todos os feeds de hashtags.',
+            'Posts grátis: Máx. 1 a cada 24 h.',
+            'Premium: #allTags ilimitado (20 CR cada).',
+            'Promover este post permanentemente em todos os hashtags do FANZ por 20 '
+            'créditos?')}
 
     @staticmethod
     def render_without_context_processors(
