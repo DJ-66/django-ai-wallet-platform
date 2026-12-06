@@ -483,3 +483,132 @@ class YouTubePinterestHTTPTests(TestCase):
             response,
             "i.ytimg.com",
         )
+
+
+class YouTubePinterestPlaylistContextTests(SimpleTestCase):
+
+    def share(self, post):
+        return pinterest_share_url(
+            {
+                "request": object(),
+                "language": "en",
+            },
+            post,
+        )
+
+    def test_video_with_playlist_context(self):
+
+        fixtures = (
+            (
+                "oPUnEDUfFm0",
+                "PL5r8dTpHu6CwGNus6UBiDWec2OtKNmhgp",
+            ),
+            (
+                "BwrEwgg0cDU",
+                "PL5r8dTpHu6CyW0at2Bkp2IUILpN9i_deJ",
+            ),
+        )
+
+        for video_id, playlist_id in fixtures:
+
+            with self.subTest(video=video_id):
+
+                url = (
+                    "https://www.youtube.com/watch?v="
+                    + video_id
+                    + "&list="
+                    + playlist_id
+                )
+
+                post = make_post(
+                    content=url,
+                    display_content=url,
+                    user=NS(pk=7, username="KYRA"),
+                )
+
+                query = parse_qs(
+                    urlsplit(self.share(post)).query
+                )
+
+                self.assertEqual(
+                    query["media"],
+                    [
+                        "https://i.ytimg.com/vi/"
+                        + video_id
+                        + "/hqdefault.jpg"
+                    ],
+                )
+
+                self.assertEqual(
+                    query["url"],
+                    [
+                        "https://fanz.to"
+                        + reverse(
+                            "post_detail",
+                            args=[post.pk],
+                        )
+                    ],
+                )
+
+    def test_short_video_with_playlist_context(self):
+
+        url = (
+            "https://youtu.be/oPUnEDUfFm0"
+            "?list=PL5r8dTpHu6CwGNus6UBiDWec2OtKNmhgp"
+        )
+
+        post = make_post(
+            content=url,
+            display_content=url,
+        )
+
+        query = parse_qs(
+            urlsplit(self.share(post)).query
+        )
+
+        self.assertEqual(
+            query["media"],
+            [
+                "https://i.ytimg.com/vi/"
+                "oPUnEDUfFm0/hqdefault.jpg"
+            ],
+        )
+
+    def test_playlist_without_video_remains_unsupported(self):
+
+        post = make_post(
+            content=PLAYLIST,
+            display_content=PLAYLIST,
+        )
+
+        self.assertEqual(self.share(post), "")
+
+    def test_private_playlist_context_denied(self):
+
+        url = (
+            "https://www.youtube.com/watch?v=oPUnEDUfFm0"
+            "&list=PL5r8dTpHu6CwGNus6UBiDWec2OtKNmhgp"
+        )
+
+        post = make_post(
+            content=url,
+            display_content=url,
+            is_public=False,
+        )
+
+        self.assertEqual(self.share(post), "")
+
+    def test_nonfounder_playlist_context_denied(self):
+
+        url = (
+            "https://www.youtube.com/watch?v=oPUnEDUfFm0"
+            "&list=PL5r8dTpHu6CwGNus6UBiDWec2OtKNmhgp"
+        )
+
+        post = make_post(
+            content=url,
+            display_content=url,
+            user=NS(pk=7, username="ordinary_creator"),
+        )
+
+        self.assertEqual(self.share(post), "")

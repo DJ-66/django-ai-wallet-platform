@@ -65,10 +65,39 @@ def eligible_youtube_thumbnail(context, post):
     media = post_youtube_media(context, post)["youtube_media"]
 
     for item in media:
-        if item["kind"] != "video":
-            continue
+        if item["kind"] == "video":
+            video_id = item["id"]
 
-        video_id = item["id"]
+        elif item["kind"] == "playlist":
+            # The validated canonical watch URL may
+            # identify a video within a playlist.
+            # Never use the playlist ID as a video ID.
+            from urllib.parse import parse_qs
+            from auctions.youtube_embeds import parse_youtube_url
+
+            canonical = parse_youtube_url(item["url"])
+
+            if not canonical:
+                continue
+
+            parsed = urlsplit(canonical["url"])
+
+            if (
+                parsed.scheme != "https"
+                or parsed.netloc != "www.youtube.com"
+                or parsed.path != "/watch"
+            ):
+                continue
+
+            values = parse_qs(parsed.query).get("v", [])
+
+            if len(values) != 1:
+                continue
+
+            video_id = values[0]
+
+        else:
+            continue
 
         if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
             return (
