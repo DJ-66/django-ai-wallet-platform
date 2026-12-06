@@ -1,4 +1,4 @@
-"""User-initiated Pinterest sharing of public, free image posts."""
+"""User-initiated Pinterest sharing of eligible public post artwork."""
 
 from urllib.parse import urlencode, urlsplit
 
@@ -48,11 +48,70 @@ def eligible_image_url(post):
     return None
 
 
+def eligible_youtube_thumbnail(context, post):
+    """Return artwork for an eligible, publicly embedded YouTube video."""
+    import re
+
+    from auctions.templatetags.youtube_media import post_youtube_media
+
+    if (
+        not post.pk
+        or not post.is_public
+        or post.is_paid
+        or post.deleted_at is not None
+    ):
+        return None
+
+    media = post_youtube_media(context, post)["youtube_media"]
+
+    for item in media:
+        if item["kind"] != "video":
+            continue
+
+        video_id = item["id"]
+
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            return (
+                "https://i.ytimg.com/vi/"
+                + video_id
+                + "/hqdefault.jpg"
+            )
+
+    return None
+
+
 def _free_pinterest_share_url(context, post):
     image = eligible_image_url(post)
 
     if not image:
-        return ""
+        thumbnail = eligible_youtube_thumbnail(context, post)
+
+        if not thumbnail or context.get("request") is None:
+            return ""
+
+        origin = "https://fanz.to"
+
+        destination = origin + reverse(
+            "post_detail",
+            args=[post.pk],
+        )
+
+        description = strip_tags(
+            getattr(post, "display_title", "")
+            or post.title
+            or "Discover FANZ"
+        ).strip()[:120]
+
+        description += f" | Fanz.to/{post.user.username}"
+
+        return (
+            "https://www.pinterest.com/pin/create/button/?"
+            + urlencode({
+                "url": destination,
+                "media": thumbnail,
+                "description": description,
+            })
+        )
 
     request = context.get("request")
 
