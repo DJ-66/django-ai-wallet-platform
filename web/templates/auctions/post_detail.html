@@ -9,7 +9,7 @@
 <div class="feed-card">
 
   <div class="feed-meta">
-    
+
    <div class="post-detail-info-card">
     <div class="post-detail-meta">
         <a
@@ -28,6 +28,10 @@
         <h1 class="post-detail-title">
             {{ post.display_title }}
         </h1>
+    {% endif %}
+
+    {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
+        {% include "auctions/includes/_premium_storefront_preview.html" with post=post %}
     {% endif %}
 
     {% if post.content %}
@@ -49,46 +53,26 @@
 {% endif %}
 
 </div>
-      
+
 </div>
 
   {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
   <div class="locked-post-card">
 
 
-    {% get_premium_cover post as premium_cover %}
-    {% has_premium_multimedia post as premium_cover_eligible %}
-
-    {% if premium_cover %}
-        {% include "auctions/includes/_premium_cover.html" %}
-    {% elif premium_cover_eligible %}
-        {% include "auctions/includes/_premium_media_placeholder.html" %}
-    {% else %}
-
-{% if post.image %}
-      <div class="premium-preview">
-        <img src="{{ post.image.url }}" class="feed-image premium-blur">
-        <div class="premium-overlay">
-          🔒 {% trans "Premium Content" %}
-        </div>
-      </div>
-    {% endif %}
 
 
-    {% endif %}
-
-<p class="locked-post-title">
-      🔒 {% trans "Premium content locked" %}
-    </p>
-
-    <p class="locked-post-price">
-      {% trans "Unlock media for" %} {{ post.unlock_price }} {% trans "credits" %}
-    </p>
+    <p class="locked-post-price">{{ post.unlock_price }} CR</p>
 
     <form method="post" action="{% url 'unlock_feed_post' post.id %}">
       {% csrf_token %}
-      <button type="submit" class="auth-primary-btn">
-        {% trans "Unlock Post" %}
+      <button
+          type="submit"
+          class="auth-primary-btn"
+          data-confirm="{% blocktrans with price=post.unlock_price %}Buy this product for {{ price }} CR?{% endblocktrans %}"
+          onclick="return window.confirm(this.dataset.confirm);"
+      >
+        🛒 {% trans "Buy Now!" context "premium product purchase" %}
 
       </button>
     </form>

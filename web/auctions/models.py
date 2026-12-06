@@ -4065,6 +4065,7 @@ class AllTagsPromotion(models.Model):
 
     premium_at_purchase = models.BooleanField(
         default=False,
+        db_default=False,
         editable=False,
     )
 

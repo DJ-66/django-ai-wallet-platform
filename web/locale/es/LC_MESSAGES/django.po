@@ -3675,3 +3675,43 @@ msgstr "Visibilidad pública"
 #: templates/auctions/feed_home.html
 msgid "Promote this post permanently across FANZ hashtag feeds for 20 FANZ Credits?"
 msgstr "¿Promocionar este post permanentemente en todos los hashtags de FANZ por 20 créditos?"
+
+msgctxt "premium product purchase"
+msgid "Buy Now!"
+msgstr "¡Comprar ahora!"
+
+msgid "Promotion confirmation is required."
+msgstr "Se requiere confirmar la promoción."
+
+msgid "Insufficient credits. No charge."
+msgstr "Créditos insuficientes. Sin cargo."
+
+msgid "Free post promotion limit reached. No charge."
+msgstr "Límite de promoción de publicaciones gratuitas alcanzado. Sin cargo."
+
+msgid "This post is not eligible for promotion."
+msgstr "Esta publicación no se puede promocionar."
+
+msgid "This post is already promoted."
+msgstr "Esta publicación ya está promocionada."
+
+msgid "Promotion could not be completed. No charge."
+msgstr "No se pudo completar la promoción. Sin cargo."
+
+msgid "Promotion successful! You paid 20 CR."
+msgstr "¡Promoción exitosa! Pagaste 20 CR."
+
+msgid "#allTags Promoted"
+msgstr "#allTags Promocionado"
+
+msgid "Promote this existing post everywhere for 20 CR?"
+msgstr "¿Promocionar esta publicación existente en todas partes por 20 CR?"
+
+msgid "Buy this product?"
+msgstr "¿Comprar este producto?"
+
+msgid "Buy this product for %(price)s CR?"
+msgstr "¿Comprar este producto por %(price)s CR?"
+
+msgid "Processing purchase..."
+msgstr "Procesando compra..."

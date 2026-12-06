@@ -305,6 +305,11 @@ urlpatterns = [
         views.translate_post,
         name="translate_post",
     ),
+    path(
+        "feed/post/<int:post_id>/promote/",
+        views.promote_existing_post,
+        name="promote_existing_post",
+    ),
     path("feed/post/<int:post_id>/pin/", views.toggle_pin_post, name="toggle_pin_post"),
     path("feed/post/<int:post_id>/delete/", views.delete_feed_post, name="delete_feed_post"),
     path("feed/post/<int:post_id>/comment/", views.add_post_comment, name="add_post_comment"),

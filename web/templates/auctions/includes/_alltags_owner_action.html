@@ -1,0 +1,29 @@
+{% load i18n alltags_actions %}
+{% alltags_owner_state post as promotion_state %}
+
+{% if promotion_state == "promoted" %}
+    <span class="feed-like-btn">
+        ✓ {% trans "#allTags Promoted" %}
+    </span>
+{% elif promotion_state == "available" %}
+    <form
+        method="post"
+        action="{% url 'promote_existing_post' post.id %}"
+        class="prevent-double-submit"
+    >
+        {% csrf_token %}
+        <input
+            type="hidden"
+            name="confirm_alltags"
+            value="no"
+        >
+        <button
+            type="button"
+            class="feed-like-btn"
+            data-confirm="{% trans 'Promote this existing post everywhere for 20 CR?' %}"
+            onclick="if (window.confirm(this.dataset.confirm)) { this.form.elements.confirm_alltags.value = 'yes'; this.form.requestSubmit(); }"
+        >
+            ☐ #allTags (20 CR)
+        </button>
+    </form>
+{% endif %}

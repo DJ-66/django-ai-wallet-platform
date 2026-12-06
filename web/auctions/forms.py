@@ -541,6 +541,15 @@ class FeedPostForm(forms.ModelForm):
         return cleaned_media
 
 class FeedPostTranslationForm(forms.ModelForm):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        post = getattr(self.instance, "post", None)
+
+        if post is not None and post.is_paid:
+            self.fields.pop("image", None)
+
     class Meta:
         model = FeedPostTranslation
         fields = [

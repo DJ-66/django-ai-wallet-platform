@@ -44,17 +44,15 @@
     </h3>
 {% endif %}
 
+{% if post.id not in unlocked_post_ids %}
+    {% include "auctions/includes/_premium_storefront_preview.html" with post=post %}
+{% endif %}
+
 <div class="feed-content">
 
 {{ post.display_content|render_post_content }}
 
-{% if post.hashtags.count == 1 and post.hashtags.first.name == "discover_fanz" %}
-<div class="post-tags">
-    <a href="{% url 'hashtag_feed' 'discover_fanz' %}">
-        #discover_fanz
-    </a>
-</div>
-{% endif %}
+{% include "auctions/includes/_post_hashtags.html" with post=post %}
 
 </div>
 
@@ -67,61 +65,11 @@
     <div class="locked-post-card">
 
 
-    {% get_premium_cover post as premium_cover %}
-    {% has_premium_multimedia post as premium_cover_eligible %}
-
-    {% if premium_cover %}
-        {% include "auctions/includes/_premium_cover.html" %}
-    {% elif premium_cover_eligible %}
-        {% include "auctions/includes/_premium_media_placeholder.html" %}
-    {% else %}
-
-{% with first_media=post.media.first %}
-            {% if first_media and first_media.is_active and first_media.media_type == "image" %}
-                <div class="premium-preview">
-
-                    <img
-                        src="{{ first_media.file.url }}"
-                        alt="{{ first_media.caption|default:post.title }}"
-                        class="feed-image premium-blur"
-                    >
-
-                    <div class="premium-overlay">
-                        🔒 {% trans "Premium Content" %}
-                    </div>
-
-                </div>
-            {% endif %}
-
-            {% if not first_media and post.image %}
-                <div class="premium-preview">
-
-                    <img
-                        src="{{ post.image.url }}"
-                        alt="{{ post.title }}"
-                        class="feed-image premium-blur"
-                    >
-
-                    <div class="premium-overlay">
-                        🔒 {% trans "Premium Content" %}
-                    </div>
-
-                </div>
-            {% endif %}
-        {% endwith %}
 
 
-    {% endif %}
 
-<p class="locked-post-title">
-            🔒 {% trans "Premium content locked" %}
-        </p>
 
-        <p class="locked-post-price">
-            {% trans "Unlock media for" %}
-            {{ post.unlock_price }}
-            {% trans "credits" %}
-        </p>
+        <p class="locked-post-price">{{ post.unlock_price }} CR</p>
 
         <form
             method="post"
@@ -133,10 +81,11 @@
             <button
                 type="submit"
                 class="auth-primary-btn"
-                data-loading-text="🔓 Unlocking..."
-                onclick="return confirm('Unlock this premium post for {{ post.unlock_price }} credits?');"
+                data-loading-text="{% trans 'Processing purchase...' %}"
+                data-confirm="{% blocktrans with price=post.unlock_price %}Buy this product for {{ price }} CR?{% endblocktrans %}"
+                onclick="return window.confirm(this.dataset.confirm);"
             >
-                {% trans "Unlock Post" %}
+                🛒 {% trans "Buy Now!" context "premium product purchase" %}
             </button>
         </form>
 
@@ -166,7 +115,7 @@
 </div>
 
     {% endif %}
-                               
+
     <div class="feed-post-actions">
 
     <button
@@ -177,8 +126,8 @@
     ❤️ <span id="like-count-{{ post.id }}">{{ post.likes.count }}</span>
     </button>
 
-    
-     
+
+
     {% if request.user.is_authenticated and request.user != post.user and post.user.bidwallet.wallet_code %}
        <div class="feed-tip-group">
 
@@ -258,7 +207,7 @@
               {% endfor %}
               </details>
               {% endif %}
-                
+
 
                 {% if request.user.is_authenticated %}
                     <form
@@ -278,8 +227,8 @@
         {% endif %}
     {% endfor %}
 
-    
-     
+
+
 
     {% if request.user.is_authenticated %}
         <form
@@ -296,5 +245,5 @@
 </div>
 
 
-   
+
             </div>

@@ -39,6 +39,22 @@
     <form method="post" enctype="multipart/form-data" class="profile-translate-form">
         {% csrf_token %}
 
+        {% if post.is_paid %}
+            {{ form.non_field_errors }}
+            {% for field in form.hidden_fields %}
+                {{ field }}
+            {% endfor %}
+            {% for field in form.visible_fields %}
+                {% if field.name != "image" %}
+                    <p>
+                        {{ field.errors }}
+                        {{ field.label_tag }}
+                        {{ field }}
+                        {{ field.help_text }}
+                    </p>
+                {% endif %}
+            {% endfor %}
+        {% else %}
         {{ form.as_p }}
 
         <p class="localized-cover-help">
@@ -63,6 +79,8 @@
                     loading="lazy"
                 >
             </div>
+        {% endif %}
+
         {% endif %}
 
         <div class="profile-translate-actions">

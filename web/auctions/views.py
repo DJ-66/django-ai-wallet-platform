@@ -8136,3 +8136,81 @@ def verify_credit_sui_payment(request):
         "public_profile_root",
         username="BuyCredits",
     )
+
+
+@login_required
+@require_POST
+def promote_existing_post(request, post_id):
+    """Purchase permanent distribution of an existing post."""
+    from django.core.exceptions import ValidationError
+    from django.http import HttpResponseBadRequest
+    from django.utils.translation import gettext as _
+    from .alltags_services import (
+        AllTagsPromotionDenied,
+        purchase_alltags_promotion,
+    )
+    from .models import AllTagsPromotion, BidWallet
+
+    if request.POST.get("confirm_alltags") != "yes":
+        return HttpResponseBadRequest(
+            _("Promotion confirmation is required.")
+        )
+
+    post = get_object_or_404(
+        FeedPost,
+        pk=post_id,
+        user=request.user,
+        deleted_at__isnull=True,
+    )
+
+    destination = reverse(
+        "public_profile_root",
+        args=[request.user.username],
+    )
+
+    try:
+        purchase_alltags_promotion(
+            creator=request.user,
+            post=post,
+        )
+    except AllTagsPromotionDenied as exc:
+        if exc.reason == exc.INSUFFICIENT_CREDITS:
+            message = _("Insufficient credits. No charge.")
+        elif exc.reason == exc.DAILY_LIMIT:
+            message = _(
+                "Free post promotion limit reached. No charge."
+            )
+        else:
+            message = _(
+                "This post is not eligible for promotion."
+            )
+        messages.error(request, message)
+
+    except ValidationError:
+        if AllTagsPromotion.objects.filter(
+            post_id=post.pk,
+            creator=request.user,
+        ).exists():
+            messages.info(
+                request,
+                _("This post is already promoted.")
+            )
+        else:
+            messages.error(
+                request,
+                _("Promotion could not be completed. No charge.")
+            )
+
+    except (FeedPost.DoesNotExist, BidWallet.DoesNotExist):
+        messages.error(
+            request,
+            _("Promotion could not be completed. No charge.")
+        )
+
+    else:
+        messages.success(
+            request,
+            _("Promotion successful! You paid 20 CR.")
+        )
+
+    return redirect(f"{destination}#post-{post.pk}")

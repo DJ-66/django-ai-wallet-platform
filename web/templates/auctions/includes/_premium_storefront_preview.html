@@ -1,0 +1,47 @@
+{% load i18n premium_cover %}
+
+{% get_premium_cover post as premium_cover %}
+    {% has_premium_multimedia post as premium_cover_eligible %}
+
+    {% if premium_cover %}
+        {% include "auctions/includes/_premium_cover.html" %}
+    {% elif premium_cover_eligible %}
+        {% include "auctions/includes/_premium_media_placeholder.html" %}
+    {% else %}
+
+{% with first_media=post.media.first %}
+            {% if first_media and first_media.is_active and first_media.media_type == "image" %}
+                <div class="premium-preview">
+
+                    <img
+                        src="{{ first_media.file.url }}"
+                        alt="{{ first_media.caption|default:post.title }}"
+                        class="feed-image premium-blur"
+                    >
+
+                    <div class="premium-overlay">
+                        🔒 {% trans "Premium Content" %}
+                    </div>
+
+                </div>
+            {% endif %}
+
+            {% if not first_media and post.image %}
+                <div class="premium-preview">
+
+                    <img
+                        src="{{ post.image.url }}"
+                        alt="{{ post.title }}"
+                        class="feed-image premium-blur"
+                    >
+
+                    <div class="premium-overlay">
+                        🔒 {% trans "Premium Content" %}
+                    </div>
+
+                </div>
+            {% endif %}
+        {% endwith %}
+
+
+    {% endif %}

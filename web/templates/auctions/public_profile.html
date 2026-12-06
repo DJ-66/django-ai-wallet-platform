@@ -48,7 +48,7 @@
         {% endif %}
 
             {{ profile.display_name|default:profile_user.username }}
-             
+
             {% if profile.is_official %}
                 <span title="Official creator">💎</span>
             {% elif profile.is_verified %}
@@ -69,7 +69,7 @@
             @{{ profile_user.username }}
         </p>
 
-        
+
 
         {% if profile.is_ai_creator %}
         <span class="seller-badge ai-creator-badge">
@@ -176,7 +176,7 @@
                 💰 {% trans "Send Credits" %}
             </a>
             {% endif %}
-            
+
         </div>
 {% endif %}
 
@@ -1597,7 +1597,11 @@
                     </h3>
                    {% endif %}
 
-   <div class="feed-content">
+   {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
+{% include "auctions/includes/_premium_storefront_preview.html" with post=post %}
+{% endif %}
+
+<div class="feed-content">
 
 {% post_youtube_media post %}
 {{ post|youtube_post_caption }}
@@ -1619,55 +1623,9 @@
     <div class="locked-post-card">
 
 
-    {% get_premium_cover post as premium_cover %}
-    {% has_premium_multimedia post as premium_cover_eligible %}
-
-    {% if premium_cover %}
-        {% include "auctions/includes/_premium_cover.html" %}
-    {% elif premium_cover_eligible %}
-        {% include "auctions/includes/_premium_media_placeholder.html" %}
-    {% else %}
-
-{% with first_media=post.media.first %}
-            {% if first_media and first_media.is_active and first_media.media_type == "image" %}
-                <div class="premium-preview">
-                    <img
-                        src="{{ first_media.file.url }}"
-                        alt="{{ first_media.caption|default:post.title }}"
-                        class="feed-image premium-blur"
-                    >
-
-                    <div class="premium-overlay">
-                        🔒 {% trans "Premium Content" %}
-                    </div>
-                </div>
-            {% elif not first_media and post.image %}
-                <div class="premium-preview">
-                    <img
-                        src="{{ post.image.url }}"
-                        alt="{{ post.title }}"
-                        class="feed-image premium-blur"
-                    >
-
-                    <div class="premium-overlay">
-                        🔒 {% trans "Premium Content" %}
-                    </div>
-                </div>
-            {% endif %}
-        {% endwith %}
 
 
-    {% endif %}
-
-<p class="locked-post-title">
-            🔒 {% trans "Premium content locked" %}
-        </p>
-
-        <p class="locked-post-price">
-            {% trans "Unlock media for" %}
-            {{ post.unlock_price }}
-            {% trans "credits" %}
-        </p>
+        <p class="locked-post-price">{{ post.unlock_price }} CR</p>
 
         <form method="post" action="{% url 'unlock_feed_post' post.id %}">
             {% csrf_token %}
@@ -1678,7 +1636,7 @@
                 data-post-title="{{ post.title|default:'Premium Post' }}"
                 data-unlock-price="{{ post.unlock_price }}"
             >
-                {% trans "Unlock Post" %}
+                🛒 {% trans "Buy Now!" context "premium product purchase" %}
             </button>
         </form>
 
@@ -1689,8 +1647,11 @@
 
 {% endif %}
 
+{% include "auctions/includes/_pinterest_share.html" with post=post %}
+
 {% if request.user == post.user %}
     <div class="post-owner-actions">
+{% include "auctions/includes/_alltags_owner_action.html" with post=post %}
         <form method="post" action="{% url 'toggle_pin_post' post.id %}">
             {% csrf_token %}
             <button type="submit" class="feed-like-btn">
@@ -1731,6 +1692,7 @@
 
     {% if request.user == post.user %}
         <div class="post-owner-actions">
+{% include "auctions/includes/_alltags_owner_action.html" with post=post %}
             <form method="post" action="{% url 'toggle_pin_post' post.id %}">
                 {% csrf_token %}
                 <button type="submit" class="feed-like-btn">
@@ -1757,7 +1719,11 @@
         </div>
     {% endif %}
 
-    <div class="feed-content">
+    {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
+{% include "auctions/includes/_premium_storefront_preview.html" with post=post %}
+{% endif %}
+
+<div class="feed-content">
         {% post_youtube_media post %}
 {{ post|youtube_post_caption }}
 
@@ -1770,50 +1736,16 @@
 
 {% include "auctions/includes/_post_hashtags.html" with post=post %}
     </div>
-    
 
-                 
+
+
             {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
     <div class="locked-post-card">
 
 
-    {% get_premium_cover post as premium_cover %}
-    {% has_premium_multimedia post as premium_cover_eligible %}
-
-    {% if premium_cover %}
-        {% include "auctions/includes/_premium_cover.html" %}
-    {% elif premium_cover_eligible %}
-        {% include "auctions/includes/_premium_media_placeholder.html" %}
-    {% else %}
-
-{% with first_media=post.media.first %}
-            {% if first_media and first_media.is_active %}
-                <div class="premium-preview">
-                    <img
-                        src="{{ first_media.file.url }}"
-                        alt="{{ first_media.caption|default:post.title }}"
-                        class="feed-image premium-blur"
-                    >
-
-                    <div class="premium-overlay">
-                        🔒 {% trans "Premium Content" %}
-                    </div>
-                </div>
-            {% endif %}
-        {% endwith %}
 
 
-    {% endif %}
-
-<p class="locked-post-title">
-            🔒 {% trans "Premium content locked" %}
-        </p>
-
-        <p class="locked-post-price">
-            {% trans "Unlock media for" %}
-            {{ post.unlock_price }}
-            {% trans "credits" %}
-        </p>
+        <p class="locked-post-price">{{ post.unlock_price }} CR</p>
 
         <form method="post" action="{% url 'unlock_feed_post' post.id %}">
             {% csrf_token %}
@@ -1823,7 +1755,7 @@
                 data-post-title="{{ post.title|default:'Premium Post' }}"
                 data-unlock-price="{{ post.unlock_price }}"
             >
-                {% trans "Unlock Post" %}
+                🛒 {% trans "Buy Now!" context "premium product purchase" %}
             </button>
         </form>
 
@@ -2116,7 +2048,7 @@
     style="display:none;"
 >
     <div class="premium-unlock-box">
-        <h3>🔒 Unlock Premium Post?</h3>
+        <h3>🛒 {% trans "Buy this product?" %}</h3>
 
         <p id="premiumUnlockText"></p>
 
@@ -2126,7 +2058,7 @@
                 id="cancelPremiumUnlock"
                 class="auth-secondary-btn"
             >
-                Cancel
+                {% trans "Cancel" %}
             </button>
 
             <button
@@ -2134,7 +2066,7 @@
                 id="confirmPremiumUnlock"
                 class="auth-primary-btn"
             >
-                Unlock Post
+                🛒 {% trans "Buy Now!" context "premium product purchase" %}
             </button>
         </div>
     </div>
@@ -2145,14 +2077,21 @@ document.addEventListener("DOMContentLoaded", function () {
     let pendingPremiumUnlockForm = null;
 
     document.querySelectorAll(".premium-unlock-trigger").forEach(function (button) {
-        button.addEventListener("click", function () {
-            pendingPremiumUnlockForm = button.closest("form");
+        const form = button.closest("form");
+
+        form.addEventListener("submit", function (event) {
+            if (form.dataset.purchaseConfirmed === "yes") {
+                return;
+            }
+
+            event.preventDefault();
+            pendingPremiumUnlockForm = form;
 
             const title = button.dataset.postTitle || "Premium Post";
             const price = button.dataset.unlockPrice || "0";
 
             document.getElementById("premiumUnlockText").textContent =
-                `Unlock "${title}" for ${price} credits?`;
+                `${title} — ${price} CR`;
 
             document.getElementById("premiumUnlockModal").style.display =
                 "flex";
@@ -2178,7 +2117,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (confirmButton) {
         confirmButton.addEventListener("click", function () {
             if (pendingPremiumUnlockForm) {
-                pendingPremiumUnlockForm.submit();
+                const form = pendingPremiumUnlockForm;
+                pendingPremiumUnlockForm = null;
+                form.dataset.purchaseConfirmed = "yes";
+                form.requestSubmit();
             }
         });
     }

@@ -12,6 +12,7 @@ class Migration(migrations.Migration):
             model_name="alltagspromotion",
             name="premium_at_purchase",
             field=models.BooleanField(
+                db_default=False,
                 default=False,
                 editable=False,
             ),
