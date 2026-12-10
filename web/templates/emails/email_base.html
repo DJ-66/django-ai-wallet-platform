@@ -33,6 +33,14 @@
               </p>
               <p style="margin:0;font-size:12px;color:#9ca3af;">
                 © {% now "Y" %} Fanz.to
+              {% if unsubscribe_url %}
+                <br><br>
+                <a href="{{ unsubscribe_url }}"
+                   style="color:#6b7280;text-decoration:underline;">
+                  {% trans "Unsubscribe from optional FANZ emails" %}
+                </a>
+              {% endif %}
+
               </p>
             </td>
           </tr>

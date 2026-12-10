@@ -1,3 +1,4 @@
+{% load i18n %}
 You were outbid.
 
 Hi {{ user.username }},
@@ -13,3 +14,8 @@ Return to the auction and bid again:
 {{ auction_url }}
 
 © {% now "Y" %} Fanz.to
+
+{% if unsubscribe_url %}
+{% trans "Unsubscribe from optional FANZ emails" %}:
+{{ unsubscribe_url }}
+{% endif %}

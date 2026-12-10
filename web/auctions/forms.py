@@ -814,9 +814,17 @@ class UserProfileForm(forms.ModelForm):
             "featured_link_2_url",
             "featured_link_3_label",
             "featured_link_3_url",
+            "email_notifications_enabled",
+            "email_notifications_enabled",
         ]
 
         labels = {
+            "email_notifications_enabled": _(
+                "Receive optional FANZ emails"
+            ),
+            "email_notifications_enabled": _(
+                "Receive optional FANZ emails"
+            ),
             "display_name": _("Display name"),
             "bio": _("Bio"),
             "avatar": _("Avatar"),
@@ -855,6 +863,18 @@ class UserProfileForm(forms.ModelForm):
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+
+        self.fields["email_notifications_enabled"].help_text = _(
+            "Important account and transaction emails "
+            "will continue even if you unsubscribe."
+        )
+
+
+        self.fields["email_notifications_enabled"].help_text = _(
+            "Important account and transaction emails "
+            "will continue even if you unsubscribe."
+        )
+
 
         self.user = user
         self.sui_credit_balance = 0

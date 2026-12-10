@@ -3693,3 +3693,34 @@ msgstr "Processando compra..."
 
 msgid "You may use at most 6 unique hashtags."
 msgstr "Você pode usar no máximo 6 hashtags únicos."
+
+# CUT-03 Email Preferences
+msgid "Email Preferences"
+msgstr "Preferências de e-mail"
+
+msgid "Receive optional FANZ emails"
+msgstr "Receber e-mails opcionais do FANZ"
+
+msgid "Important account and transaction emails will continue even if you unsubscribe."
+msgstr "Você continuará recebendo e-mails importantes da conta e de transações mesmo após cancelar a inscrição."
+
+msgid "Unsubscribe from optional FANZ emails"
+msgstr "Cancelar inscrição em e-mails opcionais do FANZ"
+
+msgid "You have unsubscribed from optional FANZ emails."
+msgstr "Você cancelou sua inscrição nos e-mails opcionais do FANZ."
+
+msgid "Important account and transaction emails will continue."
+msgstr "Você continuará recebendo e-mails importantes da conta e de transações."
+
+msgid "Would you like to stop receiving optional FANZ emails?"
+msgstr "Deseja parar de receber e-mails opcionais do FANZ?"
+
+msgid "Unsubscribe"
+msgstr "Cancelar inscrição"
+
+msgid "This unsubscribe link is invalid."
+msgstr "Este link de cancelamento é inválido."
+
+msgid "Return to FANZ"
+msgstr "Voltar ao FANZ"

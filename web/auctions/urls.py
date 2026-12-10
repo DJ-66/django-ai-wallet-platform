@@ -10,7 +10,10 @@ from . import views_tg_edge
 from . import mention_routing
 
 
+from .email_preference_views import email_unsubscribe
+
 urlpatterns = [
+    path("email/unsubscribe/<str:token>/", email_unsubscribe, name="email_unsubscribe"),
     path(
         "tg-edge/auth/challenge/",
         views_tg_edge.tg_edge_auth_challenge,

@@ -1110,6 +1110,12 @@ class UserProfile(models.Model):
     featured_link_3_url = models.URLField(blank=True) 
 
 
+
+    email_notifications_enabled = models.BooleanField(
+        default=True,
+        help_text="Receive optional FANZ email notifications.",
+    )
+
     fan_count = models.PositiveIntegerField(default=0)
 
     is_verified = models.BooleanField(default=False)

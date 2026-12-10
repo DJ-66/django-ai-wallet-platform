@@ -562,25 +562,33 @@ def place_bid(auction_id, user):
     if previous_bid and previous_bid.user != user and previous_bid.user.email:
 
 
+        from .email_preferences import (
+            optional_email_enabled,
+            unsubscribe_url,
+        )
+
         auction_url = f"https://fanz.to/auctions/{auction.id}/"
 
-        context = {
-                "user": previous_bid.user,
-                "auction": auction,
-                "auction_url": auction_url,
-        }
+        if optional_email_enabled(previous_bid.user):
 
-        text_body = render_to_string("emails/outbid.txt", context)
-        html_body = render_to_string("emails/outbid.html", context)
+            context = {
+                    "user": previous_bid.user,
+                    "auction": auction,
+                    "auction_url": auction_url,
+                    "unsubscribe_url": unsubscribe_url(previous_bid.user),
+            }
 
-        email = EmailMultiAlternatives(
-            subject=f"You were outbid on {auction.title}",
-            body=text_body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[previous_bid.user.email],
-        )
-        email.attach_alternative(html_body, "text/html")
-        email.send(fail_silently=False)
+            text_body = render_to_string("emails/outbid.txt", context)
+            html_body = render_to_string("emails/outbid.html", context)
+
+            email = EmailMultiAlternatives(
+                subject=f"You were outbid on {auction.title}",
+                body=text_body,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[previous_bid.user.email],
+            )
+            email.attach_alternative(html_body, "text/html")
+            email.send(fail_silently=False)
 
         Notification.objects.create(
             user=previous_bid.user,

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block content %}
+<div style="max-width:560px;margin:30px auto;padding:28px;background:#fff;border-radius:20px;text-align:center;box-sizing:border-box;">
+    <h2>✉️ {% trans "Email Preferences" %}</h2>
+
+    {% if completed %}
+        <p>✅ {% trans "You have unsubscribed from optional FANZ emails." %}</p>
+        <p>{% trans "Important account and transaction emails will continue." %}</p>
+    {% elif valid %}
+        <p>{% trans "Would you like to stop receiving optional FANZ emails?" %}</p>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="auth-primary-btn">
+                {% trans "Unsubscribe" %}
+            </button>
+        </form>
+    {% else %}
+        <p>{% trans "This unsubscribe link is invalid." %}</p>
+    {% endif %}
+
+    <p><a href="/">{% trans "Return to FANZ" %}</a></p>
+</div>
+{% endblock %}

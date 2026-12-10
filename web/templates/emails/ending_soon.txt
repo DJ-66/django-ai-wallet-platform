@@ -1,3 +1,4 @@
+{% load i18n %}
 Auction ending soon.
 
 {{ auction.title }}
@@ -12,3 +13,7 @@ View auction:
 
 © {% now "Y" %} Fanz.to
 
+{% if unsubscribe_url %}
+{% trans "Unsubscribe from optional FANZ emails" %}:
+{{ unsubscribe_url }}
+{% endif %}
