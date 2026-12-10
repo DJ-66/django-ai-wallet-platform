@@ -735,6 +735,48 @@
     aspect-ratio: 1 / 1;
     border-radius: 50%;
 }
+
+/* CUT-07: Platform mobile header refinement */
+@media (max-width: 768px) {
+
+    .platform-page-header {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+        padding: 20px;
+        box-sizing: border-box;
+    }
+
+    .platform-page-header > * {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .platform-page-header h1 {
+        font-size: 1.6rem;
+        line-height: 1.25;
+        word-break: normal;
+        overflow-wrap: normal;
+    }
+
+    .platform-page-subtitle {
+        font-size: 1rem;
+        line-height: 1.4;
+    }
+
+    .platform-page-header .platform-create-btn {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        text-align: center;
+        white-space: normal;
+        font-size: 1rem;
+        padding: 12px 10px;
+    }
+}
 </style>
 
 {% endblock %}

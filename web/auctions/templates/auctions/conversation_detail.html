@@ -173,6 +173,157 @@
     }
 }
 
+
+/* CUT-07: Inner DM readability */
+.dm-page .dm-profile-avatar,
+.dm-page .dm-profile-avatar-fallback {
+    width: 144px;
+    height: 144px;
+    flex: 0 0 144px;
+}
+
+.dm-page .dm-message-avatar,
+.dm-page .dm-message-avatar-fallback {
+    width: 80px;
+    height: 80px;
+    flex: 0 0 80px;
+}
+
+.dm-page .dm-conversation-title {
+    font-size: 3.2rem;
+}
+
+.dm-page .dm-conversation-label {
+    font-size: 1.9rem;
+}
+
+.dm-page .dm-sender,
+.dm-page .dm-sender-profile-link {
+    font-size: 2rem;
+}
+
+.dm-page .dm-body {
+    font-size: 1.6rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.dm-page .dm-body a {
+    font-size: inherit;
+    overflow-wrap: anywhere;
+}
+
+.dm-page .dm-time,
+.dm-page .dm-read,
+.dm-page .dm-sent {
+    font-size: 1.56rem;
+}
+
+.dm-page .dm-form textarea,
+.dm-page .dm-form input,
+.dm-page .dm-send-btn,
+.dm-page .dm-delete-btn,
+.dm-page .dm-back-link,
+.dm-page .dm-reply-price,
+.dm-page .dm-empty {
+    font-size: 1.6rem;
+}
+
+.dm-page .dm-profile-avatar-fallback,
+.dm-page .dm-message-avatar-fallback {
+    font-size: 2rem;
+}
+
+@media (max-width: 480px) {
+    .dm-page .dm-profile-avatar,
+    .dm-page .dm-profile-avatar-fallback {
+        width: 128px;
+        height: 128px;
+        flex-basis: 128px;
+    }
+
+    .dm-page .dm-conversation-title {
+        font-size: 2.4rem;
+    }
+
+    .dm-page .dm-conversation-label {
+        font-size: 1.5rem;
+    }
+
+    .dm-page .dm-form-actions,
+    .dm-page .dm-footer-links {
+        flex-wrap: wrap;
+    }
+}
+
+/* CUT-07: Mobile DM refinement */
+@media (max-width: 768px) {
+
+    .dm-page .dm-profile-avatar,
+    .dm-page .dm-profile-avatar-fallback {
+        width: 80px;
+        height: 80px;
+        flex: 0 0 80px;
+    }
+
+    .dm-page .dm-message-avatar,
+    .dm-page .dm-message-avatar-fallback {
+        width: 60px;
+        height: 60px;
+        flex: 0 0 60px;
+    }
+
+    .dm-page .dm-conversation-title {
+        font-size: 1.6rem;
+    }
+
+    .dm-page .dm-conversation-label {
+        font-size: 1.1rem;
+    }
+
+    .dm-page .dm-conversation-white-card {
+        padding: 12px 16px;
+        margin-bottom: 12px;
+    }
+
+    .dm-page .dm-sender,
+    .dm-page .dm-sender-profile-link {
+        font-size: 1.3rem;
+    }
+
+    .dm-page .dm-body {
+        font-size: 1.2rem;
+        line-height: 1.4;
+    }
+
+    .dm-page .dm-time,
+    .dm-page .dm-read,
+    .dm-page .dm-sent {
+        font-size: 0.95rem;
+    }
+
+    .dm-page .dm-form textarea,
+    .dm-page .dm-form input {
+        font-size: 1rem;
+        min-width: 0;
+    }
+
+    .dm-page .dm-send-btn {
+        font-size: 1rem;
+        white-space: nowrap;
+        height: auto;
+        line-height: 1.2;
+        padding: 12px 16px;
+        flex-shrink: 0;
+    }
+
+    .dm-page .dm-delete-btn,
+    .dm-page .dm-back-link,
+    .dm-page .dm-reply-price,
+    .dm-page .dm-empty {
+        font-size: 1rem;
+    }
+}
 </style>
 
 <div class="dm-page">
