@@ -398,7 +398,17 @@
             <span aria-hidden="true">⚠️</span>
 
             <strong>
-                {% trans "Your post could not be published." %}
+                {% if form.errors.as_data %}
+                    {% for error in form.non_field_errors.as_data %}
+                        {% if error.code == "too_many_hashtags" %}
+                            MAX #Tags = 6
+                        {% else %}
+                            {{ error.message }}
+                        {% endif %}
+                    {% empty %}
+                        {% trans "Your post could not be published." %}
+                    {% endfor %}
+                {% endif %}
             </strong>
         </div>
 
@@ -627,7 +637,7 @@
                     <h3>{% trans "Videos" %}</h3>
 
                     <p>
-                        {% trans "Video automatically enables Premium and suggests at least 1 credit. Selecting 2–8 videos suggests 250 credits." %}
+                        {% trans "Video automatically enables Premium and suggests at least 1 credit. (Max: 1 video per post)" %}
                     </p>
                 </div>
             </section>
@@ -656,6 +666,13 @@
                 </div>
             </section>
         </div>
+
+        <section class="feed-upload-rule-card">
+            <span class="feed-upload-rule-icon">#️⃣</span>
+            <div>
+                <h3>MAX #Tags = 6</h3>
+            </div>
+        </section>
 
         <div class="feed-upload-guide-note">
             <strong>
