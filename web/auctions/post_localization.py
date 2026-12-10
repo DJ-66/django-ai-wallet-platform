@@ -72,6 +72,8 @@ class LocalizationOllamaProvider:
         )
 
 
+from auctions.url_tokens import BARE_DOMAIN_PATTERN
+
 URL_PATTERN = (
     r"(?<![\w@=/:])"
     r"(?:"
@@ -79,6 +81,8 @@ URL_PATTERN = (
     r"|www\.(?![^\s<>\])\"']*@)[^\s<>\])\"']+"
     r")"
 )
+
+URL_PATTERN = "(?:" + URL_PATTERN + "|" + BARE_DOMAIN_PATTERN + ")"
 
 URL_RE = re.compile(
     URL_PATTERN,

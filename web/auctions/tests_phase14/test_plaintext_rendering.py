@@ -132,13 +132,14 @@ class FanzPlaintextRenderingTests(SimpleTestCase):
             "&lt;b&gt;Hello&lt;/b&gt;",
         )
 
-    def test_https_url_is_not_linkified(self):
+    def test_https_url_is_linkified(self):
         source = "Public comment https://example.com/path"
+        result = str(render_fanz_plaintext(source))
 
-        self.assertEqual(
-            str(render_fanz_plaintext(source)),
-            source,
-        )
+        self.assertIn('href="https://example.com/path"', result)
+        self.assertIn('>https://example.com/path</a>', result)
+        self.assertIn('rel="noopener noreferrer ugc"', result)
+        self.assertTrue(result.startswith("Public comment "))
 
     def test_script_injection_is_escaped(self):
         result = str(

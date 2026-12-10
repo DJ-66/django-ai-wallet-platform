@@ -1,3 +1,4 @@
+{% load post_content %}
 {% load i18n %}
 <article class="business-update-card">
 
@@ -65,7 +66,7 @@
   {% endif %}
 
   <div class="business-update-card__body">
-    {{ update.body|linebreaks }}
+    {{ update.body|render_fanz_plaintext }}
   </div>
 
   <footer class="business-update-card__footer">

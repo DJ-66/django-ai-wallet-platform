@@ -1,3 +1,4 @@
+{% load post_content %}
 {% load i18n %}
 
 <div class="feed-post-card event-feed-card"
@@ -37,7 +38,7 @@
     </h3>
 
     <div class="feed-content">
-        {{ event.description|linebreaksbr }}
+        {{ event.description|render_fanz_plaintext }}
     </div>
 
     <p class="feed-username">

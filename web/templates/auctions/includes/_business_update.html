@@ -1,3 +1,4 @@
+{% load post_content %}
 {% load i18n %}
 
 <div class="feed-post-card business-update-feed-card"
@@ -28,7 +29,7 @@
     </h3>
 
     <div class="feed-content">
-        {{ update.body|linebreaksbr }}
+        {{ update.body|render_fanz_plaintext }}
     </div>
 
     <img

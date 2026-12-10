@@ -20,6 +20,8 @@ MENTION_RE = re.compile(
     r"(?<![\w@])@([A-Za-z0-9_]{1,150})"
 )
 
+from auctions.url_tokens import BARE_DOMAIN_RE
+
 BARE_FANZ_PATH_RE = re.compile(
     r"(?<!\S)/(?:autoPoster|BuyCredits)/(?![\w/])(?:\?[A-Za-z0-9_=&%./:-]*)?(?:\#[A-Za-z0-9_.-]*)?"
 )
@@ -107,7 +109,7 @@ def _link_text(
     """Link safe standalone URLs, FANZ mentions, and hashtags."""
     matches = []
 
-    for match in WWW_TOKEN_RE.finditer(text):
+    for match in BARE_DOMAIN_RE.finditer(text):
         candidate = _trim_url_candidate(match.group(0))
         normalized_href = "https://" + candidate
 
@@ -906,20 +908,37 @@ def render_dm_plaintext(value):
     parts = []
     cursor = 0
 
-    for match in DM_HTTPS_URL_RE.finditer(source):
-        candidate = match.group(0)
-        url = _trim_dm_url(candidate)
+    matches = sorted(
+        [
+            *DM_HTTPS_URL_RE.finditer(source),
+            *BARE_DOMAIN_RE.finditer(source),
+        ],
+        key=lambda match: (match.start(), -match.end()),
+    )
 
-        if not url or not _is_valid_https_url(url):
+    for match in matches:
+        if match.start() < cursor:
+            continue
+
+        candidate = match.group(0)
+        visible_url = _trim_dm_url(candidate)
+
+        url = (
+            visible_url
+            if visible_url.lower().startswith("https://")
+            else "https://" + visible_url
+        )
+
+        if not visible_url or not _is_valid_https_url(url):
             continue
 
         parts.append(_escape_dm_text(source[cursor:match.start()]))
         escaped_url = html_escape(url, quote=True)
         parts.append(
             f'<a href="{escaped_url}" target="_blank" '
-            f'rel="noopener noreferrer ugc">{escaped_url}</a>'
+            f'rel="noopener noreferrer ugc">{escape(visible_url)}</a>'
         )
-        cursor = match.start() + len(url)
+        cursor = match.start() + len(visible_url)
 
     parts.append(_escape_dm_text(source[cursor:]))
 
@@ -928,15 +947,8 @@ def render_dm_plaintext(value):
 
 @register.filter
 def render_fanz_plaintext(value):
-    """Safely render user-controlled comments and replies."""
-    if value is None:
-        return ""
-
-    source = str(value).replace("\r\n", "\n").replace("\r", "\n")
-
-    return mark_safe(
-        escape(source).replace("\n", "<br>")
-    )
+    """Safely render plaintext with clickable web URLs."""
+    return render_dm_plaintext(value)
 
 
 @register.filter

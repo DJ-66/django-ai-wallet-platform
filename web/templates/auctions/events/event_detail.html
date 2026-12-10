@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load post_content %}
 
 {% block content %}
 
@@ -100,7 +101,7 @@
     <h2>About This Event</h2>
 
     <div class="event-detail-description__body">
-        {{ event.description|linebreaks }}
+        {{ event.description|render_fanz_plaintext }}
     </div>
 </section>
 

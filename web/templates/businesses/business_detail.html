@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load post_content %}
 {% load i18n %}
 {% block title %}
 {{ business.name }} | FANZ
@@ -70,7 +71,7 @@
 
             {% if business.description %}
                 <div class="business-description">
-                    {{ business.description|linebreaks }}
+                    {{ business.description|render_fanz_plaintext }}
                 </div>
             {% endif %}
             {% if business.discovery_hub %}
