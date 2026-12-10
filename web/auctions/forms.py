@@ -213,6 +213,13 @@ class EventForm(forms.ModelForm):
                 _("End time cannot be earlier than start time."),
             )
 
+        from auctions.manual_hashtag_validation import (
+            validate_manual_hashtags,
+        )
+        validate_manual_hashtags(
+            cleaned_data.get("title"),
+            cleaned_data.get("description"),
+        )
         return cleaned_data
 
 class MultipleFeedMediaInput(forms.ClearableFileInput):
@@ -292,6 +299,9 @@ class FeedPostForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.current_username = kwargs.pop("current_username", None)
+        self.enforce_manual_hashtag_limit = kwargs.pop(
+            "enforce_manual_hashtag_limit", False
+        )
         super().__init__(*args, **kwargs)
 
     class Meta:
@@ -540,6 +550,18 @@ class FeedPostForm(forms.ModelForm):
 
         return cleaned_media
 
+    def clean(self):
+        cleaned_data = super().clean()
+        from auctions.manual_hashtag_validation import (
+            validate_manual_hashtags,
+        )
+        if self.enforce_manual_hashtag_limit:
+            validate_manual_hashtags(
+                cleaned_data.get("title"),
+                cleaned_data.get("content"),
+            )
+        return cleaned_data
+
 class FeedPostTranslationForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
@@ -628,6 +650,17 @@ class FeedPostTranslationForm(forms.ModelForm):
             )
 
         return image
+
+    def clean(self):
+        cleaned_data = super().clean()
+        from auctions.manual_hashtag_validation import (
+            validate_manual_hashtags,
+        )
+        validate_manual_hashtags(
+            cleaned_data.get("title"),
+            cleaned_data.get("content"),
+        )
+        return cleaned_data
 
 
 class SignUpForm(forms.ModelForm):

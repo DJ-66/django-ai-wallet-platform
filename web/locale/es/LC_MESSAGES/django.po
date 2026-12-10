@@ -3715,3 +3715,6 @@ msgstr "¿Comprar este producto por %(price)s CR?"
 
 msgid "Processing purchase..."
 msgstr "Procesando compra..."
+
+msgid "You may use at most 6 unique hashtags."
+msgstr "Puedes usar un máximo de 6 hashtags únicos."

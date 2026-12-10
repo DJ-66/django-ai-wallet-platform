@@ -204,6 +204,17 @@ class BusinessUpdateForm(forms.ModelForm):
             quality=90,
         )
 
+    def clean(self):
+        cleaned_data = super().clean()
+        from auctions.manual_hashtag_validation import (
+            validate_manual_hashtags,
+        )
+        validate_manual_hashtags(
+            cleaned_data.get("title"),
+            cleaned_data.get("body"),
+        )
+        return cleaned_data
+
 class BusinessUpdateAdminForm(forms.ModelForm):
     class Meta:
         model = BusinessUpdate
@@ -231,6 +242,17 @@ class BusinessUpdateAdminForm(forms.ModelForm):
             max_height=1600,
             quality=90,
         )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        from auctions.manual_hashtag_validation import (
+            validate_manual_hashtags,
+        )
+        validate_manual_hashtags(
+            cleaned_data.get("title"),
+            cleaned_data.get("body"),
+        )
+        return cleaned_data
 
 
 class MultipleBusinessImageInput(forms.ClearableFileInput):

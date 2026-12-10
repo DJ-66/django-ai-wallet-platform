@@ -864,6 +864,7 @@ def feed_home(request):
             request.POST,
             request.FILES,
             current_username=request.user.username,
+            enforce_manual_hashtag_limit=True,
         )
 
         if submission_error:
