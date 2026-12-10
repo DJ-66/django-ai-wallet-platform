@@ -1,5 +1,6 @@
 import re
 from .models import DiscoveryHub, Hashtag
+from .url_tokens import exclude_url_tokens
 
 HASHTAG_RE = re.compile(r"#([\w]{2,50})")
 
@@ -10,7 +11,7 @@ def extract_hashtag_names(text):
     names = []
     seen = set()
 
-    for match in HASHTAG_RE.findall(text):
+    for match in HASHTAG_RE.findall(exclude_url_tokens(text)):
         name = match.lower().strip("_")
 
         if name and name not in seen:

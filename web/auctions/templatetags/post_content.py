@@ -513,6 +513,14 @@ def _set_link_policy(
 
         return attrs
 
+    if is_external_https and parsed.hostname in {
+        "fanz.to",
+        "www.fanz.to",
+    }:
+        attrs.pop((None, "target"), None)
+        attrs.pop((None, "rel"), None)
+        return attrs
+
     if is_external_https:
         attrs[
             (None, "target")
@@ -726,7 +734,16 @@ def _split_post_presentation(post):
 @register.filter
 def post_main_caption(post):
     body, _suffix = _split_post_presentation(post)
-    return body
+
+    # Hashtags are displayed separately beneath post media.
+    # Preserve URLs and their fragments.
+    body = re.sub(
+        r"(?<!\\S)#[\\w]{2,50}(?![\\w])",
+        "",
+        body,
+    )
+
+    return body.strip()
 
 
 @register.filter
@@ -934,10 +951,15 @@ def render_dm_plaintext(value):
 
         parts.append(_escape_dm_text(source[cursor:match.start()]))
         escaped_url = html_escape(url, quote=True)
-        parts.append(
-            f'<a href="{escaped_url}" target="_blank" '
-            f'rel="noopener noreferrer ugc">{escape(visible_url)}</a>'
-        )
+        if urlsplit(url).hostname in {"fanz.to", "www.fanz.to"}:
+            parts.append(
+                f'<a href="{escaped_url}">{escape(visible_url)}</a>'
+            )
+        else:
+            parts.append(
+                f'<a href="{escaped_url}" target="_blank" '
+                f'rel="noopener noreferrer ugc">{escape(visible_url)}</a>'
+            )
         cursor = match.start() + len(visible_url)
 
     parts.append(_escape_dm_text(source[cursor:]))
