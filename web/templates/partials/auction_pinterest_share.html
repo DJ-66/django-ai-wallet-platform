@@ -1,0 +1,19 @@
+{% if pin_image %}
+{% with origin="https://fanz.to" %}
+{% with pin_page=origin|add:pin_auction_path %}
+{% if pin_image|slice:":1" == "/" and pin_image|slice:":2" != "//" %}
+{% with pin_media=origin|add:pin_image %}
+<a class="auction-action-btn pinterest-share-btn"
+   href="https://www.pinterest.com/pin/create/button/?url={{ pin_page|urlencode:"" }}&amp;media={{ pin_media|urlencode:"" }}&amp;description={{ auction_title|urlencode:"" }}"
+   target="_blank"
+   rel="noopener noreferrer">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.95-.01-2.09.24-3.17l1.55-6.55s-.39-.78-.39-1.93c0-1.81 1.05-3.16 2.35-3.16 1.11 0 1.65.83 1.65 1.83 0 1.12-.71 2.79-1.08 4.34-.31 1.3.65 2.36 1.93 2.36 2.32 0 4.1-2.45 4.1-5.98 0-3.13-2.25-5.32-5.46-5.32-3.72 0-5.9 2.79-5.9 5.68 0 1.12.43 2.33.97 2.99.11.13.12.24.09.37l-.36 1.47c-.06.24-.19.29-.44.17-1.64-.76-2.66-3.15-2.66-5.07 0-4.13 3-7.93 8.66-7.93 4.55 0 8.08 3.24 8.08 7.57 0 4.52-2.85 8.16-6.8 8.16-1.33 0-2.58-.69-3.01-1.51l-.82 3.11c-.3 1.14-1.1 2.57-1.64 3.44A12 12 0 1 0 12 0z"/>
+    </svg>
+    Pinterest
+</a>
+{% endwith %}
+{% endif %}
+{% endwith %}
+{% endwith %}
+{% endif %}

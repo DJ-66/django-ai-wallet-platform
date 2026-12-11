@@ -3,8 +3,81 @@
 
 {% block content %}
 
+<style>
+/* CUT-18: Auction information card and social sharing. */
+.auction-detail-panel.cut18-auction-panel {
+    background: #ffffff;
+}
 
-<div class="auction-detail-panel">
+.cut18-auction-panel .telegram-share-btn,
+.cut18-auction-panel .pinterest-share-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border-radius: 999px;
+    padding: 9px 13px;
+    color: #ffffff;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+
+.cut18-auction-panel .telegram-share-btn {
+    background: #0875AD;
+    border: 1px solid #0875AD;
+}
+
+.cut18-auction-panel .pinterest-share-btn {
+    background: #E60023;
+    border: 1px solid #E60023;
+}
+
+.cut18-auction-panel .telegram-share-btn:hover {
+    background: #065E8D;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+.cut18-auction-panel .pinterest-share-btn:hover {
+    background: #BD001D;
+    color: #ffffff;
+    text-decoration: none;
+}
+
+.cut18-auction-panel .pinterest-share-btn svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    fill: currentColor;
+}
+
+.cut18-auction-panel .cut18-secondary-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+}
+
+@media (max-width: 768px) {
+    .cut18-auction-panel .cut18-secondary-actions {
+        flex-basis: 100%;
+    }
+
+    .cut18-auction-panel .telegram-share-btn,
+    .cut18-auction-panel .pinterest-share-btn {
+        padding: 8px 10px;
+        font-size: 0.85rem;
+    }
+}
+</style>
+
+
+
+<div class="auction-detail-panel cut18-auction-panel">
 
   <div class="auction-stats">
     <h1>{{ auction_title }}</h1>
@@ -57,6 +130,7 @@
 
         {% if user.is_authenticated %}
           <form method="post"
+                class="cut18-secondary-actions"
                 action="{% url 'toggle_favorite_auction' auction.id %}">
             {% csrf_token %}
 
@@ -76,6 +150,16 @@
 >
     📲 Telegram
 </a>
+
+{% url 'auction_detail' auction.id as pin_auction_path %}
+{% if localized_hero_image %}
+    {% include "partials/auction_pinterest_share.html" with pin_image=localized_hero_image.url %}
+{% elif hero_media %}
+    {% include "partials/auction_pinterest_share.html" with pin_image=hero_media.file.url %}
+{% elif auction.image %}
+    {% include "partials/auction_pinterest_share.html" with pin_image=auction.image.url %}
+{% endif %}
+
 
 
 
