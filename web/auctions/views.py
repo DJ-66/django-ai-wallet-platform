@@ -6200,7 +6200,10 @@ def delete_feed_post(request, post_id):
                 affected_hashtags
             )
 
-    return redirect("feed_home")
+    return redirect(
+        "public_profile_root",
+        username=request.user.username,
+    )
 
 @login_required
 @transaction.atomic

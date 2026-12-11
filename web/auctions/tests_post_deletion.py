@@ -76,6 +76,44 @@ class FeedPostDeletionTests(TestCase):
         self.assertFalse(historical.is_public)
         self.assertFalse(historical.is_pinned)
 
+    def assert_profile_redirect(self, response):
+        from django.urls import reverse
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse(
+                "public_profile_root",
+                kwargs={"username": self.owner.username},
+            ),
+        )
+
+    def test_regular_post_returns_to_profile(self):
+        post = self.make_post()
+        self.assert_profile_redirect(self.delete(post))
+
+    def test_pinned_post_returns_to_profile(self):
+        post = self.make_post(is_pinned=True)
+        self.assert_profile_redirect(self.delete(post))
+
+    def test_repeated_deletion_returns_to_profile(self):
+        post = self.make_post()
+        self.assert_profile_redirect(self.delete(post))
+        self.assert_profile_redirect(self.delete(post))
+
+    def test_five_consecutive_deletions_return_to_profile(self):
+        posts = [
+            self.make_post(title=f"Profile cleanup {index}")
+            for index in range(5)
+        ]
+
+        for post in posts:
+            with self.subTest(post=post.pk):
+                self.assert_profile_redirect(self.delete(post))
+                self.assertFalse(
+                    FeedPost.objects.filter(pk=post.pk).exists()
+                )
+
     def test_unauthorized_deletion(self):
         post = self.make_post()
 
