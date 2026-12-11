@@ -106,9 +106,8 @@ Message:
 
         provider = DeepSeekLocalProvider()
 
-        translated = provider.generate_reply(
+        translated = provider.generate_translation(
             prompt,
-            [],
             num_predict=500,
         ).strip()
 

@@ -29,6 +29,49 @@ class DeepSeekLocalProvider:
 
         return data["message"]["content"]
 
+    def generate_translation(
+        self,
+        prompt,
+        num_predict=500,
+    ):
+        """Low-temperature translation without reasoning tokens."""
+
+        payload = {
+            "model": settings.OLLAMA_MODEL,
+            "messages": [
+                {"role": "user", "content": prompt},
+            ],
+            "stream": False,
+            "think": False,
+            "options": {
+                "num_predict": num_predict,
+                "temperature": 0.1,
+            },
+        }
+
+        response = requests.post(
+            settings.OLLAMA_URL,
+            json=payload,
+            timeout=60,
+        )
+
+        response.raise_for_status()
+
+        data = response.json()
+        content = data["message"]["content"].strip()
+
+        if not content:
+            raise ValueError(
+                "Translation provider returned empty content"
+            )
+
+        if data.get("done_reason") == "length":
+            raise ValueError(
+                "Translation exceeded output token budget"
+            )
+
+        return content
+
     def stream_reply(self, system_prompt, history):
         import json
 
