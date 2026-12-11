@@ -33,44 +33,88 @@ class DeepSeekLocalProvider:
         self,
         prompt,
         num_predict=500,
+        validator=None,
     ):
-        """Low-temperature translation without reasoning tokens."""
+        """Translate locally with a bounded secondary model fallback."""
 
-        payload = {
-            "model": settings.OLLAMA_MODEL,
-            "messages": [
-                {"role": "user", "content": prompt},
-            ],
-            "stream": False,
-            "think": False,
-            "options": {
-                "num_predict": num_predict,
-                "temperature": 0.1,
-            },
-        }
+        import time
 
-        response = requests.post(
-            settings.OLLAMA_URL,
-            json=payload,
-            timeout=60,
+        primary = settings.OLLAMA_MODEL
+
+        secondary = getattr(
+            settings,
+            "FANZ_DM_FALLBACK_MODEL",
+            "gemma3:latest",
         )
 
-        response.raise_for_status()
+        models = list(dict.fromkeys(
+            model for model in (primary, secondary)
+            if model
+        ))
 
-        data = response.json()
-        content = data["message"]["content"].strip()
+        deadline = time.monotonic() + 20
 
-        if not content:
-            raise ValueError(
-                "Translation provider returned empty content"
-            )
+        for model in models:
+            remaining = deadline - time.monotonic()
 
-        if data.get("done_reason") == "length":
-            raise ValueError(
-                "Translation exceeded output token budget"
-            )
+            if remaining <= 0:
+                break
 
-        return content
+            payload = {
+                "model": model,
+                "messages": [
+                    {"role": "user", "content": prompt},
+                ],
+                "stream": False,
+                "options": {
+                    "num_predict": num_predict,
+                    "temperature": 0.1,
+                },
+            }
+
+            # Gemma 4 supports explicit reasoning control.
+            if model.lower().startswith("gemma4"):
+                payload["think"] = False
+
+            try:
+                response = requests.post(
+                    settings.OLLAMA_URL,
+                    json=payload,
+                    timeout=min(10, remaining),
+                )
+
+                response.raise_for_status()
+
+                data = response.json()
+                content = data["message"]["content"].strip()
+
+                if not content:
+                    raise ValueError("Empty translation")
+
+                if data.get("done_reason") == "length":
+                    raise ValueError("Truncated translation")
+
+                if validator is not None:
+                    content = validator(content)
+
+                return content
+
+            except (
+                requests.RequestException,
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+            ) as exc:
+                print(
+                    "DM_TRANSLATION_ATTEMPT_FAILED",
+                    f"| model={model}",
+                    f"| error_type={type(exc).__name__}",
+                )
+
+        raise ValueError(
+            "All configured DM translation models failed"
+        )
 
     def stream_reply(self, system_prompt, history):
         import json

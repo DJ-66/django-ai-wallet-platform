@@ -132,16 +132,15 @@ Message:
         translated = provider.generate_translation(
             prompt,
             num_predict=500,
+            validator=lambda result: restore_dm_tokens(
+                result,
+                protected_tokens,
+                body,
+            ),
         ).strip()
 
         if not translated:
             return body
-
-        translated = restore_dm_tokens(
-            translated,
-            protected_tokens,
-            body,
-        )
 
         translations = dict(message.translations or {})
         translations[language] = translated
