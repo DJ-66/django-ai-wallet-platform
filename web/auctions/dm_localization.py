@@ -118,3 +118,27 @@ def restore_dm_tokens(translated, tokens, original):
         raise ValueError("DM protected values changed")
 
     return restored
+
+
+class DMTranslationBudget:
+    """Bound uncached translation attempts within one page request."""
+
+    def __init__(self, max_attempts=3, max_seconds=8):
+        import time
+
+        self.remaining_attempts = max_attempts
+        self.deadline = time.monotonic() + max_seconds
+
+    def remaining_seconds(self):
+        import time
+
+        return max(0, self.deadline - time.monotonic())
+
+    def acquire(self):
+        remaining = self.remaining_seconds()
+
+        if self.remaining_attempts <= 0 or remaining <= 0:
+            return 0
+
+        self.remaining_attempts -= 1
+        return remaining

@@ -26,6 +26,7 @@ from .models import (
 def translate_direct_message_for_language(
     message,
     language="en",
+    budget=None,
 ):
     """
     Return a display translation for a supported DirectMessage.
@@ -129,9 +130,18 @@ Message:
 
         provider = DeepSeekLocalProvider()
 
+        max_seconds = 20
+
+        if budget is not None:
+            max_seconds = budget.acquire()
+
+            if max_seconds <= 0:
+                return body
+
         translated = provider.generate_translation(
             prompt,
             num_predict=500,
+            max_seconds=max_seconds,
             validator=lambda result: restore_dm_tokens(
                 result,
                 protected_tokens,

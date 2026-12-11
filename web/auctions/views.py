@@ -6396,6 +6396,10 @@ def inbox(request):
         .order_by("-last_message_at")
     )
 
+    from .dm_localization import DMTranslationBudget
+
+    translation_budget = DMTranslationBudget()
+
     for conversation in conversations:
         last_message = conversation.messages.last()
 
@@ -6404,6 +6408,7 @@ def inbox(request):
                 translate_direct_message_for_language(
                     last_message,
                     language=language,
+                    budget=translation_budget,
                 )
             )
 
@@ -7314,11 +7319,18 @@ def conversation_detail(request, conversation_id):
         .all()
     )
 
-    for direct_message in direct_messages:
+    from .dm_localization import DMTranslationBudget
+
+    translation_budget = DMTranslationBudget()
+
+    # Translate recent messages first, while preserving chronological
+    # presentation through the original direct_messages list.
+    for direct_message in reversed(direct_messages):
         direct_message.display_body = (
             translate_direct_message_for_language(
                 direct_message,
                 language=language,
+                budget=translation_budget,
             )
         )
 
@@ -7395,11 +7407,18 @@ def start_conversation(request, username):
         .all()
     )
 
-    for direct_message in direct_messages:
+    from .dm_localization import DMTranslationBudget
+
+    translation_budget = DMTranslationBudget()
+
+    # Translate recent messages first, while preserving chronological
+    # presentation through the original direct_messages list.
+    for direct_message in reversed(direct_messages):
         direct_message.display_body = (
             translate_direct_message_for_language(
                 direct_message,
                 language=language,
+                budget=translation_budget,
             )
         )
 

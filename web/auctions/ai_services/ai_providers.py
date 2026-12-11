@@ -34,6 +34,7 @@ class DeepSeekLocalProvider:
         prompt,
         num_predict=500,
         validator=None,
+        max_seconds=20,
     ):
         """Translate locally with a bounded secondary model fallback."""
 
@@ -52,7 +53,7 @@ class DeepSeekLocalProvider:
             if model
         ))
 
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + min(20, max_seconds)
 
         for model in models:
             remaining = deadline - time.monotonic()
