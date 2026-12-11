@@ -17,6 +17,13 @@
     </p>
 
     <div class="language-tabs">
+        {% if original_eligible %}
+        <a href="{% url 'translate_post' post.id %}?lang=original"
+           class="{% if language == 'original' %}active{% endif %}">
+            {% trans "Original" %}
+        </a>
+        {% endif %}
+
         <a
             href="{% url 'translate_post' post.id %}?lang=en"
             class="{% if language == 'en' %}active{% endif %}">
@@ -39,7 +46,14 @@
     <form method="post" enctype="multipart/form-data" class="profile-translate-form">
         {% csrf_token %}
 
-        {% if post.is_paid %}
+        {% if original_eligible %}
+        <input type="hidden" name="edit_fingerprint"
+               value="{{ edit_fingerprint }}">
+        {% endif %}
+
+        {% if language == "original" %}
+            {{ form.as_p }}
+        {% elif post.is_paid %}
             {{ form.non_field_errors }}
             {% for field in form.hidden_fields %}
                 {{ field }}
@@ -85,7 +99,11 @@
 
         <div class="profile-translate-actions">
             <button type="submit">
-                {% trans "Save Translation" %}
+                {% if language == "original" %}
+                    {% trans "Save Original Post" %}
+                {% else %}
+                    {% trans "Save Translation" %}
+                {% endif %}
             </button>
 
             <a href="{% url 'post_detail' post.id %}">

@@ -5704,7 +5704,70 @@ def translate_post(request, post_id):
         user=request.user,
     )
 
+    from django.core.exceptions import ValidationError
+    from auctions.original_post_forms import OriginalPostEditForm
+    from auctions.original_post_editor import (
+        editor_fingerprint,
+        original_post_edit_eligible,
+        save_original_post,
+    )
+
+    original_eligible = original_post_edit_eligible(post)
     language = request.GET.get("lang", "en").lower()
+
+    if language == "original":
+        if not original_eligible:
+            raise Http404
+
+        fingerprint = editor_fingerprint(post)
+
+        if request.method == "POST":
+            if request.POST.get("premium_cover_action") is not None:
+                from django.http import HttpResponseBadRequest
+                return HttpResponseBadRequest("Invalid original edit action.")
+
+            try:
+                form, saved = save_original_post(
+                    user=request.user,
+                    post_id=post.pk,
+                    data=request.POST,
+                    expected_fingerprint=request.POST.get(
+                        "edit_fingerprint", ""
+                    ),
+                )
+            except ValidationError as exc:
+                form = OriginalPostEditForm(
+                    request.POST, instance=post
+                )
+                form.is_valid()
+                form.add_error(None, exc)
+                saved = False
+
+            if saved:
+                messages.success(request, "Original post saved.")
+                return redirect(
+                    f"{reverse('translate_post', args=[post.pk])}?lang=original"
+                )
+        else:
+            form = OriginalPostEditForm(instance=post)
+
+        return render(
+            request,
+            "auctions/translate_post.html",
+            {
+                "post": post,
+                "form": form,
+                "language": "original",
+                "original_eligible": True,
+                "edit_fingerprint": (
+                    request.POST.get("edit_fingerprint", "")
+                    if request.method == "POST"
+                    else fingerprint
+                ),
+                "cover_eligible": False,
+            },
+        )
+
 
     if language not in ("en", "es", "pt"):
         language = "en"
@@ -5809,60 +5872,89 @@ def translate_post(request, post_id):
             },
         )
 
-    translation, created = FeedPostTranslation.objects.get_or_create(
-        post=post,
-        language=language,
-    )
-
-    if created and language == "en":
-        translation.title = post.title
-        translation.content = post.content
-        translation.save(
-            update_fields=[
-                "title",
-                "content",
-            ]
+    with transaction.atomic():
+        post = get_object_or_404(
+            FeedPost.objects.select_for_update(),
+            id=post_id,
+            user=request.user,
         )
 
-    if request.method == "POST":
-        form = FeedPostTranslationForm(
-            request.POST,
-            request.FILES,
-            instance=translation,
+        original_eligible = original_post_edit_eligible(post)
+
+        translation, created = FeedPostTranslation.objects.get_or_create(
+            post=post,
+            language=language,
         )
 
-        if form.is_valid():
-            form.save()
-
-            sync_post_hashtags(post)
-
-            messages.success(
-                request,
-                "Post translation saved."
+        if created and language == "en":
+            translation.title = post.title
+            translation.content = post.content
+            translation.save(
+                update_fields=[
+                    "title",
+                    "content",
+                ]
             )
 
-            return redirect(
-                f"{reverse('translate_post', args=[post.id])}?lang={language}"
+        edit_fingerprint = editor_fingerprint(post)
+
+        if request.method == "POST":
+            form = FeedPostTranslationForm(
+                request.POST,
+                request.FILES,
+                instance=translation,
             )
 
-    else:
-        form = FeedPostTranslationForm(
-            instance=translation,
-        )
+            valid = form.is_valid()
 
-    return render(
-        request,
-        "auctions/translate_post.html",
-        {
-            "post": post,
-            "translation": translation,
-            "form": form,
-            "language": language,
-            "cover_eligible": cover_eligible,
-            "cover": cover,
-            "cover_form": cover_form,
-        },
-    )
+            if (original_eligible or "edit_fingerprint" in request.POST) and (
+                request.POST.get("edit_fingerprint", "")
+                != edit_fingerprint
+            ):
+                form.add_error(
+                    None,
+                    "This post has changed. Reload before editing again.",
+                )
+                valid = False
+
+            if valid:
+                form.save()
+
+                sync_post_hashtags(post)
+
+                messages.success(
+                    request,
+                    "Post translation saved."
+                )
+
+                return redirect(
+                    f"{reverse('translate_post', args=[post.id])}?lang={language}"
+                )
+
+        else:
+            form = FeedPostTranslationForm(
+                instance=translation,
+            )
+
+        return render(
+            request,
+            "auctions/translate_post.html",
+            {
+                "post": post,
+                "translation": translation,
+                "form": form,
+                "language": language,
+                "cover_eligible": cover_eligible,
+                "cover": cover,
+                "cover_form": cover_form,
+                "original_eligible": original_eligible,
+                "edit_fingerprint": (
+                    request.POST.get("edit_fingerprint", "")
+                    if request.method == "POST" and original_eligible
+                    else edit_fingerprint
+                ),
+            },
+        )
 
 @login_required
 @transaction.atomic

@@ -327,24 +327,6 @@ class FeedPostForm(forms.ModelForm):
         }
 
 
-    def clean(self):
-        cleaned = super().clean()
-
-        if cleaned.get("is_paid") and not cleaned.get("images"):
-            from auctions.templatetags.youtube_media import (
-                extract_youtube_media,
-            )
-
-            if extract_youtube_media(cleaned.get("content", "")):
-                self.add_error(
-                    "is_paid",
-                    _(
-                        "YouTube videos and playlists are free to watch. "
-                        "Upload media directly to FANZ to publish premium content."
-                    ),
-                )
-
-        return cleaned
 
     def clean_images(self):
         uploaded_files = self.cleaned_data.get("images", [])
@@ -552,14 +534,31 @@ class FeedPostForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+
         from auctions.manual_hashtag_validation import (
             validate_manual_hashtags,
         )
+
         if self.enforce_manual_hashtag_limit:
             validate_manual_hashtags(
                 cleaned_data.get("title"),
                 cleaned_data.get("content"),
             )
+
+        if cleaned_data.get("is_paid") and not cleaned_data.get("images"):
+            from auctions.templatetags.youtube_media import (
+                extract_youtube_media,
+            )
+
+            if extract_youtube_media(cleaned_data.get("content", "")):
+                self.add_error(
+                    "is_paid",
+                    _(
+                        "YouTube videos and playlists are free to watch. "
+                        "Upload media directly to FANZ to publish premium content."
+                    ),
+                )
+
         return cleaned_data
 
 class FeedPostTranslationForm(forms.ModelForm):
