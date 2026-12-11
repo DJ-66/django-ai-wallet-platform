@@ -386,7 +386,6 @@ def discovery_hub_detail(request, slug):
     )
 
 
-@login_required
 def fanz_search(request):
     query = request.GET.get("q", "").strip()
 
@@ -3637,8 +3636,13 @@ def verify_founder_coin_rebrand(request):
     )
 
 
-@login_required
 def founder_tienda(request):
+    is_guest = not request.user.is_authenticated
+    if is_guest and request.method not in ("GET", "HEAD"):
+        from django.http import HttpResponseNotAllowed
+
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+
     fixed_inventory = (
         FounderListing.objects
         .filter(
@@ -3694,7 +3698,14 @@ def founder_tienda(request):
             "founder_account",
             "seller_root",
         )
-        .annotate(
+        .order_by(
+            "ends_at",
+            "founder_account__handle",
+        )
+    )
+
+    if not is_guest:
+        blind_listings = blind_listings.annotate(
             bidder_count=Count(
                 "bids__bidder_root",
                 distinct=True,
@@ -3707,11 +3718,6 @@ def founder_tienda(request):
                 )
             ),
         )
-        .order_by(
-            "ends_at",
-            "founder_account__handle",
-        )
-    )
 
     wasteland_listings = (
         FounderListing.objects
@@ -3753,6 +3759,20 @@ def founder_tienda(request):
     p2p_page = p2p_paginator.get_page(
         request.GET.get("p2p_page")
     )
+
+    # Guests receive only public inventory. Do not enter the member-only
+    # wallet, cart, payment, coin-rebrand or personal bid code below.
+    if is_guest:
+        return render(
+            request,
+            "auctions/founder_tienda_guest.html",
+            {
+                "fixed_listings": fixed_listings,
+                "blind_listings": blind_listings,
+                "wasteland_listings": wasteland_listings,
+                "p2p_page": p2p_page,
+            },
+        )
 
     p2p_founder_ids = [
         listing.founder_account_id

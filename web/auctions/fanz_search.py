@@ -1204,6 +1204,19 @@ def search_fanz(
         ),
     }
 
+    if viewer is not None and not viewer.is_authenticated:
+        groups["destinations"] = [
+            row for row in groups["destinations"]
+            if row["id"] in {
+                "events", "discovery", "founder_tienda",
+            }
+        ]
+        groups["founder_accounts"] = []
+        groups["users"] = [
+            row for row in groups["users"]
+            if row["has_profile"]
+        ]
+
     results = []
 
     for group_name, group_results in groups.items():

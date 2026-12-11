@@ -1,0 +1,205 @@
+{% extends "auctions/founder_tienda.html" %}
+{% load i18n %}
+{% block content %}
+{% url 'founder_tienda' as bakery_url %}
+{% url 'account_login' as login_url %}
+<div class="founder-tienda">
+  <header class="founder-hero">
+    <h1>FANZ Bakery</h1>
+    <div class="founder-marketing">
+      <p class="founder-marketing-premium">{% trans "Premium 1-4 Char @names." %}</p>
+      <p>{% trans "Browse available Founder properties." %}</p>
+      {% if wasteland_listings %}
+        <p class="founder-marketing-price">{% trans "As Low As 200 FANZ Credits." %}</p>
+      {% endif %}
+      <p>{% trans "Log in or sign up to buy, bid or reserve a name." %}</p>
+      <a class="founder-button founder-button--premium" href="{{ login_url }}?next={{ bakery_url|urlencode }}">{% trans "Login" %}</a>
+      <a class="founder-button founder-button--premium" href="{% url 'signup' %}">{% trans "Sign up" %}</a>
+    </div>
+  </header>
+  <section class="founder-vending" id="guest-find-name">
+    <h2>🧭 {% trans "Find Your @Name" %}</h2>
+    <p>{% trans "Enter the Founder name you want and the maximum FANZ credit budget you are willing to commit. FANZ will calculate the current List Price, reserve the property, and hold your budget for the reservation window." %}</p>
+    <a class="founder-button founder-button--premium" href="{{ login_url }}?next={{ bakery_url|urlencode }}">{% trans "Login" %} · {% trans "Find Your @Name" %}</a>
+  </section>
+  <section class="founder-district founder-district--premium">
+    <div class="founder-district-header"><h2>✨ {% trans "Premium / Fixed Price" %}</h2></div>
+    <div class="founder-grid">
+      {% for listing in fixed_listings %}
+      <article class="founder-card founder-card--premium">
+        <h3 class="founder-handle">
+          {% if listing.founder_account.current_account %}
+            <a href="{% url 'public_profile_root' username=listing.founder_account.current_account.username %}">@{{ listing.founder_account.handle }}</a>
+          {% else %}
+            @{{ listing.founder_account.handle }}
+          {% endif %}
+        </h3>
+        <div class="founder-property-meta">
+          {% blocktrans trimmed with chars=listing.founder_account.handle_length %}Founder Property · {{ chars }}-char{% endblocktrans %}
+        </div>
+        <div class="founder-price">
+          {% if listing.sale_type == "fixed" %}
+            {% blocktrans trimmed with price=listing.fixed_price_credits %}{{ price }} credits{% endblocktrans %}
+          {% elif listing.sale_type == "blind" %}
+            {% blocktrans trimmed with minimum=listing.minimum_bid_credits %}Minimum {{ minimum }} credits{% endblocktrans %}
+          {% endif %}
+        </div>
+        {% if listing.ends_at and listing.sale_type == "blind" %}
+          <p class="founder-subtext">{% blocktrans trimmed with closes=listing.ends_at|date:"M j, Y · H:i" %}Closes {{ closes }}{% endblocktrans %}</p>
+        {% endif %}
+        {% url 'confirm_founder_tienda_purchase' listing.id as purchase_url %}
+        <div class="founder-actions">
+          <a class="founder-button founder-button--premium" href="{{ login_url }}?next={{ purchase_url|urlencode }}">{% trans "Login" %} · {% trans "Buy Property" %}</a>
+        </div>
+      </article>
+      {% empty %}
+        <div class="founder-empty">{% trans "No Premium Founder properties are currently available." %}</div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="founder-district founder-district--blind">
+    <div class="founder-district-header"><h2>🎯 {% trans "Blind Offer" %}</h2></div>
+    <div class="founder-grid">
+      {% for listing in blind_listings %}
+      <article class="founder-card founder-card--blind">
+        <h3 class="founder-handle">
+          {% if listing.founder_account.current_account %}
+            <a href="{% url 'public_profile_root' username=listing.founder_account.current_account.username %}">@{{ listing.founder_account.handle }}</a>
+          {% else %}
+            @{{ listing.founder_account.handle }}
+          {% endif %}
+        </h3>
+        <div class="founder-property-meta">
+          {% blocktrans trimmed with chars=listing.founder_account.handle_length %}Founder Property · {{ chars }}-char{% endblocktrans %}
+        </div>
+        <div class="founder-price">
+          {% if listing.sale_type == "fixed" %}
+            {% blocktrans trimmed with price=listing.fixed_price_credits %}{{ price }} credits{% endblocktrans %}
+          {% elif listing.sale_type == "blind" %}
+            {% blocktrans trimmed with minimum=listing.minimum_bid_credits %}Minimum {{ minimum }} credits{% endblocktrans %}
+          {% endif %}
+        </div>
+        {% if listing.ends_at and listing.sale_type == "blind" %}
+          <p class="founder-subtext">{% blocktrans trimmed with closes=listing.ends_at|date:"M j, Y · H:i" %}Closes {{ closes }}{% endblocktrans %}</p>
+        {% endif %}
+        <div class="founder-actions">
+          <a class="founder-button founder-button--blind" href="{{ login_url }}?next={{ bakery_url|urlencode }}">{% trans "Login" %} · {% trans "Make Offer" %}</a>
+        </div>
+      </article>
+      {% empty %}
+        <div class="founder-empty">{% trans "No Blind Offer properties are currently available." %}</div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="founder-district founder-district--wasteland">
+    <div class="founder-district-header"><h2>🌵 {% trans "The Wasteland" %}</h2></div>
+    <div class="founder-grid">
+      {% for listing in wasteland_listings %}
+      <article class="founder-card founder-card--wasteland">
+        <h3 class="founder-handle">
+          {% if listing.founder_account.current_account %}
+            <a href="{% url 'public_profile_root' username=listing.founder_account.current_account.username %}">@{{ listing.founder_account.handle }}</a>
+          {% else %}
+            @{{ listing.founder_account.handle }}
+          {% endif %}
+        </h3>
+        <div class="founder-property-meta">
+          {% blocktrans trimmed with chars=listing.founder_account.handle_length %}Founder Property · {{ chars }}-char{% endblocktrans %}
+        </div>
+        <div class="founder-price">
+          {% if listing.sale_type == "fixed" %}
+            {% blocktrans trimmed with price=listing.fixed_price_credits %}{{ price }} credits{% endblocktrans %}
+          {% elif listing.sale_type == "blind" %}
+            {% blocktrans trimmed with minimum=listing.minimum_bid_credits %}Minimum {{ minimum }} credits{% endblocktrans %}
+          {% endif %}
+        </div>
+        {% if listing.ends_at and listing.sale_type == "blind" %}
+          <p class="founder-subtext">{% blocktrans trimmed with closes=listing.ends_at|date:"M j, Y · H:i" %}Closes {{ closes }}{% endblocktrans %}</p>
+        {% endif %}
+        {% url 'confirm_founder_tienda_purchase' listing.id as purchase_url %}
+        <div class="founder-actions">
+          <a class="founder-button founder-button--wasteland" href="{{ login_url }}?next={{ purchase_url|urlencode }}">{% trans "Login" %} · {% trans "Buy Property" %}</a>
+        </div>
+      </article>
+      {% empty %}
+        <div class="founder-empty">{% trans "The Wasteland is temporarily sold out." %}</div>
+      {% endfor %}
+    </div>
+  </section>
+  <section id="p2p-marketplace" class="founder-district founder-district--p2p">
+    <div class="founder-district-header"><h2>🤝 {% trans "P2P Marketplace" %}</h2></div>
+    <div class="founder-grid">
+      {% for listing in p2p_page %}
+      <article class="founder-card founder-card--p2p">
+        <h3 class="founder-handle">
+          {% if listing.founder_account.current_account %}
+            <a href="{% url 'public_profile_root' username=listing.founder_account.current_account.username %}">@{{ listing.founder_account.handle }}</a>
+          {% else %}
+            @{{ listing.founder_account.handle }}
+          {% endif %}
+        </h3>
+        <div class="founder-property-meta">
+          {% blocktrans trimmed with chars=listing.founder_account.handle_length %}Founder Property · {{ chars }}-char{% endblocktrans %}
+        </div>
+        <div class="founder-price">
+          {% if listing.sale_type == "fixed" %}
+            {% blocktrans trimmed with price=listing.fixed_price_credits %}{{ price }} credits{% endblocktrans %}
+          {% elif listing.sale_type == "blind" %}
+            {% blocktrans trimmed with minimum=listing.minimum_bid_credits %}Minimum {{ minimum }} credits{% endblocktrans %}
+          {% endif %}
+        </div>
+        {% if listing.ends_at and listing.sale_type == "blind" %}
+          <p class="founder-subtext">{% blocktrans trimmed with closes=listing.ends_at|date:"M j, Y · H:i" %}Closes {{ closes }}{% endblocktrans %}</p>
+        {% endif %}
+        {% url 'founder_knowledge' handle=listing.founder_account.handle as property_url %}
+        <div class="founder-actions">
+          <a class="founder-button founder-button--p2p" href="{{ login_url }}?next={{ property_url|urlencode }}">{% trans "Login" %} · {% if listing.sale_type == "blind" %}{% trans "Make Offer" %}{% else %}{% trans "Buy Property" %}{% endif %}</a>
+        </div>
+      </article>
+      {% empty %}
+        <div class="founder-empty">{% trans "No P2P Founder properties are currently listed." %}</div>
+      {% endfor %}
+    </div>
+    {% if p2p_page.has_other_pages %}
+      <nav class="founder-pagination">
+        {% if p2p_page.has_previous %}<a href="?{% if request.GET.lang %}lang={{ request.GET.lang|urlencode }}&amp;{% endif %}p2p_page={{ p2p_page.previous_page_number }}#p2p-marketplace">← {% trans "Previous" %}</a>{% endif %}
+        <span>{% blocktrans trimmed with current=p2p_page.number total=p2p_page.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktrans %}</span>
+        {% if p2p_page.has_next %}<a href="?{% if request.GET.lang %}lang={{ request.GET.lang|urlencode }}&amp;{% endif %}p2p_page={{ p2p_page.next_page_number }}#p2p-marketplace">{% trans "Next" %} →</a>{% endif %}
+      </nav>
+    {% endif %}
+  </section>
+  <section id="coin-rebrands" class="founder-bakery-card">
+    <div class="founder-bakery-header">
+      <div>
+        <div class="founder-bakery-eyebrow">🧁 {% trans "Coin Bakery" %}</div>
+        <h2 class="founder-bakery-title">{% trans "Coin Rebrands" %}</h2>
+        <p class="founder-bakery-copy">{% trans "Give your Founder coin a new look. Genesis branding is included with vending; every later on-chain image change is a rebrand." %}</p>
+      </div>
+      <a class="founder-bakery-button" href="{{ login_url }}?next={{ bakery_url|urlencode }}">{% trans "Login" %} · {% trans "Coin Rebrands" %}</a>
+    </div>
+  </section>
+</div>
+
+<style>
+  #guest-find-name p {
+      color: #f1f5f9;
+      line-height: 1.6;
+  }
+
+  #p2p-marketplace {
+      scroll-margin-top: 140px;
+  }
+
+  #p2p-marketplace .founder-pagination span {
+      color: #475569;
+      font-weight: 600;
+  }
+
+  @media (max-width: 768px) {
+      #p2p-marketplace {
+          scroll-margin-top: 190px;
+      }
+  }
+</style>
+
+{% endblock %}
