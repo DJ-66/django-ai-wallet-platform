@@ -536,6 +536,7 @@ def send_auto_thank_you_dm(sender, recipient, event_type):
         is_read=False,
         generated_by_ai=False,
         message_type=DirectMessage.SYSTEM,
+        original_language="en",
     )
 
     conversation.last_message_at = timezone.now()
@@ -7122,7 +7123,12 @@ def conversation_detail(request, conversation_id):
             message.sender = request.user
             message.generated_by_ai = False
             message.message_type = DirectMessage.HUMAN
-            message.original_language = language
+            from .dm_localization import detect_dm_language
+
+            message.original_language = detect_dm_language(
+                message.body,
+                fallback=language,
+            )
             message.save()
 
             ai_log("DM_POST_HIT", sender=f"@{request.user.username}", message_id=message.id)
@@ -7209,6 +7215,10 @@ def conversation_detail(request, conversation_id):
                     is_read=False,
                     generated_by_ai=True,
                     message_type=DirectMessage.AI,
+                    original_language=detect_dm_language(
+                        reply_text,
+                        fallback=language,
+                    ),
                 )
                 ai_log("AI_REPLY_CREATE_OK", message_id=ai_reply.id)
 

@@ -507,6 +507,7 @@ def send_digital_delivery_message(user, auction, event_type="buy_now"):
         sender=platform_sender,
         body=dm_body,
         message_type=DirectMessage.SYSTEM,
+        original_language="en",
     )
 
 
@@ -620,6 +621,7 @@ def place_bid(auction_id, user):
                 f"{auction_url}"
             ),
             message_type=DirectMessage.SYSTEM,
+            original_language="en",
         )
 
     return auction

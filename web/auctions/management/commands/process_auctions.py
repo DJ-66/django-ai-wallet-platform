@@ -111,6 +111,7 @@ class Command(BaseCommand):
                         sender=platform_sender,
                         body=f"🎉 You're a Winner! ~ {auction.title}!{delivery_link}",
                         message_type=DirectMessage.SYSTEM,
+                        original_language="en",
                     )
 
                     auction.winner_email_sent = True
