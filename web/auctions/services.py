@@ -142,11 +142,25 @@ Message:
         if not translated:
             return body
 
-        translations = dict(message.translations or {})
-        translations[language] = translated
+        # Merge the latest persisted cache under a short row lock.
+        # Never hold this lock while waiting for AI inference.
+        with transaction.atomic():
+            current = (
+                DirectMessage.objects
+                .select_for_update()
+                .get(pk=message.pk)
+            )
+
+            if current.body != body:
+                return current.body
+
+            translations = dict(current.translations or {})
+            translations[language] = translated
+
+            current.translations = translations
+            current.save(update_fields=["translations"])
 
         message.translations = translations
-        message.save(update_fields=["translations"])
 
         return translated
 
