@@ -70,10 +70,18 @@ def translate_direct_message_for_language(
     if original_language and original_language == language:
         return body
 
+    from .dm_localization import DM_PROTECTED_RE
+    from collections import Counter
+
     cached = (message.translations or {}).get(language)
 
-    if cached:
-        return cached
+    if isinstance(cached, str) and cached.strip():
+        if (
+            Counter(DM_PROTECTED_RE.findall(body))
+            == Counter(DM_PROTECTED_RE.findall(cached))
+            and "FANZDMTOKEN" not in cached
+        ):
+            return cached
 
     language_names = {
         "en": "English",
