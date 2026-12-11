@@ -296,6 +296,16 @@
         line-height: 1.4;
     }
 
+    /* CUT-04-P1: Keep short DM URLs together on mobile. */
+    .dm-page .dm-body a {
+        display: inline-block;
+        max-width: 100%;
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: anywhere;
+        vertical-align: baseline;
+    }
+
     .dm-page .dm-time,
     .dm-page .dm-read,
     .dm-page .dm-sent {
