@@ -55,9 +55,18 @@
     {% endif %}
 
     <div class="fde-languages">
-        <span>🇵🇾 Español</span>
-        <span>🇧🇷 Português</span>
-        <span>🌎 English</span>
+        <span class="fde-language">
+            <span class="flag-svg flag-py" aria-hidden="true"></span>
+            Español
+        </span>
+        <span class="fde-language">
+            <span class="flag-svg flag-br" aria-hidden="true"></span>
+            Português
+        </span>
+        <span class="fde-language">
+            <span class="flag-svg flag-us" aria-hidden="true"></span>
+            English
+        </span>
     </div>
 
     <div class="fde-free">
@@ -158,7 +167,11 @@
     justify-content: center;
     margin: 22px 0;
 }
-#fanz-digital-equalizer .fde-languages span {
+#fanz-digital-equalizer .fde-languages > .fde-language {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     flex: 1 1 90px;
     padding: 12px 6px;
     background: #30264e;
@@ -181,5 +194,8 @@
 }
 #fanz-digital-equalizer .fde-closing p {
     margin-bottom: 0;
+}
+#fanz-digital-equalizer .fde-language .flag-svg {
+    flex-shrink: 0;
 }
 </style>

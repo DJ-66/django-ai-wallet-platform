@@ -1,12 +1,30 @@
 {% load i18n %}
 
 <section id="fanz-ai-business">
-
-    <h2>🚀 {% if language == "es" %}Crece con FANZ AI{% elif language == "pt" %}Cresça com FANZ AI{% else %}Grow with FANZ AI{% endif %}</h2>
-
-    <div class="fab-grid">
-
-        <article class="fab-card">
+<h2>🌎 {% if language == "es" %}Conecta con FANZ AI{% elif language == "pt" %}Conecte-se com FANZ AI{% else %}Connect with FANZ AI{% endif %}</h2>
+<div class="fab-grid" id="fab-free-services">
+<article class="fab-card">
+            <div class="fab-icon">💬</div>
+            <h3>{% if language == "es" %}Traducción Automática de DM{% elif language == "pt" %}Tradução Automática de DM{% else %}Auto DM Localization{% endif %}</h3>
+            <p>{% if language == "es" %}Conecta con tus clientes en su propio idioma.{% elif language == "pt" %}Conecte-se com seus clientes no próprio idioma.{% else %}Connect with your customers in their own language.{% endif %}</p>
+            <span class="fab-free">100% GRATIS</span>
+                    <a class="fab-button" href="{% url 'public_profile_root' username='Localization' %}">
+                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
+            </a>
+        </article>
+<article class="fab-card">
+            <div class="fab-icon">🌎</div>
+            <h3>{% if language == "es" %}Traducción de Publicaciones{% elif language == "pt" %}Tradução de Publicações{% else %}Post Localization{% endif %}</h3>
+            <p>{% if language == "es" %}Llega a nuevas audiencias en inglés, español y portugués.{% elif language == "pt" %}Alcance novos públicos em inglês, espanhol e português.{% else %}Reach new audiences in English, Spanish and Portuguese.{% endif %}</p>
+            <span class="fab-free">100% GRATIS</span>
+                    <a class="fab-button" href="{% url 'public_profile_root' username='Localization' %}">
+                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
+            </a>
+        </article>
+</div>
+<h2>🚀 {% if language == "es" %}Crece con FANZ AI{% elif language == "pt" %}Cresça com FANZ AI{% else %}Grow with FANZ AI{% endif %}</h2>
+<div class="fab-grid" id="fab-paid-services">
+<article class="fab-card">
             <div class="fab-icon">🤖</div>
             <h3>AutoPost Pro</h3>
 
@@ -28,8 +46,7 @@
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>
-
-        <article class="fab-card">
+<article class="fab-card">
             <div class="fab-icon">🔥</div>
             <h3>#allTags</h3>
             <p>{% if language == "es" %}Amplía tu alcance y promociona tu contenido en FANZ.{% elif language == "pt" %}Amplie seu alcance e promova seu conteúdo no FANZ.{% else %}Expand your reach and promote your content across FANZ.{% endif %}</p>
@@ -37,56 +54,19 @@
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>
-
-        <article class="fab-card">
+<article class="fab-card">
             <div class="fab-icon">🏢</div>
             <h3>{% if language == "es" %}Negocios + Actualizaciones{% elif language == "pt" %}Empresas + Atualizações{% else %}Biz Listings + Updates{% endif %}</h3>
             <p>{% if language == "es" %}Destaca tu negocio, atrae clientes y comparte tus novedades.{% elif language == "pt" %}Destaque sua empresa, atraia clientes e compartilhe suas novidades.{% else %}Showcase your business, attract customers and share your latest updates.{% endif %}</p>
                     <a class="fab-button" href="{% url 'public_profile_root' username='Business' %}">
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
-        </article>
-
-        <article class="fab-card">
-            <div class="fab-icon">💬</div>
-            <h3>{% if language == "es" %}Traducción Automática de DM{% elif language == "pt" %}Tradução Automática de DM{% else %}Auto DM Localization{% endif %}</h3>
-            <p>{% if language == "es" %}Conecta con tus clientes en su propio idioma.{% elif language == "pt" %}Conecte-se com seus clientes no próprio idioma.{% else %}Connect with your customers in their own language.{% endif %}</p>
-            <span class="fab-free">100% GRATIS</span>
-                    <a class="fab-button" href="{% url 'public_profile_root' username='Localization' %}">
-                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
-            </a>
-        </article>
-
-        <article class="fab-card">
-            <div class="fab-icon">🌎</div>
-            <h3>{% if language == "es" %}Traducción de Publicaciones{% elif language == "pt" %}Tradução de Publicações{% else %}Post Localization{% endif %}</h3>
-            <p>{% if language == "es" %}Llega a nuevas audiencias en inglés, español y portugués.{% elif language == "pt" %}Alcance novos públicos em inglês, espanhol e português.{% else %}Reach new audiences in English, Spanish and Portuguese.{% endif %}</p>
-            <span class="fab-free">100% GRATIS</span>
-                    <a class="fab-button" href="{% url 'public_profile_root' username='Localization' %}">
-                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
-            </a>
-        </article>
-
-    </div>
-
-    <h2>🛍️ {% if language == "es" %}Tienda de Complementos FANZ{% elif language == "pt" %}Loja de Complementos FANZ{% else %}FANZ Addons Store{% endif %}</h2>
-
-    <div class="fab-grid">
-        <article class="fab-card">
-            <div class="fab-icon">⚡</div>
-            <h3>{% if language == "es" %}Potencia tu Negocio{% elif language == "pt" %}Impulsione seu Negócio{% else %}Power Up Your Business{% endif %}</h3>
-            <p>{% if language == "es" %}Herramientas opcionales para ampliar tu alcance y automatizar tu negocio.{% elif language == "pt" %}Ferramentas opcionais para ampliar seu alcance e automatizar seu negócio.{% else %}Optional tools to grow your reach and automate your business.{% endif %}</p>
-            <span class="fab-status">{% if language == "es" %}Próximamente{% elif language == "pt" %}Em Breve{% else %}Coming Soon{% endif %}</span>
-                    <a class="fab-button" href="{% url 'public_profile_root' username='Addons' %}">
-                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
-            </a>
-        </article>
-    </div>
-
-    <h2>💎 {% if language == "es" %}Vende Publicaciones Premium{% elif language == "pt" %}Venda Publicações Premium{% else %}Sell Premium Posts{% endif %}</h2>
-
-    <div class="fab-grid">
-        <article class="fab-card">
+        <a class="fab-button"
+    href="{% url 'public_profile_root' username='Addons' %}">
+    {% if language == "es" %}Tienda de Complementos{% elif language == "pt" %}Loja de Complementos{% else %}Addons Store{% endif %}
+</a>
+</article>
+<article class="fab-card">
             <div class="fab-icon">🔓</div>
             <h3>{% if language == "es" %}Monetiza tu Creatividad{% elif language == "pt" %}Monetize sua Criatividade{% else %}Monetize Your Creativity{% endif %}</h3>
             <p>{% if language == "es" %}Convierte tu contenido exclusivo en nuevas oportunidades de ingresos.{% elif language == "pt" %}Transforme seu conteúdo exclusivo em novas oportunidades de renda.{% else %}Turn your exclusive content into new earning opportunities.{% endif %}</p>
@@ -94,12 +74,7 @@
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>
-    </div>
-
-    <h2>⭐ {% if language == "es" %}Consigue Fanz Incondicionales{% elif language == "pt" %}Conquiste Fanz Fiéis{% else %}Collect DieHard Fanz{% endif %}</h2>
-
-    <div class="fab-grid">
-        <article class="fab-card">
+<article class="fab-card">
             <div class="fab-icon">❤️</div>
             <h3>{% if language == "es" %}Construye tu Comunidad{% elif language == "pt" %}Construa sua Comunidade{% else %}Build Your Community{% endif %}</h3>
             <p>{% if language == "es" %}Convierte tu audiencia en una comunidad de seguidores fieles.{% elif language == "pt" %}Transforme seu público em uma comunidade de apoiadores fiéis.{% else %}Turn your audience into a loyal community of supporters.{% endif %}</p>
@@ -107,18 +82,19 @@
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>
-    </div>
-
-    <h2>🔮 {% if language == "es" %}Próximamente{% elif language == "pt" %}Em Breve{% else %}Coming Soon{% endif %}</h2>
-
-    <div class="fab-grid">
-        <article class="fab-card">
-            <div class="fab-icon">🚀</div>
-            <h3>{% if language == "es" %}Más IA. Más Oportunidades.{% elif language == "pt" %}Mais IA. Mais Oportunidades.{% else %}More AI. More Opportunities.{% endif %}</h3>
-            <p>{% if language == "es" %}Nuevas herramientas para ayudar a creadores y negocios a crecer con FANZ.{% elif language == "pt" %}Novas ferramentas para ajudar criadores e empresas a crescer com FANZ.{% else %}New tools to help creators and businesses grow with FANZ.{% endif %}</p>
-        </article>
-    </div>
-
+<article class="fab-card">
+    <div class="fab-icon">🤖</div>
+    <h3>@hosts</h3>
+    <p>{% if language == "es" %}
+        Un anfitrión de chat con IA para tu negocio.
+    {% elif language == "pt" %}
+        Um anfitrião de chat com IA para sua empresa.
+    {% else %}
+        AI Chat Host for Your Business.
+    {% endif %}</p>
+    <span class="fab-status">{% if language == "es" %}Próximamente{% elif language == "pt" %}Em Breve{% else %}Coming Soon{% endif %}</span>
+</article>
+</div>
 </section>
 
 <style>
@@ -133,7 +109,7 @@
 }
 #fanz-ai-business .fab-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
 }
 #fanz-ai-business .fab-card {
@@ -190,5 +166,10 @@
     color: #d4baff;
     font-size: 1.15rem;
     font-weight: 700;
+}
+@media (max-width: 480px) {
+    #fanz-ai-business .fab-grid {
+        grid-template-columns: 1fr;
+    }
 }
 </style>
