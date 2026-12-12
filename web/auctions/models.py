@@ -1075,6 +1075,18 @@ class UserProfile(models.Model):
         null=True
     )
 
+    payment_card_title = models.CharField(
+        max_length=60,
+        blank=True,
+        default="",
+    )
+
+    payment_card_subtitle = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+    )
+
     bank_payment_notes = models.TextField(
         blank=True
     )
@@ -1134,6 +1146,53 @@ class UserProfile(models.Model):
         return self.display_name or self.user.username
 
 
+class UserProfileLocalizationState(models.Model):
+    """Persistent retry state for public profile localization."""
+
+    profile = models.OneToOneField(
+        UserProfile,
+        on_delete=models.CASCADE,
+        related_name="localization_state",
+    )
+
+    attempt_count = models.PositiveIntegerField(
+        default=0,
+    )
+
+    last_error = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+    )
+
+    source_fingerprint = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+    )
+
+    last_attempt_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    next_retry_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+    )
+
+    def __str__(self):
+        return (
+            f"Profile localization {self.profile_id} "
+            f"(failures={self.attempt_count})"
+        )
+
+
 class UserProfileTranslation(models.Model):
     LANGUAGE_CHOICES = [
         ("en", "English"),
@@ -1152,12 +1211,36 @@ class UserProfileTranslation(models.Model):
         choices=LANGUAGE_CHOICES,
     )
 
+    display_name = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+    )
+
     bio = models.TextField(
         blank=True,
     )
 
+    payment_card_title = models.CharField(
+        max_length=60,
+        blank=True,
+        default="",
+    )
+
+    payment_card_subtitle = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+    )
+
     bank_payment_notes = models.TextField(
         blank=True,
+    )
+
+    ai_source_fingerprints = models.JSONField(
+        default=dict,
+        blank=True,
+        editable=False,
     )
 
     created_at = models.DateTimeField(

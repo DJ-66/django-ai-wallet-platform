@@ -5,6 +5,7 @@ from .views import bid_view, auction_detail, auction_list, signup_view, activate
 from .views import pay_user
 from .views import wallet_view
 from . import views_ai
+from . import views_autopost
 from . import views_events
 from . import views_tg_edge
 from . import mention_routing
@@ -13,6 +14,16 @@ from . import mention_routing
 from .email_preference_views import email_unsubscribe
 
 urlpatterns = [
+    path(
+        "ai/autopost/configure/",
+        views_autopost.autopost_configuration,
+        name="autopost_configuration",
+    ),
+    path(
+        "ai/autopost/",
+        views_autopost.autopost_subscription,
+        name="autopost_subscription",
+    ),
     path("email/unsubscribe/<str:token>/", email_unsubscribe, name="email_unsubscribe"),
     path(
         "tg-edge/auth/challenge/",

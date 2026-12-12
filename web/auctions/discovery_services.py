@@ -206,9 +206,16 @@ def get_discovery_creators(
             .first()
         )
 
-        if translation is not None:
-            display_bio = translation.bio
+        display_name = profile.display_name or creator.username
 
+        if translation is not None:
+            if translation.bio.strip():
+                display_bio = translation.bio
+
+            if translation.display_name.strip():
+                display_name = translation.display_name
+
+        creator.display_name = display_name
         creator.display_bio = display_bio
 
     return creators

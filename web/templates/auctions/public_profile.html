@@ -47,7 +47,7 @@
             >✨</span>
         {% endif %}
 
-            {{ profile.display_name|default:profile_user.username }}
+            {{ display_name|default:profile_user.username }}
 
             {% if profile.is_official %}
                 <span title="Official creator">💎</span>
@@ -225,9 +225,19 @@
                 <div class="buy-credits-card">
 
                  <span class="seller-badge seller-label">
-                💰 {% trans "Credit Seller" %}</span>
+                {% if payment_card_title %}
+                    {{ payment_card_title }}
+                {% else %}
+                    💰 {% trans "Credit Seller" %}
+                {% endif %}</span>
 
-                <h3>{% trans "Buy Credits From Creator" %}</h3>
+                <h3>
+                    {% if payment_card_subtitle %}
+                        {{ payment_card_subtitle }}
+                    {% else %}
+                        {% trans "Buy Credits From Creator" %}
+                    {% endif %}
+                </h3>
 
                 <p class="buy-credits-warning">
                     {% blocktrans %}
@@ -257,24 +267,7 @@
                             </div>
                         {% endif %}
 
-                        <div class="seller-contact-links">
-                        <br>
 
-{% if request.user.is_authenticated %}
-
-    <a href="{% url 'start_conversation' profile_user.username %}"
-       class="auth-primary-btn">
-        📩 {% trans "DM Seller" %}
-    </a>
-
-{% elif not request.user.is_authenticated %}
-    <a href="{% url 'account_login' %}"
-       class="buy-credits-btn">
-        📩 {% trans "Login to DM Seller" %}
-    </a>
-{% endif %}
-
-                        </div>
                     </div>
                 </details>
             </div>
@@ -299,6 +292,11 @@
         {% endif %}
 
     </div>
+
+    {% if profile_user.username|lower == "ai" and profile.is_platform_account %}
+        {% include "auctions/includes/_ai_digital_equalizer.html" %}
+        {% include "auctions/includes/_ai_business_dashboard.html" %}
+    {% endif %}
 
     {% include "auctions/includes/_founder_youtube_showcase.html" %}
 

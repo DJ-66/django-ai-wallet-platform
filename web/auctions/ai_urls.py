@@ -1,8 +1,13 @@
 from django.urls import path
-from . import views_ai
+from . import views, views_ai
 
 urlpatterns = [
-    path("", views_ai.companion_list, name="ai_home"),
+    path(
+        "",
+        views.public_profile,
+        {"username": "ai"},
+        name="ai_home",
+    ),
 
     path(
         "chat/<int:conversation_id>/",

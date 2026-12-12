@@ -16246,7 +16246,7 @@ class FanzSearchDestinationTests(SimpleTestCase):
         cases = [
             ("wallet", "wallet"),
             ("node", "node_dashboard"),
-            ("ai", "companion_list"),
+            ("ai", "ai_home"),
             ("events", "event_list"),
             ("discovery", "discovery_home"),
             ("marketplace", "founder_tienda"),

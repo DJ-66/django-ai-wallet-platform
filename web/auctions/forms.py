@@ -797,6 +797,8 @@ class UserProfileForm(forms.ModelForm):
             "avatar",
             "banner",
             "bank_qr_image",
+            "payment_card_title",
+            "payment_card_subtitle",
             "bank_payment_notes",
             "sui_address",
             "location",
@@ -829,6 +831,8 @@ class UserProfileForm(forms.ModelForm):
             "avatar": _("Avatar"),
             "banner": _("Banner"),
             "bank_qr_image": _("Payment QR Code"),
+            "payment_card_title": _("Payment card title"),
+            "payment_card_subtitle": _("Payment card subtitle"),
             "bank_payment_notes": _("Payment instructions"),
             "location": _("Location"),
             "sui_address": _("Sui Wallet Address"),
@@ -948,12 +952,18 @@ class UserProfileTranslationForm(forms.ModelForm):
     class Meta:
         model = UserProfileTranslation
         fields = [
+            "display_name",
             "bio",
+            "payment_card_title",
+            "payment_card_subtitle",
             "bank_payment_notes",
         ]
 
         labels = {
+            "display_name": _("Display name"),
             "bio": _("Bio"),
+            "payment_card_title": _("Payment card title"),
+            "payment_card_subtitle": _("Payment card subtitle"),
             "bank_payment_notes": _("Payment instructions"),
         }
 

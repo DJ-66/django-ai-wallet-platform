@@ -291,7 +291,7 @@ def _search_destinations(query, limit):
                 "inteligencia artificial",
                 "inteligência artificial",
             ],
-            "url_name": "companion_list",
+            "url_name": "ai_home",
             "subtitle_code": "ai",
         },
         {
@@ -460,11 +460,14 @@ def _search_destinations(query, limit):
         limit,
     )
 
-def _search_users(query, limit):
+def _search_users(query, limit, language="en"):
+    language = _normalize_language(language)
     candidate_filter = (
         Q(username__icontains=query)
         | Q(profile__display_name__icontains=query)
         | Q(profile__bio__icontains=query)
+        | Q(profile__translations__display_name__icontains=query)
+        | Q(profile__translations__bio__icontains=query)
         | Q(profile__location__icontains=query)
     )
 
@@ -482,6 +485,8 @@ def _search_users(query, limit):
                 Q(username__icontains=token)
                 | Q(profile__display_name__icontains=token)
                 | Q(profile__bio__icontains=token)
+                | Q(profile__translations__display_name__icontains=token)
+                | Q(profile__translations__bio__icontains=token)
                 | Q(profile__location__icontains=token)
             )
 
@@ -491,6 +496,7 @@ def _search_users(query, limit):
         User.objects
         .filter(candidate_filter)
         .select_related("profile")
+        .prefetch_related("profile__translations")
         .distinct()
         .order_by("username")[
             :_candidate_limit(limit)
@@ -519,6 +525,33 @@ def _search_users(query, limit):
             if profile
             else ""
         )
+
+        translations = (
+            list(profile.translations.all())
+            if profile
+            else []
+        )
+
+        translations = [
+            row for row in translations
+            if row.language in SUPPORTED_LANGUAGES
+        ]
+
+        translated_fields = []
+
+        for row in translations:
+            translated_fields.extend([
+                (
+                    "display_name",
+                    row.display_name,
+                    95, 70, 45,
+                ),
+                (
+                    "bio",
+                    row.bio,
+                    40, 35, 30,
+                ),
+            ])
 
         score, reason = _best_match(
             query,
@@ -551,11 +584,17 @@ def _search_users(query, limit):
                     30,
                     25,
                 ),
-            ],
+            ] + translated_fields,
         )
 
         if score == 0:
             continue
+
+        for row in translations:
+            if row.language == language:
+                if row.display_name.strip():
+                    display_name = row.display_name
+                break
 
         if profile:
             result_url = reverse(
@@ -1173,6 +1212,7 @@ def search_fanz(
         "users": _search_users(
             query,
             limit,
+            language=language,
         ),
         "founder_accounts": _search_founder_accounts(
             query,
@@ -1208,7 +1248,7 @@ def search_fanz(
         groups["destinations"] = [
             row for row in groups["destinations"]
             if row["id"] in {
-                "events", "discovery", "founder_tienda",
+                "events", "discovery", "founder_tienda", "ai",
             }
         ]
         groups["founder_accounts"] = []

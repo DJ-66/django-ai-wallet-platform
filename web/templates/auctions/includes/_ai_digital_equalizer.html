@@ -1,0 +1,185 @@
+{% load i18n %}
+
+<section id="fanz-digital-equalizer"
+         class="fanz-digital-equalizer">
+
+    <div class="fde-eyebrow">
+        🌎 FANZ AI FOR BUSINESS
+    </div>
+
+    {% if language == "es" %}
+
+        <h2>🚀 IA para la Gente</h2>
+        <h3>El Ecualizador Digital de FANZ</h3>
+
+        <strong>Tu Idioma. Tu Voz. Tu Mundo.</strong>
+
+        <p>¿Por qué dejar que el idioma limite tu negocio,
+        creatividad o conexiones?</p>
+
+        <p>Comunícate naturalmente en tu propio idioma.
+        FANZ AI traduce automáticamente tus publicaciones
+        y conversaciones, conectando personas, creadores
+        y negocios más allá de las fronteras.</p>
+
+    {% elif language == "pt" %}
+
+        <h2>🚀 IA para o Povo</h2>
+        <h3>O Equalizador Digital da FANZ</h3>
+
+        <strong>Seu Idioma. Sua Voz. Seu Mundo.</strong>
+
+        <p>Por que deixar que o idioma limite seus negócios,
+        sua criatividade ou suas conexões?</p>
+
+        <p>Comunique-se naturalmente no seu próprio idioma.
+        A FANZ AI traduz automaticamente suas publicações
+        e conversas, conectando pessoas, criadores
+        e empresas além das fronteiras.</p>
+
+    {% else %}
+
+        <h2>🚀 AI for the People</h2>
+        <h3>The FANZ Digital Equalizer</h3>
+
+        <strong>Your Language. Your Voice. Your World.</strong>
+
+        <p>Why let language limit your business,
+        creativity or connections?</p>
+
+        <p>Communicate naturally in your own language.
+        FANZ AI automatically translates your posts
+        and conversations, connecting people, creators
+        and businesses across borders.</p>
+
+    {% endif %}
+
+    <div class="fde-languages">
+        <span>🇵🇾 Español</span>
+        <span>🇧🇷 Português</span>
+        <span>🌎 English</span>
+    </div>
+
+    <div class="fde-free">
+        <h2>100% GRATIS</h2>
+
+        {% if language == "es" %}
+
+            <strong>¡Gratis para Todos. Para Siempre!</strong>
+            <p>Porque la tecnología debe unirnos,
+            no dividirnos en clases.</p>
+
+        {% elif language == "pt" %}
+
+            <strong>Grátis para Todos. Para Sempre!</strong>
+            <p>Porque a tecnologia deve nos unir,
+            não nos dividir em classes.</p>
+
+        {% else %}
+
+            <strong>Free to All Users. Forever!</strong>
+            <p>Because Tech should bring us together,
+            not divide us into classes.</p>
+
+        {% endif %}
+    </div>
+
+    <div class="fde-closing">
+
+        {% if language == "es" %}
+
+            <strong>Habla Local. Conecta Global.
+            Crece Sin Fronteras.</strong>
+            <p>IA para la Gente. IA para Negocios.
+            IA para Todos.</p>
+
+        {% elif language == "pt" %}
+
+            <strong>Fale Local. Conecte-se Globalmente.
+            Cresça Sem Fronteiras.</strong>
+            <p>IA para o Povo. IA para Negócios.
+            IA para Todos.</p>
+
+        {% else %}
+
+            <strong>Speak Local. Connect Global.
+            Grow Without Borders.</strong>
+            <p>AI for the People. AI for Business.
+            AI for Everyone.</p>
+
+        {% endif %}
+
+    </div>
+</section>
+
+<style>
+#fanz-digital-equalizer {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 20px auto;
+    padding: clamp(18px, 4vw, 32px);
+    border: 1px solid #63509b;
+    border-radius: 20px;
+    background: radial-gradient(
+        ellipse at top right,
+        #3b2266,
+        #17132e 65%
+    );
+    color: #f5f3ff;
+    text-align: center;
+    box-shadow: 0 6px 24px rgba(0,0,0,.16);
+}
+#fanz-digital-equalizer h2 {
+    color: #fff;
+    font-size: clamp(26px, 5vw, 38px);
+    margin: 12px 0 6px;
+}
+#fanz-digital-equalizer h3 {
+    color: #d4baff;
+    font-size: clamp(19px, 3.5vw, 26px);
+    margin: 0 0 18px;
+}
+#fanz-digital-equalizer p {
+    color: #f5f3ff;
+    line-height: 1.65;
+    margin: 12px auto;
+    max-width: 700px;
+}
+#fanz-digital-equalizer .fde-eyebrow {
+    color: #d4baff;
+    font-weight: 700;
+    letter-spacing: 1px;
+    font-size: .85rem;
+}
+#fanz-digital-equalizer .fde-languages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin: 22px 0;
+}
+#fanz-digital-equalizer .fde-languages span {
+    flex: 1 1 90px;
+    padding: 12px 6px;
+    background: #30264e;
+    border: 1px solid #594782;
+    border-radius: 10px;
+    font-weight: 600;
+    color: #fff;
+}
+#fanz-digital-equalizer .fde-free {
+    padding: 16px 0;
+    border-top: 1px solid #594782;
+    border-bottom: 1px solid #594782;
+}
+#fanz-digital-equalizer .fde-free h2 {
+    color: #86efac;
+}
+#fanz-digital-equalizer .fde-closing {
+    padding-top: 20px;
+    color: #d4baff;
+}
+#fanz-digital-equalizer .fde-closing p {
+    margin-bottom: 0;
+}
+</style>

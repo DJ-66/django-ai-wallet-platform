@@ -4886,11 +4886,17 @@ def translate_profile(request):
     )
 
     if created and language == "en":
+        translation.display_name = profile.display_name or ""
         translation.bio = profile.bio
+        translation.payment_card_title = profile.payment_card_title
+        translation.payment_card_subtitle = profile.payment_card_subtitle
         translation.bank_payment_notes = profile.bank_payment_notes
         translation.save(
             update_fields=[
+                "display_name",
                 "bio",
+                "payment_card_title",
+                "payment_card_subtitle",
                 "bank_payment_notes",
             ]
         )
@@ -4902,7 +4908,39 @@ def translate_profile(request):
         )
 
         if form.is_valid():
-            form.save()
+            from django.db import transaction
+
+            with transaction.atomic():
+                locked = (
+                    UserProfileTranslation.objects
+                    .select_for_update()
+                    .get(pk=translation.pk)
+                )
+
+                fingerprints = dict(
+                    locked.ai_source_fingerprints or {}
+                )
+
+                changed = []
+
+                for field in form.changed_data:
+                    if field in form.cleaned_data:
+                        setattr(
+                            locked,
+                            field,
+                            form.cleaned_data[field],
+                        )
+                        fingerprints.pop(field, None)
+                        changed.append(field)
+
+                if changed:
+                    locked.ai_source_fingerprints = fingerprints
+                    locked.save(
+                        update_fields=changed + [
+                            "ai_source_fingerprints",
+                            "updated_at",
+                        ]
+                    )
 
             messages.success(
                 request,
@@ -5018,14 +5056,29 @@ def public_profile(request, username):
         username__iexact=username
     )
 
-    if request.resolver_match and request.resolver_match.url_name == "public_profile":
+    if profile_user.username.lower() == "ai":
+        from django.http import HttpResponsePermanentRedirect
+
+        if request.path != "/ai/":
+            target = "/ai/"
+            query_string = request.META.get("QUERY_STRING", "")
+
+            if query_string:
+                target += "?" + query_string
+
+            return HttpResponsePermanentRedirect(target)
+
+    elif request.resolver_match and request.resolver_match.url_name == "public_profile":
         return redirect(
             "public_profile_root",
             username=profile_user.username,
             permanent=True,
     )
 
-    if username != profile_user.username:
+    if (
+        profile_user.username.lower() != "ai"
+        and username != profile_user.username
+    ):
         return redirect(
             "public_profile_root",
             username=profile_user.username,
@@ -5074,7 +5127,22 @@ def public_profile(request, username):
         .first()
     )
 
+    display_name = profile.display_name or profile_user.username
+
+    if profile_translation and profile_translation.display_name.strip():
+        display_name = profile_translation.display_name
+
     display_bio = profile.bio
+    payment_card_title = profile.payment_card_title
+    payment_card_subtitle = profile.payment_card_subtitle
+
+    if profile_translation:
+        if profile_translation.payment_card_title.strip():
+            payment_card_title = profile_translation.payment_card_title
+
+        if profile_translation.payment_card_subtitle.strip():
+            payment_card_subtitle = profile_translation.payment_card_subtitle
+
     display_payment_notes = profile.bank_payment_notes
 
     if profile_translation:
@@ -5598,6 +5666,9 @@ def public_profile(request, username):
             "is_fan": is_fan,
             "recent_notifications": recent_notifications,
             "language": language,
+            "display_name": display_name,
+            "payment_card_title": payment_card_title,
+            "payment_card_subtitle": payment_card_subtitle,
             "display_bio": display_bio,
             "display_payment_notes": display_payment_notes,
             "is_credit_storefront": is_credit_storefront,

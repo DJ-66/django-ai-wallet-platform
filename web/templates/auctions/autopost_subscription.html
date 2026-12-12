@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}AutoPost Pro | FANZ{% endblock %}
+
+{% block content %}
+
+<section class="autopost-purchase">
+
+    <h1>🤖 AutoPost Pro</h1>
+
+    <div class="autopost-price">
+        {{ price }} FANZ Credits / {{ duration }} days
+    </div>
+
+    <p>{% trans "Your balance" %}: {{ balance }} Credits</p>
+
+    {% if purchase_error %}
+        <p role="alert">
+            {% trans "Purchase could not be completed. Check your balance and subscription status, then try again." %}
+        </p>
+    {% endif %}
+
+    {% if active %}
+
+        <h2>✅ {% trans "Active Subscription" %}</h2>
+        <p>
+            <a href="{% url 'autopost_configuration' %}">
+                ⚙️ {% trans "Configure AutoPost Pro" %}
+            </a>
+        </p>
+
+
+        <p>{% trans "Your AutoPost Pro access is active." %}</p>
+
+        <p>{% trans "Publishing configuration and scheduling are separate steps." %}</p>
+
+    {% else %}
+
+        <p>{% trans "One payment. No automatic renewal." %}</p>
+
+        <p>{% trans "Purchasing access does not automatically publish or schedule content." %}</p>
+
+        {% if balance >= price %}
+
+            <form method="post">
+
+                {% csrf_token %}
+
+                <input type="hidden"
+                       name="purchase_token"
+                       value="{{ purchase_token }}">
+
+                <label class="autopost-confirm">
+                    <input type="checkbox"
+                           name="confirm"
+                           value="yes"
+                           required>
+                    {% trans "I authorize this credit payment." %}
+                </label>
+
+                <button type="submit">
+                    {% trans "Confirm Purchase" %} — {{ price }} Credits
+                </button>
+
+            </form>
+
+        {% else %}
+
+            <p>{% trans "Insufficient Credits" %}</p>
+
+            <a href="{% url 'wallet' %}">
+                {% trans "Open Wallet" %}
+            </a>
+
+        {% endif %}
+
+    {% endif %}
+
+    <p><a href="/AI/">← FANZ AI for Business</a></p>
+
+</section>
+
+<style>
+.autopost-purchase {
+    max-width: 640px;
+    margin: 24px auto;
+    padding: 28px;
+    border-radius: 18px;
+    background: #17132e;
+    border: 1px solid #594782;
+    color: #f5f3ff;
+}
+.autopost-purchase h1,
+.autopost-purchase h2,
+.autopost-purchase p {
+    color: #f5f3ff;
+}
+.autopost-purchase .autopost-price {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #d4baff;
+}
+.autopost-purchase a {
+    color: #d4baff;
+}
+.autopost-purchase .autopost-confirm {
+    display: block;
+    margin: 20px 0;
+}
+.autopost-purchase button {
+    width: 100%;
+    padding: 14px;
+    border: 0;
+    border-radius: 10px;
+    background: #6941c6;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+</style>
+
+{% endblock %}

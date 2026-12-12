@@ -9,7 +9,7 @@
             {% if creator.profile.avatar %}
                 <img
                     src="{{ creator.profile.avatar.url }}"
-                    alt="{{ creator.profile.display_name|default:creator.username }}"
+                    alt="{{ creator.display_name|default:creator.profile.display_name|default:creator.username }}"
                     class="creator-card-avatar"
                 >
             {% else %}
@@ -22,7 +22,7 @@
         <div class="creator-card-identity">
             <h3 class="creator-card-name">
                 <a href="{% url 'public_profile_root' creator.username %}">
-                    {{ creator.profile.display_name|default:creator.username }}
+                    {{ creator.display_name|default:creator.profile.display_name|default:creator.username }}
                 </a>
 
                 {% if creator.profile.is_official %}

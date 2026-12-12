@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}AutoPost Pro | FANZ{% endblock %}
+
+{% block content %}
+
+<section id="autopost-configuration">
+
+    <h1>🤖 AutoPost Pro</h1>
+    <h2>{% trans "Configure Your AI Publisher" %}</h2>
+
+    {% if saved %}
+        <p class="ap-success" role="status">
+            ✓ {% trans "Configuration saved." %}
+        </p>
+    {% endif %}
+
+    <div class="ap-summary">
+        <p>
+            {% trans "Active media assets" %}: {{ media_count }}
+        </p>
+
+        <p>
+            {% trans "Publishing status" %}:
+            {% if config.enabled %}
+                {% trans "Enabled" %}
+            {% else %}
+                {% trans "Not enabled" %}
+            {% endif %}
+        </p>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+
+        <button type="submit">
+            {% trans "Save Configuration" %}
+        </button>
+    </form>
+
+    <p>
+        {% trans "Saving your configuration does not activate or schedule publishing." %}
+    </p>
+
+    <p>
+        <a href="{% url 'autopost_subscription' %}">
+            ← AutoPost Pro
+        </a>
+    </p>
+
+</section>
+
+<style>
+#autopost-configuration {
+    max-width: 720px;
+    margin: 24px auto;
+    padding: clamp(16px, 4vw, 28px);
+    border-radius: 18px;
+    background: #17132e;
+    border: 1px solid #594782;
+    color: #f5f3ff;
+}
+#autopost-configuration h1,
+#autopost-configuration h2,
+#autopost-configuration label {
+    color: #fff;
+}
+#autopost-configuration label {
+    font-weight: 600;
+}
+#autopost-configuration input:not([type="checkbox"]),
+#autopost-configuration select,
+#autopost-configuration textarea {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border: 1px solid #7767a5;
+    border-radius: 8px;
+    background: #30264e;
+    color: #fff;
+}
+#autopost-configuration button {
+    width: 100%;
+    padding: 14px;
+    border: 0;
+    border-radius: 10px;
+    background: #6941c6;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+#autopost-configuration .ap-summary {
+    padding: 12px;
+    border-radius: 10px;
+    background: #30264e;
+}
+#autopost-configuration .ap-success {
+    color: #86efac;
+}
+#autopost-configuration .errorlist {
+    color: #fca5a5;
+}
+#autopost-configuration a,
+#autopost-configuration .helptext {
+    color: #d4baff;
+}
+</style>
+
+{% endblock %}

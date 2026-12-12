@@ -74,6 +74,26 @@ services:
       - ../web/media:/app/media
     restart: unless-stopped
 
+  profile_localization_worker:
+    profiles:
+      - localization
+    build:
+      context: ..
+    env_file:
+      - .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: /app/run_profile_localization.sh
+    environment:
+      FANZ_PROFILE_LOCALIZATION_INTERVAL: "${FANZ_PROFILE_LOCALIZATION_INTERVAL:-300}"
+      FANZ_PROFILE_LOCALIZATION_BATCH: "${FANZ_PROFILE_LOCALIZATION_BATCH:-2}"
+    volumes:
+      - ../web:/app:ro
+    restart: unless-stopped
+
 volumes:
   django_pgdata:
   staticfiles:
