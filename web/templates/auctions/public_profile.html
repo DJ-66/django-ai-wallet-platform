@@ -38,21 +38,21 @@
             >
         {% endif %}
 
-        <h1>
+        <h1 class="fanz-adaptive-name" data-adaptive-name>
              {% if profile.is_platform_account %}
             <span
-                class="platform-account-badge"
+                class="platform-account-badge fanz-name-badge fanz-name-leading"
                 title="{% trans 'FANZ Platform Account' %}"
                 aria-label="{% trans 'FANZ Platform Account' %}"
             >✨</span>
         {% endif %}
 
-            {{ display_name|default:profile_user.username }}
+            <span class="fanz-name-text">{{ display_name|default:profile_user.username }}</span>
 
             {% if profile.is_official %}
-                <span title="Official creator">💎</span>
+                <span class="fanz-name-badge fanz-name-trailing" title="Official creator" aria-label="Official creator">💎</span>
             {% elif profile.is_verified %}
-                <span class="verified-badge" title="Verified profile">
+                <span class="verified-badge fanz-name-badge fanz-name-trailing" title="Verified profile">
                     <svg
                         width="28"
                         height="28"
@@ -2432,6 +2432,249 @@ document.addEventListener(
     width: 100%;
 }
 </style>
+
+
+<style id="fanz-adaptive-display-name">
+.profile-public-card h1.fanz-adaptive-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .15em;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.fanz-adaptive-name .fanz-name-text {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.fanz-adaptive-name .fanz-name-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    margin: 0;
+    top: auto;
+    font-size: var(--fanz-badge-size, .85em);
+    line-height: 1.1;
+}
+
+.fanz-adaptive-name .fanz-name-badge svg {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+}
+
+.fanz-adaptive-name[data-name-fit="single"] {
+    flex-wrap: nowrap;
+}
+
+.fanz-adaptive-name[data-name-fit="single"] .fanz-name-text {
+    flex: 0 0 auto;
+    max-width: none;
+    white-space: nowrap;
+}
+
+.fanz-adaptive-name[data-name-fit="trailing"] .fanz-name-text {
+    flex: 0 0 auto;
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.fanz-adaptive-name[data-name-fit="trailing"] .fanz-name-trailing {
+    flex-basis: 100%;
+}
+
+.fanz-adaptive-name[data-name-fit="stacked"] .fanz-name-text {
+    flex-basis: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.fanz-adaptive-name[data-name-fit="stacked"] .fanz-name-badge {
+    flex-basis: 100%;
+}
+</style>
+
+<script id="fanz-adaptive-display-name-script">
+(function () {
+    "use strict";
+
+    function initialize() {
+        document.querySelectorAll("[data-adaptive-name]")
+            .forEach(function (heading) {
+                const name = heading.querySelector(".fanz-name-text");
+
+                if (!name) return;
+
+                const parent = heading.parentElement;
+                const badges = Array.from(
+                    heading.querySelectorAll(".fanz-name-badge")
+                );
+
+                const leading = badges.filter(function (badge) {
+                    return badge.classList.contains("fanz-name-leading");
+                });
+
+                const trailing = badges.filter(function (badge) {
+                    return badge.classList.contains("fanz-name-trailing");
+                });
+
+                let previousWidth = -1;
+                let scheduled = false;
+
+                function fitName() {
+                    heading.style.removeProperty("font-size");
+                    heading.style.removeProperty("--fanz-badge-size");
+
+                    heading.dataset.nameFit = "single";
+
+                    const width = heading.clientWidth;
+
+                    if (!width) return;
+
+                    const normal = parseFloat(
+                        getComputedStyle(heading).fontSize
+                    ) || 32;
+
+                    // Respect user font preferences.
+                    const rootSize = parseFloat(
+                        getComputedStyle(document.documentElement).fontSize
+                    ) || 16;
+
+                    const minimum = Math.min(
+                        normal,
+                        Math.max(normal * .625, rootSize * 1.25)
+                    );
+
+                    function setSize(size, badgeSize) {
+                        heading.style.fontSize = size + "px";
+
+                        heading.style.setProperty(
+                            "--fanz-badge-size",
+                            badgeSize + "em"
+                        );
+                    }
+
+                    function requiredWidth(items) {
+                        const gap = parseFloat(
+                            getComputedStyle(heading).columnGap
+                        ) || 0;
+
+                        return items.reduce(function (total, item) {
+                            return total +
+                                item.getBoundingClientRect().width;
+                        }, 0) + gap * Math.max(0, items.length - 1);
+                    }
+
+                    function fits(items) {
+                        return requiredWidth(items) <= width - 1;
+                    }
+
+                    const all = leading.concat([name], trailing);
+
+                    setSize(normal, .85);
+
+                    if (fits(all)) return;
+
+                    setSize(normal, .65);
+
+                    if (fits(all)) return;
+
+                    // Gradually reduce the heading size.
+                    for (
+                        let size = normal - 1;
+                        size >= minimum;
+                        size -= 1
+                    ) {
+                        setSize(size, .65);
+
+                        if (fits(all)) return;
+                    }
+
+                    setSize(minimum, .65);
+
+                    if (fits(all)) return;
+
+                    // Preserve the largest readable name when
+                    // the trailing badge needs its own row.
+                    if (trailing.length) {
+                        for (
+                            let size = normal;
+                            size >= minimum;
+                            size -= 1
+                        ) {
+                            setSize(size, .65);
+
+                            if (fits(leading.concat([name]))) {
+                                heading.dataset.nameFit = "trailing";
+                                return;
+                            }
+                        }
+                    }
+
+                    // Long names must remain visible and readable.
+                    heading.dataset.nameFit = "stacked";
+                    setSize(minimum, .75);
+                }
+
+                function schedule(force) {
+                    if (scheduled) return;
+
+                    scheduled = true;
+
+                    requestAnimationFrame(function () {
+                        scheduled = false;
+
+                        const width = heading.clientWidth;
+
+                        if (!force && width === previousWidth) {
+                            return;
+                        }
+
+                        previousWidth = width;
+                        fitName();
+                    });
+                }
+
+                if ("ResizeObserver" in window && parent) {
+                    const observer = new ResizeObserver(function () {
+                        schedule(false);
+                    });
+
+                    observer.observe(parent);
+                }
+
+                window.addEventListener("resize", function () {
+                    schedule(true);
+                }, { passive: true });
+
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(function () {
+                        schedule(true);
+                    });
+                }
+
+                schedule(true);
+            });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener(
+            "DOMContentLoaded",
+            initialize,
+            { once: true }
+        );
+    } else {
+        initialize();
+    }
+})();
+</script>
 
 {% endblock %}
 
