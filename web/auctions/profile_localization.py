@@ -249,6 +249,7 @@ def localize_public_profile(profile, *, provider=None):
     }
 
     generated = {}
+    failed_fields = []
 
     for language in LANGUAGES:
         row = existing.get(language)
@@ -260,16 +261,20 @@ def localize_public_profile(profile, *, provider=None):
             if not needs_translation(row, field, source):
                 continue
 
-            fields[field] = (
-                translate_profile_text(
-                    source,
-                    target_language=language,
-                    provider=provider,
-                    max_length=limit,
+            try:
+                fields[field] = (
+                    translate_profile_text(
+                        source,
+                        target_language=language,
+                        provider=provider,
+                        max_length=limit,
+                    )
+                    if source.strip()
+                    else ""
                 )
-                if source.strip()
-                else ""
-            )
+            except PostLocalizationError:
+                failed_fields.append((language, field))
+                continue
 
         if fields:
             generated[language] = fields
@@ -321,5 +326,14 @@ def localize_public_profile(profile, *, provider=None):
                     ]
                 )
                 updated.append(language)
+
+    # Report incomplete localization only after successful
+    # fields have been committed. The existing coordinator
+    # schedules retries for fields that remain outstanding.
+    if failed_fields:
+        raise PostLocalizationError(
+            "Profile localization incomplete: "
+            f"{len(failed_fields)} fields failed validation."
+        )
 
     return updated
