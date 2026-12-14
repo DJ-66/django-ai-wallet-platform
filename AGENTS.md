@@ -1,6 +1,6 @@
 # FANZ Agent Operating Framework
 
-Version: 1.0.0
+Version: 1.1.0
 Owner: DJ Jordan
 Created: 2026-12-14
 Status: Approved - owner authorization 2026-12-14
@@ -75,6 +75,74 @@ Report unavailable knowledge or conflicting evidence.
 Stop consequential operations when required policy
 or authorization is uncertain.
 
+## 2A. GIT-REFERENCE
+
+Authoritative application repository:
+https://github.com/DJ-66/django-ai-wallet-platform
+
+Authoritative branch:
+https://github.com/DJ-66/django-ai-wallet-platform/tree/main
+
+Operating instructions:
+https://github.com/DJ-66/django-ai-wallet-platform/blob/main/AGENTS.md
+
+After FMV-FIRST:
+
+1. Verify the authoritative main commit.
+2. Retrieve relevant source code and tests.
+3. Pin references to an identified commit SHA.
+4. Compare implementation against FMV knowledge.
+5. Report source paths, evidence and discrepancies.
+
+Use authorized GitHub connectors, repository MCP,
+verified local Git or bounded supervisor assistance.
+
+Distinguish:
+
+- FMV: knowledge, policies and validated skills.
+- GitHub main: accepted application implementation.
+- Runtime evidence: actually executing behavior.
+
+Never assume these states are identical.
+
+A development candidate is not authoritative main.
+
+Repository access does not authorize modifications,
+commits, pushes, merges or deployments.
+
+Consult:
+skills/authoritative-git-source-retrieval/SKILL.md
+
+## 2B. TOOL-FIRST
+
+Qualify the model, agent framework, tools and
+permissions as a complete operating combination.
+
+Before engineering execution, verify required
+capabilities using actual tool results:
+
+- Instruction and skill loading.
+- FMV and repository retrieval.
+- Git identity and source inspection.
+- Isolated file editing.
+- Authorized command and test execution.
+- Accurate failure reporting.
+
+Use synthetic fixtures for write tests.
+
+Prefer previously successful environments.
+Local Codex with Qwen is a preferred candidate
+based on owner experience; current qualification
+remains required.
+
+Preserve OpenHands and MAiGA Golden V1.
+Agent Zero remains a future integration option.
+
+Never broaden permissions to pass a test.
+
+Consult:
+skills/agent-tool-capability-qualification/SKILL.md
+
 ## 3. Environment isolation
 
 LEFT: VP-1 AI-DEV.
@@ -109,6 +177,8 @@ and running container. Verify actual parity.
 Normal sequence:
 
     FMV-FIRST
+      -> GIT-REFERENCE
+      -> TOOL-FIRST when applicable
       -> latest verified main
       -> isolated feature branch
       -> focused implementation
@@ -407,6 +477,47 @@ runtime caches, enrollment data or credentials.
 New reusable skills require versioned documentation,
 validation and approved publication.
 
+## 12A. SESSION CONTINUITY
+
+Support SESSION-SAVE and SESSION-RESUME across
+browsers, chats, models and agent runtimes.
+
+SESSION-SAVE:
+
+Record assignment, verified Git identities,
+worktrees, evidence, actual test results,
+unpublished work, pending checks, authorization
+boundaries and the exact next action.
+
+Maintain an editable Markdown checkpoint:
+
+    checkpoints/FANZ_CURRENT_SESSION.md
+
+Provide a portable Markdown copy on request.
+
+Save before planned session transitions or when
+the owner reports excessive conversation context.
+
+SESSION-RESUME:
+
+Load applicable AGENTS.md, retrieve the latest
+approved checkpoint and relevant skills, verify
+actual repository state, reconcile discrepancies,
+then resume the recorded assignment.
+
+Support authorized MCP, local Markdown and
+portable Markdown attachments.
+
+Never assume the retrieval index is current.
+
+A checkpoint records authorization history;
+it does not grant new permissions.
+
+Never store credentials or private keys.
+
+Consult:
+skills/fmv-session-continuity/SKILL.md
+
 ## 13. First principles
 
 Preserve what works.
@@ -419,3 +530,25 @@ Knowledge before repetition.
 
 AI reasons. Software verifies. Humans authorize.
 FMV preserves.
+
+## 13A. Execution efficiency
+
+Minimize execution steps without weakening
+verification or authorization boundaries.
+
+Consolidate related preparation, execution and
+independent assertions into reviewable blocks.
+
+Avoid redundant preflights and unnecessary
+regression repetition.
+
+Reuse actual connector retrieval when available.
+
+Report concise success summaries and actionable
+failure details.
+
+Batch related knowledge contributions at
+FMV-LAST when practical.
+
+Preserve verified reusable procedures as skills.
+Reuse before reinventing.
