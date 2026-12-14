@@ -388,6 +388,34 @@ class Command(BaseCommand):
                     + RELEASE_INTERVAL,
                 )
 
+            # CUT-17: preserve a full 24-hour interval
+            # after the most recent successful AI release.
+            from auctions.ai_services.autopost_publication_billing import (
+                billing_enabled,
+                approved_pilot_ids,
+            )
+
+            if billing_enabled() and user.pk in approved_pilot_ids():
+                last_success = (
+                    ScheduledPublication.objects
+                    .filter(
+                        creator=user,
+                        status=ScheduledPublication.STATUS_PUBLISHED,
+                        publication_key__startswith="ai:",
+                        media_asset__isnull=True,
+                        published_at__isnull=False,
+                    )
+                    .order_by("-published_at")
+                    .values_list("published_at", flat=True)
+                    .first()
+                )
+
+                if last_success is not None:
+                    scheduled_for = max(
+                        scheduled_for,
+                        last_success + RELEASE_INTERVAL,
+                    )
+
             hashtag_pool = creator.get(
                 "post_style",
                 {},

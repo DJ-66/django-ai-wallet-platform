@@ -445,6 +445,7 @@ class WalletTransaction(models.Model):
         ("game", "Game"),
         ("ai_message", "AI Message"),
         ("autopost_subscription", "AutoPost Subscription"),
+        ("autopost_publication", "AutoPost Publication"),
 ]
 
     sender = models.ForeignKey(
@@ -3440,6 +3441,11 @@ class ScheduledPublication(models.Model):
         db_index=True,
     )
 
+    billing_retry_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     attempt_count = models.PositiveIntegerField(
         default=0,
     )
@@ -4421,3 +4427,21 @@ class PremiumPostCover(models.Model):
 
     def __str__(self):
         return f"Premium cover for post {self.post_id}"
+
+
+class AutoPostPublicationBillingReceipt(models.Model):
+    """Durable billing receipt for one scheduled publication."""
+
+    publication = models.OneToOneField(
+        "ScheduledPublication",
+        on_delete=models.PROTECT,
+        related_name="billing_receipt",
+    )
+
+    payment_transaction = models.OneToOneField(
+        "WalletTransaction",
+        on_delete=models.PROTECT,
+        related_name="autopost_publication_receipt",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)

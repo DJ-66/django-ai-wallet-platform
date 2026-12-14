@@ -6,6 +6,18 @@ from auctions.models import CreatorPublishingAttempt
 import os
 import json
 import mimetypes
+from datetime import timedelta
+
+from django.db.models import Exists, OuterRef, Q
+from django.contrib.auth import get_user_model
+
+from auctions.ai_services.autopost_publication_billing import (
+    billing_enabled,
+    approved_pilot_ids,
+    is_billable_publication,
+    record_publication_fee,
+    InsufficientPublicationCredits,
+)
 from pathlib import Path
 
 from django.conf import settings
@@ -38,6 +50,12 @@ MANIFEST_PATH = (
     / "data"
     / "ai_creator_media_manifest.json"
 )
+
+
+class PublicationCadenceDeferred(RuntimeError):
+    def __init__(self, next_release):
+        self.next_release = next_release
+        super().__init__("AutoPost 24-hour cadence pending.")
 
 
 class Command(BaseCommand):
@@ -84,7 +102,98 @@ class Command(BaseCommand):
 
         return source
 
+    def _recover_expired_pilot_attempts(self):
+        if not billing_enabled():
+            return 0
+
+        now = timezone.now()
+        recovered = 0
+
+        expired_attempts = (
+            CreatorPublishingAttempt.objects.filter(
+                publication_id=OuterRef("pk"),
+                status=CreatorPublishingAttempt.STATUS_ACTIVE,
+                lease_expires_at__lte=now,
+            )
+        )
+
+        with transaction.atomic():
+            publications = list(
+                ScheduledPublication.objects
+                .select_for_update(skip_locked=True)
+                .filter(
+                    creator_id__in=approved_pilot_ids(),
+                    publication_key__startswith="ai:",
+                    media_asset__isnull=True,
+                    feed_post__isnull=True,
+                    status=ScheduledPublication.STATUS_PUBLISHING,
+                )
+                .annotate(
+                    expired_attempt=Exists(expired_attempts)
+                )
+                .filter(expired_attempt=True)
+                .order_by("pk")[:46]
+            )
+
+            for publication in publications:
+                attempt = (
+                    CreatorPublishingAttempt.objects
+                    .select_for_update()
+                    .filter(
+                        publication=publication,
+                        status=CreatorPublishingAttempt.STATUS_ACTIVE,
+                    )
+                    .first()
+                )
+
+                if attempt is None:
+                    continue
+
+                if attempt.lease_expires_at > timezone.now():
+                    continue
+
+                attempt.status = (
+                    CreatorPublishingAttempt.STATUS_ABANDONED
+                )
+                attempt.last_error = (
+                    "Expired publishing ownership recovered."
+                )
+                attempt.save(
+                    update_fields=[
+                        "status",
+                        "last_error",
+                        "updated_at",
+                    ]
+                )
+
+                publication.status = (
+                    ScheduledPublication.STATUS_QUEUED
+                )
+                publication.billing_retry_at = None
+                publication.last_error = attempt.last_error
+
+                publication.save(
+                    update_fields=[
+                        "status",
+                        "billing_retry_at",
+                        "last_error",
+                        "updated_at",
+                    ]
+                )
+
+                recovered += 1
+
+        return recovered
+
     def _claim_next(self, publication_id=None, dry_run=False):
+        if not dry_run and billing_enabled():
+            recovered = self._recover_expired_pilot_attempts()
+
+            if recovered:
+                self.stdout.write(
+                    f"scheduled_publication_recovered={recovered}"
+                )
+
         now = timezone.now()
 
         with transaction.atomic():
@@ -95,6 +204,41 @@ class Command(BaseCommand):
                     status=ScheduledPublication.STATUS_QUEUED,
                 )
             )
+
+            if billing_enabled() and not dry_run:
+                pilot_ids = approved_pilot_ids()
+
+                pilot_ai = Q(
+                    creator_id__in=pilot_ids,
+                    publication_key__startswith="ai:",
+                    media_asset__isnull=True,
+                )
+
+                earlier_pending_ai = (
+                    ScheduledPublication.objects.filter(
+                        creator_id=OuterRef("creator_id"),
+                        pk__lt=OuterRef("pk"),
+                        publication_key__startswith="ai:",
+                        media_asset__isnull=True,
+                        status__in=[
+                            ScheduledPublication.STATUS_QUEUED,
+                            ScheduledPublication.STATUS_PUBLISHING,
+                        ],
+                    )
+                )
+
+                queryset = queryset.annotate(
+                    earlier_ai_pending=Exists(earlier_pending_ai)
+                ).filter(
+                    ~pilot_ai
+                    | Q(
+                        earlier_ai_pending=False,
+                    )
+                ).filter(
+                    ~pilot_ai
+                    | Q(billing_retry_at__isnull=True)
+                    | Q(billing_retry_at__lte=now)
+                )
 
             if publication_id is not None:
                 queryset = queryset.filter(
@@ -170,6 +314,65 @@ class Command(BaseCommand):
             last_error=str(message)[:4000],
             updated_at=timezone.now(),
         )
+
+    def _defer_creator_billing(
+        self,
+        publication_id,
+        attempt_id,
+        token,
+        next_release=None,
+    ):
+        with transaction.atomic():
+            publication = (
+                ScheduledPublication.objects
+                .select_for_update()
+                .get(pk=publication_id)
+            )
+
+            attempt = validate_locked_publishing_attempt(
+                publication, attempt_id, token,
+            )
+
+            publication.status = (
+                ScheduledPublication.STATUS_QUEUED
+            )
+            publication.billing_retry_at = (
+                timezone.now() + timedelta(seconds=60)
+            )
+            publication.last_error = (
+                "Insufficient credits for AutoPost publication."
+            )
+
+            if next_release is not None:
+                publication.scheduled_for = max(
+                    publication.scheduled_for,
+                    next_release,
+                )
+                publication.billing_retry_at = None
+                publication.last_error = (
+                    "AutoPost 24-hour cadence pending."
+                )
+            publication.save(
+                update_fields=[
+                    "status",
+                    "billing_retry_at",
+                    "scheduled_for",
+                    "last_error",
+                    "updated_at",
+                ]
+            )
+
+            attempt.status = (
+                CreatorPublishingAttempt.STATUS_ABANDONED
+            )
+            attempt.last_error = publication.last_error
+            attempt.save(
+                update_fields=[
+                    "status",
+                    "last_error",
+                    "updated_at",
+                ]
+            )
 
     def _mark_creator_failed(
         self,
@@ -462,6 +665,38 @@ class Command(BaseCommand):
                             'Creator publication has no ownership attempt.'
                         )
 
+                    # Serialize pilot AI releases per creator.
+                    # Manual and promotional posts are excluded.
+                    if is_billable_publication(locked):
+                        get_user_model().objects.select_for_update().get(
+                            pk=locked.creator_id
+                        )
+
+                        last_success = (
+                            ScheduledPublication.objects
+                            .filter(
+                                creator_id=locked.creator_id,
+                                status=ScheduledPublication.STATUS_PUBLISHED,
+                                publication_key__startswith="ai:",
+                                media_asset__isnull=True,
+                                published_at__isnull=False,
+                            )
+                            .exclude(pk=locked.pk)
+                            .order_by("-published_at")
+                            .values_list("published_at", flat=True)
+                            .first()
+                        )
+
+                        if last_success is not None:
+                            next_release = (
+                                last_success + timedelta(hours=24)
+                            )
+
+                            if next_release > timezone.now():
+                                raise PublicationCadenceDeferred(
+                                    next_release
+                                )
+
                     content = locked.content
 
                     is_ai = (
@@ -554,6 +789,17 @@ class Command(BaseCommand):
                         ]
                     )
 
+                    if is_billable_publication(locked):
+                        record_publication_fee(locked)
+
+                        locked.billing_retry_at = None
+                        locked.save(
+                            update_fields=[
+                                "billing_retry_at",
+                                "updated_at",
+                            ]
+                        )
+
                     # Recheck lease before completing ownership.
                     if (
                         owned_attempt.lease_expires_at
@@ -594,6 +840,31 @@ class Command(BaseCommand):
             self.stdout.write(
                 "scheduled_publication_source_consumed=true"
             )
+
+        except PublicationCadenceDeferred as exc:
+            self._defer_creator_billing(
+                publication.id,
+                attempt_id,
+                token,
+                next_release=exc.next_release,
+            )
+
+            self.stdout.write(
+                "scheduled_publication_cadence=deferred"
+            )
+            return
+
+        except InsufficientPublicationCredits:
+            self._defer_creator_billing(
+                publication.id,
+                attempt_id,
+                token,
+            )
+
+            self.stdout.write(
+                "scheduled_publication_billing=deferred"
+            )
+            return
 
         except Exception as exc:
             current = ScheduledPublication.objects.get(
