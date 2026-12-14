@@ -1,12 +1,22 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 
 {% block content %}
 
 <div class="wallet-page-card">
   <h2>{% trans "My Wallet" %}</h2>
 
-  <p><strong>{% trans "Credits:" %}</strong> {{ wallet.credits }}</p>
+  <p><strong>{% trans "Available credits" %}:</strong>
+      {{ available_credits|floatformat:"0g" }}
+    </p>
+
+    <p><strong>{% trans "Reserved credits" %}:</strong>
+      {{ reserved_credits|floatformat:"0g" }}
+    </p>
+
+    <p class="wallet-reservation-note">
+      {% trans "Reserved credits are already excluded from your available balance." %}
+    </p>
 
   <hr>
 
@@ -15,7 +25,7 @@
     <p>{% trans "Earn +50 credits when someone signs up with your link and activates their account." %}</p>
 
     <div class="wallet-qr">
-      <img src="/media/qr_codes/ref_{{ wallet.referral_code }}.png" alt="Referral QR">
+      <img src="/media/qr_codes/ref_{{ wallet.referral_code }}.png" alt="{% trans 'Referral QR' %}">
     </div>
 
     <div class="wallet-link-box">
@@ -26,7 +36,7 @@
         readonly>
 
       <button type="button" onclick="copyReferral()" class="auth-link-button">
-        {% trans "Copy" %}
+        {% trans "Copy" context "clipboard action" %}
       </button>
     </div>
   </section>
@@ -38,7 +48,7 @@
     <p>{% trans "Share this wallet link so other activated users can send you credits." %}</p>
 
     <div class="wallet-qr">
-      <img src="/media/qr_codes/{{ wallet.wallet_code }}.png" alt="Wallet QR">
+      <img src="/media/qr_codes/{{ wallet.wallet_code }}.png" alt="{% trans 'Wallet QR' %}">
     </div>
 
     <div class="wallet-link-box">
@@ -49,7 +59,7 @@
         readonly>
 
       <button type="button" onclick="copyLink()" class="auth-link-button">
-        {% trans "Copy" %}
+        {% trans "Copy" context "clipboard action" %}
       </button>
     </div>
   </section>
@@ -62,65 +72,33 @@
   {% for tx in transactions %}
     <div class="wallet-activity-item">
 
-      {% if tx.transaction_type == "bonus" %}
-        <div class="activity-direction received">Received ←</div>
-        <div class="activity-type">🎁 Signup Bonus</div>
-        <div class="activity-amount positive">+{{ tx.amount }} credits</div>
+      <div class="activity-direction {{ tx.display_direction_class }}">
+        {{ tx.display_direction }}
+        {% if tx.display_direction_class == "received" %}←{% elif tx.display_direction_class == "sent" %}→{% endif %}
+      </div>
 
-      {% elif tx.transaction_type == "commission" %}
-        <div class="activity-direction received">Received ←</div>
-        <div class="activity-type">💰 Referral Commission</div>
-        <div class="activity-amount positive">+{{ tx.amount }} credits</div>
+      <div class="activity-type">
+        {{ tx.display_label }}
+      </div>
 
-      {% elif tx.transaction_type == "credit_purchase" %}
-        <div class="activity-direction received">Received ←</div>
-        <div class="activity-type">💰 {% trans "Credit Purchase" %}</div>
-        <div class="activity-amount positive">
-          +{{ tx.amount|floatformat:0 }} credits
+      <div class="activity-amount {{ tx.display_amount_class }}">
+        {{ tx.display_sign }}{{ tx.amount|floatformat:"-2g" }} {% trans "credits" context "wallet credit unit" %}
+      </div>
+
+      {% if tx.display_counterparty %}
+        <div class="activity-reference">
+          {{ tx.display_counterparty }}
         </div>
-        <div class="activity-reference">{{ tx.reference }}</div>
+      {% endif %}
 
-      {% elif tx.transaction_type == "purchase" %}
-        <div class="activity-direction sent">Spent →</div>
-        <div class="activity-type">🛒 Purchase</div>
-        <div class="activity-amount negative">-{{ tx.amount|floatformat:0 }} credits
-        </div>
-        <div class="activity-reference">{{ tx.reference }}</div>
-
-      {% elif tx.transaction_type == "game" %}
-        <div class="activity-direction sent">Spent →</div>
-        <div class="activity-type">🎯 Auction Bid</div>
-        <div class="activity-amount negative">-{{ tx.amount }} credits</div>
-        <div class="activity-reference">{{ tx.reference }}</div>
-
-      {% elif tx.transaction_type == "ai_message" %}
-        <div class="activity-direction sent">Spent →</div>
-        <div class="activity-type">🤖 AI Chat</div>
-        <div class="activity-amount negative">-{{ tx.amount }} credits</div>
-
-      {% elif tx.sender == wallet %}
-        <div class="activity-direction sent">Sent →</div>
-        <div class="activity-type">🔁 Transfer</div>
-        <div class="activity-amount negative">
-          -{{ tx.amount }} credits
-          {% if tx.receiver %}
-            to {{ tx.receiver.user.username }}
-          {% endif %}
-        </div>
-
-      {% elif tx.receiver == wallet %}
-        <div class="activity-direction received">Received ←</div>
-        <div class="activity-type">🔁 Transfer</div>
-        <div class="activity-amount positive">
-          +{{ tx.amount }} credits
-          {% if tx.sender %}
-            from {{ tx.sender.user.username }}
-          {% endif %}
+      {% if tx.reference %}
+        <div class="activity-reference">
+          {{ tx.reference }}
         </div>
       {% endif %}
 
       <div class="activity-date">
-        {{ tx.created_at|date:"M d, H:i" }}
+        {{ tx.created_at|date:"SHORT_DATETIME_FORMAT" }}
       </div>
 
     </div>
@@ -130,8 +108,9 @@
     {% endif %}
 
   {% empty %}
-    <p>No transactions yet.</p>
+    <p>{% trans "No transactions yet." %}</p>
   {% endfor %}
+</div>
 </div>
 
 

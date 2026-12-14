@@ -3724,3 +3724,128 @@ msgstr "Este link de cancelamento é inválido."
 
 msgid "Return to FANZ"
 msgstr "Voltar ao FANZ"
+
+#. CUT-18 wallet presentation
+msgid "AI Chat"
+msgstr "Chat com IA"
+
+#. CUT-18 wallet presentation
+msgid "Activity"
+msgstr "Atividade"
+
+#. CUT-18 wallet presentation
+msgid "Auction Bid"
+msgstr "Lance em leilão"
+
+#. CUT-18 wallet presentation
+msgid "AutoPoster Publication"
+msgstr "Publicação do AutoPoster"
+
+#. CUT-18 wallet presentation
+msgid "AutoPoster Subscription"
+msgstr "Assinatura do AutoPoster"
+
+#. CUT-18 wallet presentation
+msgid "Available credits"
+msgstr "Créditos disponíveis"
+
+#. CUT-18 wallet presentation
+msgid "Reserved credits"
+msgstr "Créditos reservados"
+
+#. CUT-18 wallet presentation
+msgid "Bonus"
+msgstr "Bônus"
+
+#. CUT-18 wallet presentation
+msgid "Commission"
+msgstr "Comissão"
+
+#. CUT-18 wallet presentation
+msgid "Credit Purchase"
+msgstr "Compra de créditos"
+
+#. CUT-18 wallet presentation
+msgid "Game"
+msgstr "Jogo"
+
+#. CUT-18 wallet presentation
+#, python-format
+msgid "From %(username)s"
+msgstr "De %(username)s"
+
+#. CUT-18 wallet presentation
+#, python-format
+msgid "To %(username)s"
+msgstr "Para %(username)s"
+
+#. CUT-18 wallet presentation
+msgid "No transactions yet."
+msgstr "Ainda não há transações."
+
+#. CUT-18 wallet presentation
+msgid "Platform Fee"
+msgstr "Taxa da plataforma"
+
+#. CUT-18 wallet presentation
+msgid "Premium Unlock"
+msgstr "Desbloqueio premium"
+
+#. CUT-18 wallet presentation
+msgid "Purchase"
+msgstr "Compra"
+
+#. CUT-18 wallet presentation
+msgid "Received"
+msgstr "Recebido"
+
+#. CUT-18 wallet presentation
+msgid "Referral Commission"
+msgstr "Comissão por indicações"
+
+#. CUT-18 wallet presentation
+msgid "Referral QR"
+msgstr "QR de indicação"
+
+#. CUT-18 wallet presentation
+msgid "Sent"
+msgstr "Enviado"
+
+#. CUT-18 wallet presentation
+msgid "Signup Bonus"
+msgstr "Bônus de cadastro"
+
+#. CUT-18 wallet presentation
+msgid "Spent"
+msgstr "Gasto"
+
+#. CUT-18 wallet presentation
+msgid "Transfer"
+msgstr "Transferência"
+
+#. CUT-18 wallet presentation
+msgid "Wallet QR"
+msgstr "QR da carteira"
+
+#. CUT-18 wallet presentation
+msgid "Wallet Transaction"
+msgstr "Transação da carteira"
+
+#. CUT-18 wallet presentation
+msgid "Reserved credits are already excluded from your available balance."
+msgstr "Os créditos reservados já estão descontados do seu saldo disponível."
+
+#. CUT-18 wallet presentation
+msgctxt "financial gratuity"
+msgid "Tip"
+msgstr "Gorjeta"
+
+#. CUT-18 wallet presentation
+msgctxt "wallet credit unit"
+msgid "credits"
+msgstr "créditos"
+
+#. CUT-18 wallet presentation
+msgctxt "clipboard action"
+msgid "Copy"
+msgstr "Copiar"

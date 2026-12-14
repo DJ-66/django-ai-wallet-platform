@@ -57,6 +57,7 @@ from .services import (
     translate_direct_message_for_language,
 )
 from .utils import get_system_wallet
+from .wallet_presentation import prepare_wallet_activity
 from businesses.models import BusinessUpdate
 from businesses.services import get_discovery_businesses
 from .ai_memory import touch_ai_creator_memory
@@ -78,6 +79,8 @@ from .models import (
     Event,
     FounderBid,
     FounderCartItem,
+    FounderCreditHold,
+    FounderVendingHold,
     FounderListing,
     FounderAccount,
     EconomyAsset,
@@ -1289,11 +1292,32 @@ def wallet_view(request):
 
     transactions = WalletTransaction.objects.filter(
         Q(sender=wallet) | Q(receiver=wallet)
+    ).select_related(
+        "sender__user", "receiver__user"
     ).order_by("-created_at")[:10]
+
+    transactions = [
+        prepare_wallet_activity(tx, wallet)
+        for tx in transactions
+    ]
+
+    reserved_credits = (
+        FounderCreditHold.objects.filter(
+            wallet=wallet,
+            status=FounderCreditHold.STATUS_HELD,
+        ).aggregate(total=Sum("amount_credits"))["total"] or 0
+    ) + (
+        FounderVendingHold.objects.filter(
+            wallet=wallet,
+            status=FounderVendingHold.STATUS_HELD,
+        ).aggregate(total=Sum("amount_credits"))["total"] or 0
+    )
 
     return render(request, "auctions/wallet.html", {
         "wallet": wallet,
-        "transactions": transactions
+        "transactions": transactions,
+        "available_credits": wallet.credits,
+        "reserved_credits": reserved_credits,
     })
 
 
