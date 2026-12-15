@@ -16,12 +16,17 @@ from auctions.post_localization import (
     _validate_preserved_tokens,
 )
 
+import logging
+
 
 LANGUAGES = {
     "en": "English",
     "es": "Spanish",
     "pt": "Brazilian Portuguese",
 }
+
+
+logger = logging.getLogger(__name__)
 
 
 
@@ -272,8 +277,28 @@ def localize_public_profile(profile, *, provider=None):
                     if source.strip()
                     else ""
                 )
-            except PostLocalizationError:
+            except PostLocalizationError as exc:
                 failed_fields.append((language, field))
+
+                # Safe diagnostic categorization without modifying the shared exception class.
+                msg = str(exc) if exc.args else ""
+                if "placeholder multiplicity" in msg:
+                    category = "PROTECTED_PLACEHOLDER_MULTIPLICITY"
+                elif "changed protected emojis" in msg:
+                    category = "EMOJI_PRESERVATION_FAILED"
+                elif "changed FANZ brand identity" in msg:
+                    category = "FANZ_BRAND_IDENTITY_CHANGED"
+                elif "exceeds its length limit" in msg:
+                    category = "FIELD_LENGTH_VIOLATION"
+                elif "Empty profile translation" in msg:
+                    category = "EMPTY_TRANSLATION"
+                else:
+                    category = "VALIDATION_ERROR"
+
+                logger.warning(
+                    "Localization validation failed | lang=%s field=%s category=%s",
+                    language, field, category
+                )
                 continue
 
         if fields:
