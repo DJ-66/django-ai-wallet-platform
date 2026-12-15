@@ -432,10 +432,10 @@ class PaymentQRIntegrationTests(TestCase):
         self.client.force_login(self.user)
 
         for language, label in (
-            ("en", "Payment card title preset"),
-            ("es", "Título predefinido de pago"),
-            ("pt", "Título de pagamento predefinido"),
-            ("pt-br", "Título de pagamento predefinido"),
+            ("en", "Payment card title"),
+            ("es", "Título de la tarjeta de pago"),
+            ("pt", "Título do cartão de pagamento"),
+            ("pt-br", "Título do cartão de pagamento"),
         ):
             with self.subTest(language=language):
                 self.client.cookies[
@@ -477,3 +477,275 @@ class PaymentQRIntegrationTests(TestCase):
                         preset.get_text(regional),
                         preset.get_text(canonical),
                     )
+
+
+    def test_ux_manual_payment_fields_removed(self):
+        form = self.form()
+
+        for name in (
+            "payment_card_title",
+            "payment_card_subtitle",
+            "bank_payment_notes",
+        ):
+            self.assertNotIn(name, form.fields)
+
+    def test_ux_omitted_manual_values_preserved(self):
+        form = self.form({
+            "payment_title_preset": self.title.pk,
+            "payment_subtitle_preset": self.subtitle.pk,
+            "payment_message_preset": self.message.pk,
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+
+        self.profile.refresh_from_db()
+
+        self.assertEqual(
+            self.profile.payment_card_title, "Legacy title"
+        )
+        self.assertEqual(
+            self.profile.payment_card_subtitle, "Legacy subtitle"
+        )
+        self.assertEqual(
+            self.profile.bank_payment_notes, "Legacy payment notes"
+        )
+
+    def test_ux_all_optional_placeholders(self):
+        fields = (
+            "bio", "location", "website", "youtube",
+            "instagram", "x_url", "tiktok", "telegram",
+            "whatsapp", "featured_link_1_label",
+            "featured_link_1_url", "featured_link_2_label",
+            "featured_link_2_url", "featured_link_3_label",
+            "featured_link_3_url",
+        )
+
+        for language, expected in (
+            ("en", "Optional"),
+            ("es", "Opcional"),
+            ("pt", "Opcional"),
+        ):
+            with override(language):
+                form = self.form()
+
+                for name in fields:
+                    with self.subTest(
+                        language=language, field=name
+                    ):
+                        self.assertEqual(
+                            str(form.fields[name].widget.attrs[
+                                "placeholder"
+                            ]),
+                            expected,
+                        )
+
+    def test_ux_payment_group_and_controls(self):
+        from django.conf import settings
+        from django.urls import reverse
+
+        self.client.force_login(self.user)
+        self.client.cookies[
+            settings.LANGUAGE_COOKIE_NAME
+        ] = "en"
+
+        response = self.client.get(reverse("edit_profile"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Payment QR Settings")
+        self.assertContains(
+            response, 'class="profile-payment-settings"'
+        )
+        self.assertContains(
+            response, "at least 500 FANZ credits"
+        )
+
+        for name in (
+            "bank_qr_image",
+            "payment_title_preset",
+            "payment_subtitle_preset",
+            "payment_message_preset",
+        ):
+            self.assertContains(response, f'name="{name}"')
+
+        for name in (
+            "payment_card_title",
+            "payment_card_subtitle",
+            "bank_payment_notes",
+        ):
+            self.assertNotContains(response, f'name="{name}"')
+
+        html = response.content.decode()
+        start = html.index(
+            '<fieldset class="profile-payment-settings">'
+        )
+        end = html.index("</fieldset>", start)
+        group = html[start:end]
+
+        for name in (
+            "bank_qr_image",
+            "payment_title_preset",
+            "payment_subtitle_preset",
+            "payment_message_preset",
+        ):
+            self.assertIn(f'name="{name}"', group)
+
+    def test_ux_below_threshold_editing_remains_available(self):
+        from django.conf import settings
+        from django.urls import reverse
+
+        self.wallet.credits = 499
+        self.wallet.save(update_fields=["credits"])
+
+        self.client.force_login(self.user)
+        self.client.cookies[
+            settings.LANGUAGE_COOKIE_NAME
+        ] = "en"
+
+        response = self.client.get(reverse("edit_profile"))
+
+        self.assertContains(
+            response,
+            "Public payment card hidden",
+        )
+
+        self.assertContains(
+            response, 'name="payment_title_preset"'
+        )
+
+        response = self.client.post(
+            reverse("edit_profile"),
+            {
+                "tos_accepted": "on",
+                "payment_title_preset": self.title.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.profile.refresh_from_db()
+        self.assertEqual(
+            self.profile.payment_title_preset_id,
+            self.title.pk,
+        )
+
+    def test_ux_public_card_credit_boundary(self):
+        self.select_presets()
+
+        for balance, visible in (
+            (499, False),
+            (500, True),
+            (501, True),
+        ):
+            with self.subTest(balance=balance):
+                self.wallet.credits = balance
+                self.wallet.save(update_fields=["credits"])
+
+                response = self.client.get(
+                    "/QRFixture/", {"lang": "en"}
+                )
+
+                self.assertEqual(response.status_code, 200)
+
+                if visible:
+                    self.assertContains(
+                        response, 'class="payment-qr-image"'
+                    )
+                else:
+                    self.assertNotContains(
+                        response, 'class="payment-qr-image"'
+                    )
+
+    def test_ux_missing_qr_image_status(self):
+        from django.conf import settings
+        from django.urls import reverse
+
+        self.profile.bank_qr_image = ""
+        self.profile.save(update_fields=["bank_qr_image"])
+
+        self.client.force_login(self.user)
+        self.client.cookies[
+            settings.LANGUAGE_COOKIE_NAME
+        ] = "en"
+
+        response = self.client.get(reverse("edit_profile"))
+
+        self.assertContains(
+            response,
+            "Add a QR image to display your payment card.",
+        )
+
+        response = self.client.get(
+            "/QRFixture/", {"lang": "en"}
+        )
+
+        self.assertNotContains(
+            response, 'class="payment-qr-image"'
+        )
+
+    def test_ux_enabled_status(self):
+        from django.conf import settings
+        from django.urls import reverse
+
+        self.client.force_login(self.user)
+        self.client.cookies[
+            settings.LANGUAGE_COOKIE_NAME
+        ] = "en"
+
+        response = self.client.get(reverse("edit_profile"))
+
+        self.assertContains(
+            response, "Public payment card enabled."
+        )
+
+    def test_ux_localized_payment_section(self):
+        from django.conf import settings
+        from django.urls import reverse
+
+        self.client.force_login(self.user)
+
+        for language, heading in (
+            ("en", "Payment QR Settings"),
+            ("es", "Configuración de pagos QR"),
+            ("pt", "Configurações de pagamento QR"),
+        ):
+            with self.subTest(language=language):
+                self.client.cookies[
+                    settings.LANGUAGE_COOKIE_NAME
+                ] = language
+
+                response = self.client.get(
+                    reverse("edit_profile")
+                )
+
+                self.assertContains(response, heading)
+
+    def test_ux_legacy_translation_data_preserved(self):
+        translation = UserProfileTranslation.objects.create(
+            profile=self.profile,
+            language="es",
+            payment_card_title="Titulo manual",
+            payment_card_subtitle="Subtitulo manual",
+            bank_payment_notes="Notas manuales",
+        )
+
+        form = self.form({
+            "payment_title_preset": self.title.pk,
+            "payment_subtitle_preset": self.subtitle.pk,
+            "payment_message_preset": self.message.pk,
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+
+        translation.refresh_from_db()
+
+        self.assertEqual(
+            translation.payment_card_title, "Titulo manual"
+        )
+        self.assertEqual(
+            translation.payment_card_subtitle, "Subtitulo manual"
+        )
+        self.assertEqual(
+            translation.bank_payment_notes, "Notas manuales"
+        )

@@ -4,6 +4,52 @@
 
 {% block content %}
 
+<style>
+.profile-payment-settings {
+    min-width: 0;
+    margin: 20px 0;
+    padding: 16px;
+    border: 1px solid #c9b5ef;
+    border-radius: 14px;
+}
+
+.profile-payment-settings legend {
+    padding: 0 8px;
+    font-weight: 700;
+}
+
+.auth-form .profile-payment-settings select {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    background: #fff;
+    color: #374151;
+    font: inherit;
+}
+
+.auth-form .profile-payment-settings select:focus {
+    outline: 2px solid #8b5cf6;
+    outline-offset: 2px;
+}
+
+.profile-payment-settings .payment-eligibility-notice {
+    font-size: 0.85em;
+    line-height: 1.5;
+}
+
+.profile-payment-settings .payment-eligibility-status {
+    font-size: 0.85em;
+    font-weight: 600;
+    padding: 10px;
+    border-radius: 8px;
+    background: #f3edff;
+    color: #493275;
+}
+</style>
+
 <div class="auth-page">
     <div class="auth-card profile-card">
         <div class="auth-icon">👤</div>
@@ -18,7 +64,60 @@
 
 <form method="post" enctype="multipart/form-data" class="auth-form">
     {% csrf_token %}
-    {{ form.as_p }}
+    {{ form.non_field_errors }}
+
+    {% for hidden in form.hidden_fields %}
+        {{ hidden.errors }}
+        {{ hidden }}
+    {% endfor %}
+
+    {% for field in form.visible_fields %}
+
+        {% if field.name == "bank_qr_image" %}
+            <fieldset class="profile-payment-settings">
+                <legend>💳 {% trans "Payment QR Settings" %}</legend>
+
+                <p class="payment-eligibility-notice">
+                    {% trans "Your payment QR card is displayed on your public profile only when you have a QR image and at least 500 FANZ credits." %}
+                </p>
+
+                {% if not sui_wallet_unlocked %}
+                    <p class="payment-eligibility-status">
+                        🔒 {% trans "Public payment card hidden — minimum 500 credits required." %}
+                    </p>
+                {% elif profile.bank_qr_image %}
+                    <p class="payment-eligibility-status">
+                        ✅ {% trans "Public payment card enabled." %}
+                    </p>
+                {% else %}
+                    <p class="payment-eligibility-status">
+                        {% trans "Add a QR image to display your payment card." %}
+                    </p>
+                {% endif %}
+
+                <p class="payment-eligibility-notice">
+                    {% trans "Selected payment phrases are available in English, Spanish and Portuguese." %}
+                </p>
+        {% endif %}
+
+        <p>
+            {{ field.errors }}
+            {{ field.label_tag }}
+            {{ field }}
+
+            {% if field.help_text %}
+                <span class="helptext"
+                      {% if field.auto_id %}id="{{ field.auto_id }}_helptext"{% endif %}>
+                    {{ field.help_text }}
+                </span>
+            {% endif %}
+        </p>
+
+        {% if field.name == "payment_message_preset" %}
+            </fieldset>
+        {% endif %}
+
+    {% endfor %}
 
     {% if not sui_wallet_unlocked %}
         <div class="profile-sui-locked">

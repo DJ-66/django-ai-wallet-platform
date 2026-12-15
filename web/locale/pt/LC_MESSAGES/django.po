@@ -3865,3 +3865,36 @@ msgstr "Mensagem de pagamento predefinida"
 #: auctions/forms.py
 msgid "Use custom text"
 msgstr "Usar texto personalizado"
+
+msgid "Optional"
+msgstr "Opcional"
+
+msgid "Payment card title"
+msgstr "Título do cartão de pagamento"
+
+msgid "Payment card subtitle"
+msgstr "Subtítulo do cartão de pagamento"
+
+msgid "Payment message"
+msgstr "Mensagem de pagamento"
+
+msgid "Use saved text or default"
+msgstr "Usar texto salvo ou padrão"
+
+msgid "Payment QR Settings"
+msgstr "Configurações de pagamento QR"
+
+msgid "Your payment QR card is displayed on your public profile only when you have a QR image and at least 500 FANZ credits."
+msgstr "Seu cartão de pagamento QR é exibido no seu perfil público somente quando você tem uma imagem QR e pelo menos 500 créditos FANZ."
+
+msgid "Public payment card hidden — minimum 500 credits required."
+msgstr "Cartão de pagamento público oculto — são necessários pelo menos 500 créditos."
+
+msgid "Public payment card enabled."
+msgstr "Cartão de pagamento público habilitado."
+
+msgid "Add a QR image to display your payment card."
+msgstr "Adicione uma imagem QR para exibir seu cartão de pagamento."
+
+msgid "Selected payment phrases are available in English, Spanish and Portuguese."
+msgstr "As frases de pagamento selecionadas estão disponíveis em inglês, espanhol e português."

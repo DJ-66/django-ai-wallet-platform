@@ -799,11 +799,8 @@ class UserProfileForm(forms.ModelForm):
             "banner",
             "bank_qr_image",
             "payment_title_preset",
-            "payment_card_title",
             "payment_subtitle_preset",
-            "payment_card_subtitle",
             "payment_message_preset",
-            "bank_payment_notes",
             "sui_address",
             "location",
             "website",
@@ -835,9 +832,6 @@ class UserProfileForm(forms.ModelForm):
             "avatar": _("Avatar"),
             "banner": _("Banner"),
             "bank_qr_image": _("Payment QR Code"),
-            "payment_card_title": _("Payment card title"),
-            "payment_card_subtitle": _("Payment card subtitle"),
-            "bank_payment_notes": _("Payment instructions"),
             "location": _("Location"),
             "sui_address": _("Sui Wallet Address"),
             "website": _("Website"),
@@ -876,21 +870,44 @@ class UserProfileForm(forms.ModelForm):
 
         language = get_language() or "en"
 
+        optional_fields = (
+            "bio",
+            "location",
+            "website",
+            "youtube",
+            "instagram",
+            "x_url",
+            "tiktok",
+            "telegram",
+            "whatsapp",
+            "featured_link_1_label",
+            "featured_link_1_url",
+            "featured_link_2_label",
+            "featured_link_2_url",
+            "featured_link_3_label",
+            "featured_link_3_url",
+        )
+
+        for name in optional_fields:
+            self.fields[name].widget.attrs["placeholder"] = _(
+                "Optional"
+            )
+
         placement_fields = (
             (
                 "payment_title_preset",
                 "available_for_title",
-                _("Payment card title preset"),
+                _("Payment card title"),
             ),
             (
                 "payment_subtitle_preset",
                 "available_for_subtitle",
-                _("Payment card subtitle preset"),
+                _("Payment card subtitle"),
             ),
             (
                 "payment_message_preset",
                 "available_for_bottom_message",
-                _("Payment message preset"),
+                _("Payment message"),
             ),
         )
 
@@ -913,7 +930,7 @@ class UserProfileForm(forms.ModelForm):
                 .order_by("display_order", "pk")
             )
             field.label = label
-            field.empty_label = _("Use custom text")
+            field.empty_label = _("Use saved text or default")
             field.required = False
             field.label_from_instance = (
                 lambda preset: preset.get_text(language)
