@@ -19,6 +19,8 @@ from django.contrib.auth import get_user_model
 
 
 def send_winner_email(auction):
+    from auctions.email_preferences import essential_email_unsubscribe_url
+
     if not auction.winner or not auction.winner.email:
         return
 
@@ -27,6 +29,8 @@ def send_winner_email(auction):
     if auction.digital_item and auction.digital_item.delivery_url:
         delivery_url = auction.digital_item.delivery_url
 
+    unsubscribe_link = essential_email_unsubscribe_url(auction.winner)
+
     html_content = render_to_string(
         "emails/auction_winner.html",
         {
@@ -34,10 +38,13 @@ def send_winner_email(auction):
             "auction": auction,
             "delivery_url": delivery_url,
             "site_url": "https://fanz.to",
+            "unsubscribe_url": unsubscribe_link,
         },
     )
 
     text_content = strip_tags(html_content)
+    if unsubscribe_link:
+        text_content += "\n\n" + unsubscribe_link
 
     email = EmailMultiAlternatives(
         subject=f"🎉 You Won: {auction.title}",

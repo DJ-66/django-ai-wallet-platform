@@ -24,3 +24,16 @@ def unsubscribe_url(user):
         "email_unsubscribe",
         kwargs={"token": token},
     )
+
+
+def essential_email_unsubscribe_url(user):
+    """Optional footer must not prevent essential email delivery."""
+    import logging
+
+    try:
+        return unsubscribe_url(user)
+    except Exception:
+        logging.getLogger(__name__).warning(
+            "Optional unsubscribe URL generation failed"
+        )
+        return ""

@@ -27,7 +27,10 @@ def send_welcome_email(user, language="en"):
     if language not in ("en", "es", "pt"):
         language = "en"
 
+    from .email_preferences import essential_email_unsubscribe_url
+
     with override(language):
+        unsubscribe_link = essential_email_unsubscribe_url(user)
         subject = _(
             "🎉 Welcome to FANZ — Your 50 FREE Credits Are Ready"
         )
@@ -37,10 +40,13 @@ def send_welcome_email(user, language="en"):
             {
                 "user": user,
                 "language": language,
+                "unsubscribe_url": unsubscribe_link,
             },
         )
 
     text_content = strip_tags(html_content)
+    if unsubscribe_link:
+        text_content += "\n\n" + unsubscribe_link
 
     email = EmailMultiAlternatives(
         subject,

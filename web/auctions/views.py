@@ -4436,6 +4436,8 @@ def buy_now_auction(request, auction_id):
     return redirect("auction_detail", auction_id=auction.id)
 
 def send_buy_now_email(auction, user, buy_now_price):
+    from .email_preferences import essential_email_unsubscribe_url
+
     subject = f"Download for: {auction.title}"
 
     context = {
@@ -4444,6 +4446,7 @@ def send_buy_now_email(auction, user, buy_now_price):
         "buy_now_price": buy_now_price,
         "digital_item": auction.digital_item,
         "delivery_url": auction.digital_item.delivery_url,
+        "unsubscribe_url": essential_email_unsubscribe_url(user),
     }
 
     text_body = render_to_string("emails/buy_now_purchase.txt", context)
