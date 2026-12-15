@@ -13,6 +13,7 @@ from auctions.profile_localization import (
     LANGUAGES,
     PROFILE_FIELDS,
     needs_translation,
+    profile_field_uses_preset,
     profile_source_fingerprint,
     localize_public_profile,
 )
@@ -45,6 +46,7 @@ class Command(BaseCommand):
             )
             for language in LANGUAGES
             for field in PROFILE_FIELDS
+            if not profile_field_uses_preset(profile, field)
         )
 
     @staticmethod

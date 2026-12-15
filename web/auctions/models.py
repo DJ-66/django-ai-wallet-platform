@@ -1092,6 +1092,31 @@ class UserProfile(models.Model):
         blank=True
     )
     
+
+    payment_title_preset = models.ForeignKey(
+        "PaymentQRPreset",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    payment_subtitle_preset = models.ForeignKey(
+        "PaymentQRPreset",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    payment_message_preset = models.ForeignKey(
+        "PaymentQRPreset",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
     location = models.CharField(max_length=120, blank=True)
 
     sui_address = models.CharField(
@@ -4445,3 +4470,104 @@ class AutoPostPublicationBillingReceipt(models.Model):
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+class PaymentQRPreset(models.Model):
+    """
+    One reusable phrase stored in English, Spanish and Brazilian Portuguese.
+
+    Placement booleans control where the same phrase may appear.
+    Maximum permitted length equals the strictest enabled placement:
+        title        → 60 chars
+        subtitle     → 100 chars
+        bottom_message → 250 chars
+    """
+
+    class Meta:
+        verbose_name = "Payment QR Preset"
+        verbose_name_plural = "Payment QR Presets"
+        ordering = ["display_order", "pk"]
+
+    slug = models.SlugField(
+        max_length=80,
+        unique=True,
+        help_text="Stable identifier; never changes after creation.",
+    )
+    text_en = models.TextField()
+    text_es = models.TextField()
+    text_pt = models.TextField()
+    available_for_title = models.BooleanField(default=False)
+    available_for_subtitle = models.BooleanField(default=False)
+    available_for_bottom_message = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        super().clean()
+        errors = {}
+
+        # --- every translation must contain non-whitespace ---
+        for field_name in ("text_en", "text_es", "text_pt"):
+            value = getattr(self, field_name)
+            if not value or not value.strip():
+                errors[field_name] = (
+                    "Translation must be non-empty and contain at "
+                    "least one non-whitespace character."
+                )
+
+        # --- require at least one enabled placement ---
+        enabled = [
+            f for f, v in [
+                ("title", self.available_for_title),
+                ("subtitle", self.available_for_subtitle),
+                ("bottom_message", self.available_for_bottom_message),
+            ] if v
+        ]
+        if not enabled:
+            errors["__all__"] = (
+                "At least one placement (title, subtitle, or "
+                "bottom-message) must be enabled."
+            )
+
+        # --- max length = strictest enabled placement ---
+        length_map = {
+            "title": 60,
+            "subtitle": 100,
+            "bottom_message": 250,
+        }
+        if enabled:
+            max_len = min(length_map[p] for p in enabled)
+            for field_name in ("text_en", "text_es", "text_pt"):
+                value = getattr(self, field_name)
+                if value and len(value.strip()) > max_len:
+                    errors[field_name] = (
+                        f"Text must not exceed {max_len} characters."
+                    )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def get_text(self, language_code=None):
+        """Return exactly ONE localized phrase for *language_code*.
+
+        Supports ``en``, ``es``, ``pt`` and their uppercase or regional
+        variants (e.g. ``PT-BR``).  Unsupported codes fall back to English.
+        """
+        normalized = (
+            (language_code or "")
+            .strip()
+            .lower()
+            .replace("_", "-")
+            .split("-", 1)[0]
+        )
+        lang_map = {
+            "en": "text_en",
+            "es": "text_es",
+            "pt": "text_pt",
+        }
+        field_name = lang_map.get(normalized, "text_en")
+        return getattr(self, field_name, "").strip() or ""
+
+    def __str__(self):
+        return f"[{self.slug}] {self.get_text('en') or str(self.pk)}"

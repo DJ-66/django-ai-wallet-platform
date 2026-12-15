@@ -12,6 +12,7 @@ from .models import (
     FeedPostTranslation,
     UserProfile,
     UserProfileTranslation,
+    PaymentQRPreset,
 )
 
 class PlatformAccountForm(forms.Form):
@@ -797,8 +798,11 @@ class UserProfileForm(forms.ModelForm):
             "avatar",
             "banner",
             "bank_qr_image",
+            "payment_title_preset",
             "payment_card_title",
+            "payment_subtitle_preset",
             "payment_card_subtitle",
+            "payment_message_preset",
             "bank_payment_notes",
             "sui_address",
             "location",
@@ -866,6 +870,59 @@ class UserProfileForm(forms.ModelForm):
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+
+        from django.db.models import Q
+        from django.utils.translation import get_language
+
+        language = get_language() or "en"
+
+        placement_fields = (
+            (
+                "payment_title_preset",
+                "available_for_title",
+                _("Payment card title preset"),
+            ),
+            (
+                "payment_subtitle_preset",
+                "available_for_subtitle",
+                _("Payment card subtitle preset"),
+            ),
+            (
+                "payment_message_preset",
+                "available_for_bottom_message",
+                _("Payment message preset"),
+            ),
+        )
+
+        for name, placement, label in placement_fields:
+            current_id = getattr(
+                self.instance, f"{name}_id", None
+            )
+
+            eligible = Q(
+                is_active=True,
+                **{placement: True},
+            )
+
+            if current_id is not None:
+                eligible |= Q(pk=current_id)
+
+            field = self.fields[name]
+            field.queryset = (
+                PaymentQRPreset.objects.filter(eligible)
+                .order_by("display_order", "pk")
+            )
+            field.label = label
+            field.empty_label = _("Use custom text")
+            field.required = False
+            field.label_from_instance = (
+                lambda preset: preset.get_text(language)
+            )
+
+            # Older profile submissions may omit new fields.
+            # Preserve an existing selection in that case.
+            if self.is_bound and self.add_prefix(name) not in self.data:
+                field.disabled = True
 
         self.fields["email_notifications_enabled"].help_text = _(
             "Important account and transaction emails "

@@ -5176,6 +5176,21 @@ def public_profile(request, username):
         if profile_translation.bank_payment_notes:
             display_payment_notes = profile_translation.bank_payment_notes
 
+    if profile.payment_title_preset_id:
+        payment_card_title = (
+            profile.payment_title_preset.get_text(language)
+        )
+
+    if profile.payment_subtitle_preset_id:
+        payment_card_subtitle = (
+            profile.payment_subtitle_preset.get_text(language)
+        )
+
+    if profile.payment_message_preset_id:
+        display_payment_notes = (
+            profile.payment_message_preset.get_text(language)
+        )
+
     profile_posts_qs = FeedPost.objects.select_related(
         "user",
         "user__profile"

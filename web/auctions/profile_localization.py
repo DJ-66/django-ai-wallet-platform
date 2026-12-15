@@ -202,6 +202,17 @@ PROFILE_FIELDS = {
 }
 
 
+PAYMENT_PRESET_FIELDS = {
+    "payment_card_title": "payment_title_preset_id",
+    "payment_card_subtitle": "payment_subtitle_preset_id",
+}
+
+
+def profile_field_uses_preset(profile, field):
+    reference = PAYMENT_PRESET_FIELDS.get(field)
+    return bool(reference and getattr(profile, reference, None))
+
+
 def source_fingerprint(value):
     return sha256(value.encode("utf-8")).hexdigest()
 
@@ -215,6 +226,15 @@ def profile_source_fingerprint(profile):
         field: getattr(profile, field) or ""
         for field in PROFILE_FIELDS
     }
+
+    selected_presets = {
+        field: getattr(profile, reference)
+        for field, reference in PAYMENT_PRESET_FIELDS.items()
+        if profile_field_uses_preset(profile, field)
+    }
+
+    if selected_presets:
+        sources["_payment_presets"] = selected_presets
 
     payload = json.dumps(
         sources,
@@ -261,6 +281,9 @@ def localize_public_profile(profile, *, provider=None):
         fields = {}
 
         for field, limit in PROFILE_FIELDS.items():
+            if profile_field_uses_preset(profile, field):
+                continue
+
             source = sources[field]
 
             if not needs_translation(row, field, source):
@@ -310,6 +333,15 @@ def localize_public_profile(profile, *, provider=None):
         current = UserProfile.objects.select_for_update().get(
             pk=profile.pk
         )
+
+        if any(
+            getattr(current, reference)
+            != getattr(profile, reference)
+            for reference in PAYMENT_PRESET_FIELDS.values()
+        ):
+            raise PostLocalizationError(
+                "Payment preset selection changed during localization."
+            )
 
         if any(
             (getattr(current, field) or "") != source

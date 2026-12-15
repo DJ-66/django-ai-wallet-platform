@@ -301,8 +301,41 @@ class UserProfileInline(admin.StackedInline):
     verbose_name_plural = "Profile designation"
 
 
+class UserProfileAdminPresetForm(forms.ModelForm):
+    class Meta:
+        model = UserProfile
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        from django.db.models import Q
+        from .models import PaymentQRPreset
+
+        for name, placement in (
+            ("payment_title_preset", "available_for_title"),
+            ("payment_subtitle_preset", "available_for_subtitle"),
+            ("payment_message_preset", "available_for_bottom_message"),
+        ):
+            current_id = getattr(
+                self.instance, f"{name}_id", None
+            )
+
+            eligible = Q(is_active=True, **{placement: True})
+
+            if current_id is not None:
+                eligible |= Q(pk=current_id)
+
+            self.fields[name].queryset = (
+                PaymentQRPreset.objects.filter(eligible)
+                .order_by("display_order", "pk")
+            )
+
+
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
+    form = UserProfileAdminPresetForm
+
     list_display = (
         "user",
         "display_name",

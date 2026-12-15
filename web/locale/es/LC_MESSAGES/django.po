@@ -3874,3 +3874,19 @@ msgstr "créditos"
 msgctxt "clipboard action"
 msgid "Copy"
 msgstr "Copiar"
+
+#: auctions/forms.py
+msgid "Payment card title preset"
+msgstr "Título predefinido de pago"
+
+#: auctions/forms.py
+msgid "Payment card subtitle preset"
+msgstr "Subtítulo predefinido de pago"
+
+#: auctions/forms.py
+msgid "Payment message preset"
+msgstr "Mensaje de pago predefinido"
+
+#: auctions/forms.py
+msgid "Use custom text"
+msgstr "Usar texto personalizado"
