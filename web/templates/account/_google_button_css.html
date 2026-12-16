@@ -12,11 +12,13 @@
     justify-content: center;
     gap: 10px;
     padding: 10px 12px;
-    min-height: 40px;
+    min-height: 52px;
+    width: 100%;
     max-width: 100%;
     box-sizing: border-box;
     border: 1px solid #747775;
-    border-radius: 4px;
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(15,23,42,.14);
     background: #fff;
     color: #1f1f1f;
     font: 500 14px/20px 'FANZ Google Sans', Arial, sans-serif;
@@ -28,7 +30,10 @@
     object-fit: contain;
     flex-shrink: 0;
 }
-.fanz-google-button:hover { background: #f8faff; }
+.fanz-google-button:hover {
+    background: #f8faff;
+    box-shadow: 0 8px 22px rgba(15,23,42,.20);
+}
 .fanz-google-button:focus-visible {
     outline: 2px solid #4285f4;
     outline-offset: 3px;
