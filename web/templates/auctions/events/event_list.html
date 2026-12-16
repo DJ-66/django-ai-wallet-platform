@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load business_content %}
 {% load i18n %}
 
 {% block content %}
@@ -38,11 +39,11 @@
             <a
               href="{% url 'event_detail' event.id %}?lang={{ event_language }}"
               class="event-list-image"
-              aria-label="{% blocktrans with title=event.title %}View {{ title }}{% endblocktrans %}"
+              aria-label="{% blocktrans with title=event|business_localized:"title" %}View {{ title }}{% endblocktrans %}"
             >
               <img
                 src="{{ event.image.url }}"
-                alt="{{ event.title }}"
+                alt="{{ event|business_localized:"title" }}"
                 loading="lazy"
               >
             </a>
@@ -56,11 +57,11 @@
 
             <h2>
               <a href="{% url 'event_detail' event.id %}?lang={{ event_language }}">
-                {{ event.title }}
+                {{ event|business_localized:"title" }}
               </a>
             </h2>
 
-            <p>{{ event.description|truncatewords:30 }}</p>
+            <p>{{ event|business_localized:"description"|truncatewords:30 }}</p>
 
             {% if event.location %}
               <p class="event-list-location">

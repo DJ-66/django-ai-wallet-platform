@@ -80,6 +80,7 @@ def business_detail(request, slug):
             is_featured=True,
             scheduled_for__lte=now,
         )
+        .prefetch_related("content_translations")
         .order_by("-created_at")
         .first()
     )
@@ -90,6 +91,7 @@ def business_detail(request, slug):
             is_published=True,
             scheduled_for__lte=now,
         )
+        .prefetch_related("content_translations")
         .order_by("-is_featured", "-created_at")
     )
 
@@ -104,6 +106,7 @@ def business_detail(request, slug):
             is_active=True,
             media_type=BusinessMedia.MEDIA_TYPE_IMAGE,
         )
+        .prefetch_related("content_translations")
         .order_by(
             "display_order",
             "-created_at",

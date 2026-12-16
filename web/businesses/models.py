@@ -374,3 +374,52 @@ class BusinessRating(models.Model):
                 name="business_rating_valid_range",
             ),
         ]
+
+
+class BusinessContentTranslation(models.Model):
+    business = models.ForeignKey(
+        BusinessListing, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="content_translations",
+    )
+    business_update = models.ForeignKey(
+        BusinessUpdate, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="content_translations",
+    )
+    event = models.ForeignKey(
+        "auctions.Event", null=True, blank=True, on_delete=models.CASCADE,
+        related_name="content_translations",
+    )
+    media = models.ForeignKey(
+        BusinessMedia, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="content_translations",
+    )
+    language = models.CharField(max_length=2, choices=[("en", "English"), ("es", "Spanish"), ("pt", "Portuguese")])
+    source_hash = models.CharField(max_length=64)
+    source_updated_at = models.DateTimeField()
+    translated_fields = models.JSONField(default=dict, blank=True)
+    is_complete = models.BooleanField(default=False)
+    attempt_count = models.PositiveIntegerField(default=0)
+    next_retry_at = models.DateTimeField(null=True, blank=True)
+    last_error_type = models.CharField(max_length=100, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(business__isnull=False, business_update__isnull=True, event__isnull=True, media__isnull=True)
+                    | models.Q(business__isnull=True, business_update__isnull=False, event__isnull=True, media__isnull=True)
+                    | models.Q(business__isnull=True, business_update__isnull=True, event__isnull=False, media__isnull=True)
+                    | models.Q(business__isnull=True, business_update__isnull=True, event__isnull=True, media__isnull=False)
+                ),
+                name="business_content_exactly_one_source",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(language__in=["en", "es", "pt"]),
+                name="business_content_supported_language",
+            ),
+            models.UniqueConstraint(fields=["business", "language"], condition=models.Q(business__isnull=False), name="business_content_listing_lang"),
+            models.UniqueConstraint(fields=["business_update", "language"], condition=models.Q(business_update__isnull=False), name="business_content_update_lang"),
+            models.UniqueConstraint(fields=["event", "language"], condition=models.Q(event__isnull=False), name="business_content_event_lang"),
+            models.UniqueConstraint(fields=["media", "language"], condition=models.Q(media__isnull=False), name="business_content_media_lang"),
+        ]

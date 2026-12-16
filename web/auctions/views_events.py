@@ -30,6 +30,7 @@ def event_list(request):
             "creator",
             "business",
         )
+        .prefetch_related("content_translations")
         .order_by("start_at")
     )
 

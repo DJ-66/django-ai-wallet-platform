@@ -1,3 +1,4 @@
+{% load business_content %}
 {% load i18n %}
 {% if gallery_images or request.user == business.owner %}
 <section class="business-gallery">
@@ -13,10 +14,10 @@
          class="business-gallery-preview"
          data-fanz-lightbox
          data-fanz-lightbox-group="business-gallery-{{ business.pk }}"
-         data-fanz-lightbox-caption="{{ media.caption|default:business.name }}"
+         data-fanz-lightbox-caption="{{ media|business_localized:"caption"|default:business.name }}"
          {% if not forloop.first %}hidden tabindex="-1" aria-hidden="true"{% endif %}
          aria-label="{% trans 'Gallery' %}: {{ forloop.counter }} / {{ gallery_images|length }}">
-        <img src="{{ media.image.url }}" alt="{{ media.caption|default:business.name }}" loading="lazy">
+        <img src="{{ media.image.url }}" alt="{{ media|business_localized:"caption"|default:business.name }}" loading="lazy">
         {% if forloop.first %}
           <span class="business-gallery-count" aria-hidden="true">🖼 1 / {{ gallery_images|length }}</span>
         {% endif %}
@@ -37,8 +38,8 @@
                   <input type="checkbox" name="media_ids" value="{{ media.pk }}" aria-label="{% trans 'Select' %} {{ forloop.counter }}">
                   <span>{% trans "Select" %}</span>
                 </label>
-                <img src="{{ media.image.url }}" alt="{{ media.caption|default:business.name }}" loading="lazy" class="business-gallery__image">
-                {% if media.caption %}<figcaption>{{ media.caption }}</figcaption>{% endif %}
+                <img src="{{ media.image.url }}" alt="{{ media|business_localized:"caption"|default:business.name }}" loading="lazy" class="business-gallery__image">
+                {% if media.caption %}<figcaption>{{ media|business_localized:"caption" }}</figcaption>{% endif %}
               </figure>
             {% endfor %}
           </div>

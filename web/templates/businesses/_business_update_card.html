@@ -1,3 +1,4 @@
+{% load business_content %}
 {% load post_content %}
 {% load i18n %}
 <article class="business-update-card">
@@ -12,7 +13,7 @@
       📣
     </span>
 
-    <h3>{{ update.title }}</h3>
+    <h3>{{ update|business_localized:"title" }}</h3>
   </div>
 
   <div class="business-update-card__actions">
@@ -58,7 +59,7 @@
 
       <img
         src="{{ update.image.url }}"
-        alt="{{ update.title }}"
+        alt="{{ update|business_localized:"title" }}"
         class="business-update-card__image"
         loading="lazy"
       >
@@ -66,7 +67,7 @@
   {% endif %}
 
   <div class="business-update-card__body">
-    {{ update.body|render_fanz_plaintext }}
+    {{ update|business_localized:"body"|render_fanz_plaintext }}
   </div>
 
   <footer class="business-update-card__footer">

@@ -127,7 +127,14 @@ class Command(BaseCommand):
             return
 
         try:
-            return self.run_batch(*args, **options)
+            from businesses.content_localization import run_worker_batch
+            try:
+                result = self.run_batch(*args, **options)
+            except CommandError:
+                run_worker_batch(self, options)
+                raise
+            run_worker_batch(self, options)
+            return result
         finally:
             with connection.cursor() as cursor:
                 cursor.execute(

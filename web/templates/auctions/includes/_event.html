@@ -1,3 +1,4 @@
+{% load business_content %}
 {% load post_content %}
 {% load i18n %}
 
@@ -34,11 +35,11 @@
     </div>
 
     <h3 class="feed-post-title">
-        {{ event.title }}
+        {{ event|business_localized:"title" }}
     </h3>
 
     <div class="feed-content">
-        {{ event.description|render_fanz_plaintext }}
+        {{ event|business_localized:"description"|render_fanz_plaintext }}
     </div>
 
     <p class="feed-username">
@@ -60,7 +61,7 @@
      <img
         src="{{ event.image.url }}"
         class="feed-image"
-        alt="{{ event.title }}"
+        alt="{{ event|business_localized:"title" }}"
         loading="lazy"
       >
        {% endif %}
