@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 from django.conf import settings
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -346,4 +347,30 @@ class BusinessListingTransfer(models.Model):
                 condition=models.Q(status="pending"),
                 name="business_single_pending_transfer",
             )
+        ]
+
+
+class BusinessRating(models.Model):
+    business = models.ForeignKey(
+        BusinessListing, on_delete=models.CASCADE, related_name="ratings",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="business_ratings",
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["business", "user"], name="business_rating_one_per_user",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=1, rating__lte=5),
+                name="business_rating_valid_range",
+            ),
         ]

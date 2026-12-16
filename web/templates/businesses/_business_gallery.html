@@ -1,0 +1,58 @@
+{% load i18n %}
+{% if gallery_images or request.user == business.owner %}
+<section class="business-gallery">
+  <div class="business-gallery__header">
+    <h2>🖼 {% trans "Gallery" %}</h2>
+    {% if request.user == business.owner %}
+      <a href="{% url 'businesses:upload_media' business.slug %}" class="business-gallery__upload-link">📷 {% trans "Add Photos" %}</a>
+    {% endif %}
+  </div>
+  {% if gallery_images %}
+    {% for media in gallery_images %}
+      <a href="{{ media.image.url }}"
+         class="business-gallery-preview"
+         data-fanz-lightbox
+         data-fanz-lightbox-group="business-gallery-{{ business.pk }}"
+         data-fanz-lightbox-caption="{{ media.caption|default:business.name }}"
+         {% if not forloop.first %}hidden tabindex="-1" aria-hidden="true"{% endif %}
+         aria-label="{% trans 'Gallery' %}: {{ forloop.counter }} / {{ gallery_images|length }}">
+        <img src="{{ media.image.url }}" alt="{{ media.caption|default:business.name }}" loading="lazy">
+        {% if forloop.first %}
+          <span class="business-gallery-count" aria-hidden="true">🖼 1 / {{ gallery_images|length }}</span>
+        {% endif %}
+      </a>
+    {% endfor %}
+    {% if request.user == business.owner %}
+      <details class="business-gallery-management">
+        <summary>📷 {% trans "Manage photos" %}</summary>
+        {% trans "Delete the selected gallery images? This cannot be undone." as delete_confirmation %}
+        <form method="post" action="{% url 'businesses:delete_media' business.slug %}"
+              class="business-gallery-manage-form"
+              onsubmit="return confirm('{{ delete_confirmation|escapejs }}');">
+          {% csrf_token %}
+          <div class="business-gallery__grid">
+            {% for media in gallery_images %}
+              <figure class="business-gallery__item">
+                <label class="business-gallery__select">
+                  <input type="checkbox" name="media_ids" value="{{ media.pk }}" aria-label="{% trans 'Select' %} {{ forloop.counter }}">
+                  <span>{% trans "Select" %}</span>
+                </label>
+                <img src="{{ media.image.url }}" alt="{{ media.caption|default:business.name }}" loading="lazy" class="business-gallery__image">
+                {% if media.caption %}<figcaption>{{ media.caption }}</figcaption>{% endif %}
+              </figure>
+            {% endfor %}
+          </div>
+          <div class="business-gallery__manage-actions">
+            <button type="submit" class="business-gallery__delete-button">🗑 {% trans "Delete Selected" %}</button>
+          </div>
+        </form>
+      </details>
+    {% endif %}
+  {% elif request.user == business.owner %}
+    <div class="business-gallery__empty">
+      <p>{% trans "No gallery photos yet." %}</p>
+      <p>{% blocktrans trimmed %}Add photos of your business, products, location, menu, staff, or recent work.{% endblocktrans %}</p>
+    </div>
+  {% endif %}
+</section>
+{% endif %}

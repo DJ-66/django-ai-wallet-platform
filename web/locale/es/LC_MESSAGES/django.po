@@ -4130,3 +4130,30 @@ msgstr "Pendiente"
 
 msgid "IDBD listing created. You can transfer it from My Businesses."
 msgstr "Ficha IDBD creada. Puedes transferirla desde Mis Negocios."
+
+msgid "Manage photos"
+msgstr "Administrar fotos"
+
+msgid "Ratings"
+msgstr "Calificaciones"
+
+msgid "No ratings yet"
+msgstr "Aún no hay calificaciones"
+
+msgid "Rate this business"
+msgstr "Califica este negocio"
+
+msgid "Your rating"
+msgstr "Tu calificación"
+
+msgid "Remove rating"
+msgstr "Eliminar calificación"
+
+msgid "Join FANZ to leave a rating"
+msgstr "Únete a FANZ para dejar una calificación"
+
+msgid "Invalid rating."
+msgstr "Calificación no válida."
+
+msgid "You cannot rate your own business."
+msgstr "No puedes calificar tu propio negocio."

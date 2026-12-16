@@ -5,6 +5,91 @@
 {{ business.name }} | FANZ
 {% endblock %}
 
+{% block extra_css %}
+{{ block.super }}
+<style>
+.business-page .business-actions--compact {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(116px,1fr));
+  gap:.6rem;
+  margin:1rem 0;
+}
+.business-page .business-actions--compact .business-action {
+  min-width:0; min-height:44px; padding:.65rem .5rem;
+  border:1px solid #d9c9f8; border-radius:12px;
+  background:#fff; color:#5b21b6; text-align:center;
+  overflow-wrap:anywhere; font-size:.94rem;
+  box-shadow:0 2px 6px rgba(65,25,110,.06);
+}
+.business-page .business-actions--compact .business-action--call {
+  background:#7136dc; color:#fff; border-color:#7136dc;
+}
+.business-page .business-actions--compact .business-action--fan {
+  background:#fff5d9; color:#795100; border-color:#f0cc72;
+}
+.business-page .business-actions--compact .business-action--fan.is-fan {
+  background:#e8f8e9; color:#246d3c; border-color:#b4dfbb;
+}
+.business-page .business-actions--compact .business-action:focus-visible,
+.business-page .business-gallery-preview:focus-visible,
+.business-page .business-rating-star:focus-visible {
+  outline:3px solid #7c3aed; outline-offset:3px;
+}
+@media(max-width:640px) {
+  .business-page .business-actions--compact {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .business-page .business-actions--compact .business-action:last-child:nth-child(odd) {grid-column:1/-1;}
+}
+.business-page .business-gallery {margin:1.75rem 0;}
+.business-page .business-gallery-preview {
+  display:block; position:relative; max-width:520px;
+  margin:0 auto; overflow:hidden; border-radius:16px;
+  background:#fff; box-shadow:0 6px 20px rgba(65,25,110,.1);
+}
+.business-page .business-gallery-preview[hidden] {display:none!important;}
+.business-page .business-gallery-preview img {
+  display:block; width:100%; aspect-ratio:4/3; object-fit:contain;
+  background:#f7f4ff;
+}
+.business-page .business-gallery-count {
+  position:absolute; bottom:12px; right:12px;
+  padding:.4rem .75rem; color:#fff; background:rgba(25,15,45,.85);
+  border-radius:999px; font-weight:700;
+}
+.business-page .business-gallery-management {margin:1rem 0;}
+.business-page .business-gallery-management summary {cursor:pointer; min-height:44px; padding:.65rem; font-weight:700;}
+.business-page .business-gallery-management .business-gallery__grid {
+  grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+  gap:.75rem;
+}
+.business-page .business-gallery-management .business-gallery__item {margin:0;}
+.business-page .business-gallery-management .business-gallery__select {width:44px;height:44px;}
+.business-page .business-gallery-management .business-gallery__select input {width:20px;height:20px;}
+.business-page .business-gallery-management .business-gallery__manage-actions {margin-top:.75rem;}
+.business-page .business-rating-panel {
+  background:#fff; border:1px solid #e3d8f8; border-radius:16px;
+  padding:1rem; margin:1rem 0 1.5rem; text-align:center; scroll-margin-top:8rem;
+}
+.business-page .business-rating-summary {display:flex; align-items:center; justify-content:center; gap:.55rem; flex-wrap:wrap;}
+.business-page .business-rating-summary strong {font-size:1.35rem;}
+.business-page .business-rating-gold {color:#a46d00; font-size:1.4rem;}
+.business-page .business-rating-panel p {margin:.5rem 0;}
+.business-page .business-rating-stars {display:flex; flex-wrap:wrap; justify-content:center; gap:.25rem;}
+.business-page .business-rating-star {
+  background:transparent; color:#a46d00; border:0; border-radius:8px;
+  min-width:44px; min-height:44px; padding:0; font-size:1.9rem; cursor:pointer;
+}
+.business-page .business-rating-star:hover {background:#fff4d7;}
+.business-page .business-rating-remove {
+  background:transparent; border:0; color:#6b21a8; text-decoration:underline;
+  min-height:44px; cursor:pointer;
+}
+.business-page .business-rating-join {display:inline-flex; align-items:center; min-height:44px; font-weight:700; color:#5b21b6;}
+@media(prefers-reduced-motion:reduce) {
+  .business-page .business-actions--compact .business-action {transition:none; transform:none;}
+}
+</style>
+{% endblock %}
+
 {% block content %}
 
 <section class="business-page">
@@ -104,68 +189,33 @@
                 </section>
             {% endif %}
         </header>
-{% if business.phone or business.website_url or business.city or business.country or business.owner %}
-  <section class="business-actions">
-
+{% if business.phone or business.website_url or business.city or business.country or business.owner or request.user.is_authenticated %}
+  <section class="business-actions business-actions--compact">
     {% if business.phone %}
-      <a
-        href="tel:{{ business.phone }}"
-        class="business-action business-action--call"
-      >
-        📞 {% trans "Call" %}
-
-      </a>
+      <a href="tel:{{ business.phone }}" class="business-action business-action--call">📞 {% trans "Call" %}</a>
     {% endif %}
-
-      {% if business.city or business.country %}
-        <a
-          href="{{ business.google_maps_url }}"
-          class="business-action business-action--directions"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          📍 {% trans "Directions" %}
-        </a>
-      {% endif %}
-     {% if business.owner and request.user != business.owner %}
-     <a
-     href="{% url 'start_conversation' business.owner.username %}?message={{ business.name|urlencode }}%20business%20inquiry"
-     class="business-action business-action--message"
-     >
-    💬  {% trans "Message" %}
-    </a>
+    {% if business.city or business.country %}
+      <a href="{{ business.google_maps_url }}" class="business-action business-action--directions"
+        target="_blank" rel="noopener noreferrer">📍 {% trans "Directions" %}</a>
+    {% endif %}
+    {% if business.owner and request.user != business.owner %}
+      <a href="{% url 'start_conversation' business.owner.username %}?message={{ business.name|urlencode }}%20business%20inquiry"
+        class="business-action business-action--message">💬 {% trans "Message" %}</a>
     {% endif %}
     {% if business.website_url %}
-      <a
-        href="{{ business.website_url }}"
-        class="business-action business-action--website"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        🌐 {% trans "Website" %}
-
+      <a href="{{ business.website_url }}" class="business-action business-action--website"
+        target="_blank" rel="noopener noreferrer">🌐 {% trans "Website" %}</a>
+    {% endif %}
+    {% if request.user.is_authenticated %}
+      <a href="{% url 'businesses:toggle_fan' business.slug %}" class="business-action business-action--fan{% if is_fan %} is-fan{% endif %}">
+        ⭐ {% if is_fan %}{% trans "Unfan" %}{% else %}{% trans "Become a Fan" %}{% endif %}
       </a>
     {% endif %}
-
   </section>
 {% endif %}
 
-{% if request.user.is_authenticated %}
-  <section class="business-community">
-    <a
-      href="{% url 'businesses:toggle_fan' business.slug %}"
-      class="business-community__button"
-    >
-      {% if is_fan %}
-        ⭐ {% trans "Unfan" %}
+{% include "businesses/_business_rating.html" %}
 
-      {% else %}
-        ⭐ {% trans "Become a Fan" %}
-
-      {% endif %}
-    </a>
-  </section>
-{% endif %}
      {% if featured_update %}
   <section class="business-updates business-updates--featured">
     <div class="business-updates__header">
@@ -179,111 +229,7 @@
   </section>
 {% endif %}
 
-<section class="business-gallery">
-
-  <div class="business-gallery__header">
-    <h2>🖼  {% trans "Gallery" %}</h2>
-
-    {% if request.user == business.owner %}
-      <a
-        href="{% url 'businesses:upload_media' business.slug %}"
-        class="business-gallery__upload-link"
-      >
-        📷 {% trans "Add Photos" %}
-
-      </a>
-    {% endif %}
-  </div>
-
-  {% if gallery_images %}
-
-    {% if request.user == business.owner %}
-      <form
-        method="post"
-        action="{% url 'businesses:delete_media' business.slug %}"
-        class="business-gallery-manage-form"
-        onsubmit="return confirm('{% trans "Delete the selected gallery images? This cannot be undone." %}');"
-      >
-        {% csrf_token %}
-    {% endif %}
-
-        <div class="business-gallery__grid">
-
-          {% for media in gallery_images %}
-
-            <figure class="business-gallery__item">
-
-              {% if request.user == business.owner %}
-                <label class="business-gallery__select">
-                  <input
-                    type="checkbox"
-                    name="media_ids"
-                    value="{{ media.pk }}"
-                    aria-label="Select gallery image for deletion"
-                  >
-                  <span>{% trans "Select" %}</span>
-                </label>
-              {% endif %}
-
-              <a
-                href="{{ media.image.url }}"
-                class="business-gallery__link"
-                data-fanz-lightbox
-              >
-                <img
-                  src="{{ media.image.url }}"
-                  alt="{{ media.caption|default:business.name }}"
-                  data-caption="{{ media.caption }}"
-                  loading="lazy"
-                  class="business-gallery__image"
-                >
-              </a>
-
-              {% if media.caption %}
-                <figcaption>
-                  {{ media.caption }}
-                </figcaption>
-              {% endif %}
-
-            </figure>
-
-          {% endfor %}
-
-        </div>
-
-    {% if request.user == business.owner %}
-        <div class="business-gallery__manage-actions">
-          <button
-            type="submit"
-            class="business-gallery__delete-button"
-          >
-            🗑  {% trans "Delete Selected" %}
-
-          </button>
-        </div>
-      </form>
-    {% endif %}
-
-  {% else %}
-
-    {% if request.user == business.owner %}
-      <div class="business-gallery__empty">
-        <p>
-          {% trans "No gallery photos yet." %}
-
-        </p>
-
-        <p>
-         {% blocktrans %}
-         Add photos of your business, products, location, menu, staff, or recent work.
-         {% endblocktrans %}
-        </p>
-      </div>
-    {% endif %}
-
-  {% endif %}
-
-</section>
+{% include "businesses/_business_gallery.html" %}
 
 {% if updates %}
   <section class="business-updates">

@@ -1,0 +1,33 @@
+{% load i18n %}
+<section id="business-ratings" class="business-rating-panel">
+  <div class="business-rating-summary">
+    <span class="business-rating-gold" aria-hidden="true">★</span>
+    {% if rating_count %}
+      <strong>{{ rating_average|floatformat:1 }} / 5</strong>
+      <span>({{ rating_count }} {% trans "Ratings" %})</span>
+    {% else %}
+      <strong>{% trans "No ratings yet" %}</strong>
+    {% endif %}
+  </div>
+  {% if not request.user.is_authenticated %}
+    <a class="business-rating-join" href="{% url 'account_signup' %}?next={{ request.path|urlencode }}">{% trans "Join FANZ to leave a rating" %}</a>
+  {% elif request.user != business.owner %}
+    <p>{% if my_rating %}{% trans "Your rating" %}: {{ my_rating }} / 5{% else %}{% trans "Rate this business" %}{% endif %}</p>
+    <form method="post" action="{% url 'businesses:rate' business.slug %}">
+      {% csrf_token %}
+      <div class="business-rating-stars">
+        {% for star in "12345" %}
+          {% with number=star|add:"0" %}
+            <button class="business-rating-star" type="submit" name="rating" value="{{ star }}"
+                    aria-label="{{ star }} / 5" aria-pressed="{% if my_rating == number %}true{% else %}false{% endif %}">
+              {% if my_rating and my_rating >= number %}★{% else %}☆{% endif %}
+            </button>
+          {% endwith %}
+        {% endfor %}
+      </div>
+      {% if my_rating %}
+        <button type="submit" name="rating" value="0" class="business-rating-remove">{% trans "Remove rating" %}</button>
+      {% endif %}
+    </form>
+  {% endif %}
+</section>

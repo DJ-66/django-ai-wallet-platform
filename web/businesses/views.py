@@ -17,7 +17,9 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.shortcuts import get_object_or_404, redirect, render
-from django.db.models import Count
+from django.db.models import Avg, Count
+from django.http import HttpResponseBadRequest, HttpResponseForbidden
+from django.urls import reverse
 from .forms import (
     BusinessListingForm,
     BusinessMediaForm,
@@ -27,6 +29,7 @@ from .models import (
     BusinessFan,
     BusinessListing,
     BusinessListingTransfer,
+    BusinessRating,
     BusinessMedia,
     BusinessUpdate,
 )
@@ -107,6 +110,15 @@ def business_detail(request, slug):
         )
     )
 
+    ratings = business.ratings.all()
+    if business.owner_id:
+        # A previous customer who becomes the owner is excluded from the score.
+        ratings = ratings.exclude(user_id=business.owner_id)
+    rating_summary = ratings.aggregate(average=Avg("rating"), count=Count("pk"))
+    my_rating = None
+    if request.user.is_authenticated:
+        my_rating = ratings.filter(user=request.user).values_list("rating", flat=True).first()
+
     fan_count = business.fans.count()
     event_count = business.events.filter(public_event_visibility_q(now)).count()
     update_count = business.updates.filter(
@@ -123,6 +135,9 @@ def business_detail(request, slug):
             "featured_update": featured_update,
             "updates": updates,
             "gallery_images": gallery_images,
+            "rating_average": rating_summary["average"],
+            "rating_count": rating_summary["count"],
+            "my_rating": my_rating,
             "fan_count": fan_count,
             "event_count": event_count,
             "update_count": update_count,
@@ -770,3 +785,24 @@ def resolve_business_transfer(request, slug, transfer_id):
     transfer.save(update_fields=["status", "resolved_at"])
     messages.success(request, _("Business transfer updated."))
     return redirect("businesses:my_businesses")
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def rate_business(request, slug):
+    business = get_object_or_404(
+        BusinessListing.objects.select_for_update(), slug=slug, is_active=True,
+    )
+    rating = request.POST.get("rating", "")
+    if rating not in {"0", "1", "2", "3", "4", "5"}:
+        return HttpResponseBadRequest(_("Invalid rating."))
+    if rating == "0":
+        BusinessRating.objects.filter(business=business, user=request.user).delete()
+    elif business.owner_id == request.user.pk:
+        return HttpResponseForbidden(_("You cannot rate your own business."))
+    else:
+        BusinessRating.objects.update_or_create(
+            business=business, user=request.user, defaults={"rating": int(rating)},
+        )
+    return redirect(reverse("businesses:detail", args=[business.slug]) + "#business-ratings")
