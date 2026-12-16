@@ -30,6 +30,9 @@ def home(request):
         html_lang = "es"
         privacy = "Política de privacidad"
         terms = "Términos de servicio"
+        purpose = 'FANZ es una plataforma comunitaria multilingüe para personas de 18 años o más que conecta a creadores, fans y negocios mediante contenido social, comercio digital, compañeros de IA y eventos locales.'
+        google_notice = 'El inicio de sesión con Google es opcional. FANZ utiliza tu correo electrónico y la información básica de tu perfil de Google para crear o vincular tu cuenta, autenticarte y proteger el acceso.'
+        safety_notice = 'FANZ prohíbe las imágenes íntimas no consentidas, incluidas las generadas por IA, y no utiliza las API de Google con esos fines.'
 
     elif is_portuguese:
         title_line = (
@@ -45,6 +48,9 @@ def home(request):
         html_lang = "pt"
         privacy = "Política de privacidade"
         terms = "Termos de serviço"
+        purpose = 'FANZ é uma plataforma comunitária multilíngue para pessoas com 18 anos ou mais que conecta criadores, fãs e empresas por meio de conteúdo social, comércio digital, companheiros de IA e eventos locais.'
+        google_notice = 'O login com o Google é opcional. O FANZ utiliza seu e-mail e as informações básicas do seu perfil do Google para criar ou vincular sua conta, autenticar você e proteger o acesso.'
+        safety_notice = 'O FANZ proíbe imagens íntimas não consensuais, inclusive as geradas por IA, e não utiliza as APIs do Google para esses fins.'
 
     else:
         title_line = "Creator Economy ✦ AI Friends ✦ Penny Auctions"
@@ -57,6 +63,9 @@ def home(request):
         html_lang = "en"
         privacy = "Privacy Policy"
         terms = "Terms of Service"
+        purpose = 'FANZ is an adults-only (18+) multilingual community platform connecting creators, fans and businesses through social content, digital commerce, AI companions and local events.'
+        google_notice = 'Google Sign-In is optional. FANZ uses your Google email address and basic profile information to create or link your account, authenticate you and protect account access.'
+        safety_notice = 'FANZ prohibits non-consensual intimate imagery, including AI-generated imagery, and does not use Google APIs for such purposes.'
 
     return HttpResponse(f"""
 <!DOCTYPE html>
@@ -82,10 +91,32 @@ body {{
     margin-top: auto;
     padding-top: 36px;
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+}}
+
+.legal-links {{
+    display: flex;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 12px 20px;
-    font-size: 14px;
+    gap: 8px 14px;
+}}
+
+.legal-copy {{
+    max-width: 720px;
+    color: #d0d4e8;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}}
+
+.legal-copy p {{
+    margin: 0 0 8px;
+}}
+
+.legal-copy p:last-child {{
+    margin-bottom: 0;
 }}
 
 .legal-footer a {{
@@ -192,8 +223,16 @@ body {{
   </main>
 
   <footer class="legal-footer">
-    <a href="/PrivacyPolicy/?lang={html_lang}">{privacy}</a>
-    <a href="/TOS/?lang={html_lang}">{terms}</a>
+    <div class="legal-links">
+      <a href="/PrivacyPolicy/?lang={html_lang}">{privacy}</a>
+      <span aria-hidden="true">|</span>
+      <a href="/TOS/?lang={html_lang}">{terms}</a>
+    </div>
+    <div class="legal-copy">
+      <p>{purpose}</p>
+      <p>{google_notice}</p>
+      <p>{safety_notice}</p>
+    </div>
   </footer>
 </body>
 </html>
