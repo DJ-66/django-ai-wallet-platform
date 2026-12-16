@@ -187,7 +187,7 @@ body {{
   <p>
     <a href="/auctions/feed/" style="display:inline-block;margin:8px;padding:14px 22px;background:#6c5ce7;color:white;text-decoration:none;border-radius:10px;">{feed}</a>
     <a href="/auctions/signup/" style="display:inline-block;margin:8px;padding:14px 22px;background:#00b894;color:white;text-decoration:none;border-radius:10px;">{signup}</a>
-    <a href="/accounts/login/" style="display:inline-block;margin:8px;padding:14px 22px;background:#2d3436;color:white;text-decoration:none;border-radius:10px;">{login}</a>
+    <a href="/accounts/login/" style="display:inline-block;margin:8px;padding:14px 22px;background:#8e24aa;color:white;text-decoration:none;border-radius:10px;">{login}</a>
   </p>
   </main>
 
