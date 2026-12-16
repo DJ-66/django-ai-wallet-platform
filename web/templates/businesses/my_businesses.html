@@ -67,11 +67,13 @@
         </div>
         <div class="business-actions">
 
+            {% if user_can_create_events %}
             <a
             class="business-action business-action--my-biz"
             href="{% url 'create_event' %}?business={{ business.pk }}">
             {% trans "Create Event" %}
             </a>
+            {% endif %}
 
             <a
             class="business-action business-action--my-biz"

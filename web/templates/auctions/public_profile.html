@@ -220,7 +220,7 @@
             </div>
         {% endif %}
 
- {% if profile.bank_qr_image and creator_wallet and creator_wallet.credits >= 500 %}
+ {% if profile.bank_qr_image and payment_qr_eligible %}
 
                 <div class="buy-credits-card">
 

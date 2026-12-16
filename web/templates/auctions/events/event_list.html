@@ -1,45 +1,33 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
+{% get_current_language as event_language %}
+<style>
+  .event-list > .event-list-card:only-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(100%, 36rem);
+  }
+</style>
 <section class="event-list-page">
   <div class="event-list-header">
-        <div>
-
-  {% if selected_business %}
-
-    <h1>{{ selected_business.name }} Events</h1>
-
-    <p>
-      Discover upcoming events for
-      <strong>{{ selected_business.name }}</strong> (Below).
-    </p>
-    <br>
-    <p>
-      <a href="{% url 'event_list' %}" class="view-various-events">
-        ← View Various Events
+    <div>
+      {% if selected_business %}
+        <h1>{% blocktrans with name=selected_business.name %}Events at {{ name }}{% endblocktrans %}</h1>
+        <a href="{% url 'event_list' %}?lang={{ event_language }}" class="view-various-events">
+          ← {% trans "All events" %}
+        </a>
+      {% else %}
+        <h1>{% trans "Events" %}</h1>
+      {% endif %}
+    </div>
+    {% if user_can_create_events %}
+      <a class="event-create-link"
+         href="{% url 'create_event' %}?lang={{ event_language }}{% if selected_business and selected_business.owner_id == request.user.id %}&amp;business={{ selected_business.pk }}{% endif %}">
+        + {% trans "Create Event" %}
       </a>
-    </p>
-
-  {% else %}
-
-    <h1>Events</h1>
-
-    <p>
-      Discover upcoming events from creators and businesses.
-    </p>
-
-  {% endif %}
-
-</div>
-
-  {% if user_can_create_events %}
-  <a
-    href="{% url 'create_event' %}"
-    class="event-create-link"
-  >
-    + Create Event
-  </a>
-  {% endif %}
+    {% endif %}
   </div>
 
   {% if events %}
@@ -48,9 +36,9 @@
         <article class="event-list-card">
           {% if event.image %}
             <a
-              href="{% url 'event_detail' event.id %}"
+              href="{% url 'event_detail' event.id %}?lang={{ event_language }}"
               class="event-list-image"
-              aria-label="View {{ event.title }}"
+              aria-label="{% blocktrans with title=event.title %}View {{ title }}{% endblocktrans %}"
             >
               <img
                 src="{{ event.image.url }}"
@@ -62,12 +50,12 @@
 
           <div class="event-list-content">
             <div class="event-list-meta">
-              <span>{{ event.get_event_type_display }}</span>
-              <span>{{ event.start_at|date:"M j, Y" }}</span>
+              <span>{% trans event.get_event_type_display %}</span>
+              <span>{{ event.start_at|date:"SHORT_DATETIME_FORMAT" }}</span>
             </div>
 
             <h2>
-              <a href="{% url 'event_detail' event.id %}">
+              <a href="{% url 'event_detail' event.id %}?lang={{ event_language }}">
                 {{ event.title }}
               </a>
             </h2>
@@ -88,14 +76,14 @@
 
             {% if event.business %}
               <p class="event-list-host">
-                Hosted by
+                {% trans "Hosted by" %}
                 <a href="{% url 'businesses:detail' event.business.slug %}">
                   {{ event.business.name }}
                 </a>
               </p>
             {% else %}
               <p class="event-list-host">
-                Hosted by
+                {% trans "Hosted by" %}
                 <a href="{% url 'public_profile' event.creator.username %}">
                   @{{ event.creator.username }}
                 </a>
@@ -107,8 +95,7 @@
     </div>
   {% else %}
     <div class="event-list-empty">
-      <h2>No upcoming events yet</h2>
-      <p>Be the first to create one.</p>
+      <h2>{% trans "No upcoming events yet" %}</h2>
     </div>
   {% endif %}
 </section>

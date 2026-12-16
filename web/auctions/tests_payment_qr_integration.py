@@ -557,7 +557,7 @@ class PaymentQRIntegrationTests(TestCase):
             response, 'class="profile-payment-settings"'
         )
         self.assertContains(
-            response, "at least 500 FANZ credits"
+            response, "at least 200 FANZ credits"
         )
 
         for name in (
@@ -594,7 +594,7 @@ class PaymentQRIntegrationTests(TestCase):
         from django.conf import settings
         from django.urls import reverse
 
-        self.wallet.credits = 499
+        self.wallet.credits = 199
         self.wallet.save(update_fields=["credits"])
 
         self.client.force_login(self.user)
@@ -606,7 +606,7 @@ class PaymentQRIntegrationTests(TestCase):
 
         self.assertContains(
             response,
-            "Public payment card hidden",
+            "Public payment card hidden — minimum 200 credits required.",
         )
 
         self.assertContains(
@@ -633,9 +633,12 @@ class PaymentQRIntegrationTests(TestCase):
         self.select_presets()
 
         for balance, visible in (
-            (499, False),
-            (500, True),
-            (501, True),
+            (199, False),
+            (200, True),
+            (201, True),
+            (299, True),
+            (300, True),
+            (301, True),
         ):
             with self.subTest(balance=balance):
                 self.wallet.credits = balance
@@ -647,6 +650,9 @@ class PaymentQRIntegrationTests(TestCase):
 
                 self.assertEqual(response.status_code, 200)
 
+                self.assertEqual(
+                    'class="payment-notes"' in response.content.decode(), visible
+                )
                 if visible:
                     self.assertContains(
                         response, 'class="payment-qr-image"'
@@ -683,6 +689,40 @@ class PaymentQRIntegrationTests(TestCase):
             response, 'class="payment-qr-image"'
         )
 
+    def test_200_unlocks_payment_card_without_unlocking_sui(self):
+        from django.conf import settings
+        from django.urls import reverse
+
+        self.client.force_login(self.user)
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "en"
+        for amount in (200, 299, 300, 301, 499, 500):
+            with self.subTest(amount=amount):
+                self.wallet.credits = amount
+                self.wallet.save(update_fields=["credits"])
+                response = self.client.get(reverse("edit_profile"))
+                self.assertTrue(response.context["payment_qr_eligible"])
+                self.assertEqual(response.context["sui_wallet_unlocked"], amount >= 300)
+                self.assertEqual(
+                    "sui_address" in response.context["form"].fields, amount >= 300
+                )
+                self.assertContains(response, "Public payment card enabled.")
+                self.assertNotContains(response, "Public payment card hidden")
+
+    def test_saved_instructions_follow_creator_balance_and_require_an_image(self):
+        for amount, image, visible in (
+            (199, "payment_qr/test.png", False),
+            (200, "payment_qr/test.png", True),
+            (200, "", False),
+        ):
+            with self.subTest(amount=amount, image=image):
+                self.wallet.credits = amount
+                self.wallet.save(update_fields=["credits"])
+                self.profile.bank_qr_image = image
+                self.profile.save(update_fields=["bank_qr_image"])
+                response = self.client.get("/QRFixture/", {"lang": "en"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual("Legacy payment notes" in response.content.decode(), visible)
+
     def test_ux_enabled_status(self):
         from django.conf import settings
         from django.urls import reverse
@@ -698,11 +738,39 @@ class PaymentQRIntegrationTests(TestCase):
             response, "Public payment card enabled."
         )
 
+    def test_unlocked_sui_notice_and_qr_minimum_in_all_languages(self):
+        from django.conf import settings
+        from django.urls import reverse
+
+        self.client.force_login(self.user)
+        self.wallet.credits = 300
+        self.wallet.save(update_fields=["credits"])
+        for language, qr, notice in (
+            ("en", "200 FANZ credits", "You need at least 300 FANZ credits to add or edit"),
+            ("es", "200 créditos FANZ", "Necesitas al menos 300 créditos FANZ para añadir o editar"),
+            ("pt", "200 créditos FANZ", "Você precisa de pelo menos 300 créditos FANZ para adicionar ou editar"),
+        ):
+            with self.subTest(language=language):
+                self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
+                response = self.client.get(reverse("edit_profile"))
+                self.assertContains(response, qr)
+                self.assertContains(response, notice, count=1)
+                self.assertContains(response, 'name="sui_address"')
+                self.assertContains(response, 'aria-describedby="id_sui_address_minimum id_sui_address_helptext"')
+                self.assertContains(response, 'id="id_sui_address_helptext"')
+                html = response.content.decode()
+                self.assertLess(html.index('for="id_sui_address"'), html.index(notice))
+                self.assertLess(html.index(notice), html.index('name="sui_address"'))
+                self.assertNotContains(response, "500 FANZ credits" if language == "en" else "500 créditos FANZ")
+
     def test_ux_localized_payment_section(self):
         from django.conf import settings
         from django.urls import reverse
 
         self.client.force_login(self.user)
+
+        self.wallet.credits = 200
+        self.wallet.save(update_fields=["credits"])
 
         for language, heading in (
             ("en", "Payment QR Settings"),
@@ -719,6 +787,11 @@ class PaymentQRIntegrationTests(TestCase):
                 )
 
                 self.assertContains(response, heading)
+                self.assertContains(
+                    response, "300 FANZ credits" if language == "en" else "300 créditos FANZ"
+                )
+                self.assertNotContains(response, 'name="sui_address"')
+                self.assertContains(response, "200 FANZ credits" if language == "en" else "200 créditos FANZ")
 
     def test_ux_legacy_translation_data_preserved(self):
         translation = UserProfileTranslation.objects.create(

@@ -1,6 +1,9 @@
 import os
 from urllib.parse import quote, urlencode
 from django.conf import settings
+from auctions.capabilities import can_create_events
+from auctions.event_visibility import public_event_visibility_q
+from auctions.models import Event
 from auctions.qr_utils import make_branded_referral_qr
 from auctions.wallet_setup import provision_user_wallet
 import traceback
@@ -101,7 +104,7 @@ def business_detail(request, slug):
     )
 
     fan_count = business.fans.count()
-    event_count = business.events.count()
+    event_count = business.events.filter(public_event_visibility_q(now)).count()
     update_count = business.updates.filter(
         is_published=True,
         scheduled_for__lte=now,
@@ -234,6 +237,7 @@ def my_businesses(request):
             ),
             event_count=Count(
                 "events",
+                filter=Q(events__in=Event.objects.filter(public_event_visibility_q())),
                 distinct=True,
             ),
             update_count=Count(
@@ -249,6 +253,7 @@ def my_businesses(request):
         "businesses/my_businesses.html",
         {
             "businesses": businesses,
+            "user_can_create_events": can_create_events(request.user),
         },
     )
 

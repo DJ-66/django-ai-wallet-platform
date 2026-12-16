@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from businesses.models import BusinessListing
 
+from .event_visibility import public_event_visibility_q
 from .models import (
     Auction,
     DiscoveryHub,
@@ -1014,10 +1015,7 @@ def _search_auctions(query, limit):
 def _search_events(query, limit):
     rows = (
         Event.objects
-        .filter(
-            is_published=True,
-            is_cancelled=False,
-        )
+        .filter(public_event_visibility_q())
         .filter(
             Q(title__icontains=query)
             | Q(description__icontains=query)

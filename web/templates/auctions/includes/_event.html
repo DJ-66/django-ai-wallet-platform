@@ -42,11 +42,11 @@
     </div>
 
     <p class="feed-username">
-        🗓️ {{ event.start_at|date:"M j, Y" }}
-        · {{ event.start_at|time:"g:i A" }}
+        🗓️ {{ event.start_at|date:"DATE_FORMAT" }}
+        · {{ event.start_at|time:"TIME_FORMAT" }}
 
         {% if event.end_at %}
-            – {{ event.end_at|time:"g:i A" }}
+            – {{ event.end_at|time:"TIME_FORMAT" }}
         {% endif %}
     </p>
 

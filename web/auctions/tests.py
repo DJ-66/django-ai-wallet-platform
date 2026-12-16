@@ -4754,6 +4754,38 @@ class UserProfileSuiAddressTests(TestCase):
             "",
         )
 
+    def test_sui_address_unlocks_at_300_without_spending_credits(self):
+        from auctions.forms import UserProfileForm
+        from auctions.models import UserProfile
+
+        self.wallet.credits = 300
+        self.wallet.save(update_fields=["credits"])
+        profile, _ = UserProfile.objects.get_or_create(user=self.user)
+        address = "0x" + "a" * 64
+        form = UserProfileForm(
+            user=self.user, instance=profile, data={"sui_address": address},
+        )
+        self.assertTrue(form.sui_wallet_unlocked)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        profile.refresh_from_db()
+        self.assertEqual(profile.sui_address, address)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.credits, 300)
+
+        # A later balance drop must preserve the saved address on edit.
+        self.wallet.credits = 299
+        self.wallet.save(update_fields=["credits"])
+        self.user.refresh_from_db()
+        locked = UserProfileForm(
+            user=self.user, instance=profile, data={"sui_address": "0x" + "b" * 64},
+        )
+        self.assertNotIn("sui_address", locked.fields)
+        self.assertTrue(locked.is_valid(), locked.errors)
+        locked.save()
+        profile.refresh_from_db()
+        self.assertEqual(profile.sui_address, address)
+
     def test_sui_address_is_normalized_to_lowercase(self):
         from auctions.forms import UserProfileForm
 
@@ -4801,7 +4833,7 @@ class UserProfileSuiAddressTests(TestCase):
     def test_sui_address_locked_below_credit_threshold(self):
         from auctions.forms import UserProfileForm
 
-        self.wallet.credits = 499
+        self.wallet.credits = 299
         self.wallet.save(update_fields=["credits"])
 
         form = UserProfileForm(
@@ -8071,41 +8103,31 @@ class P2PSuiCheckoutViewTests(TestCase):
 
         self.client.force_login(self.buyer)
 
-    def test_authorized_p2p_confirm_renders_four_rails(
-        self,
-    ):
+    def test_authorized_p2p_confirm_renders_four_rails(self):
+        from django.conf import settings
         from django.urls import reverse
 
-        response = self.client.get(
-            reverse(
-                "confirm_founder_p2p_purchase",
-                kwargs={
-                    "listing_id": self.listing.pk,
-                },
-            )
+        url = reverse(
+            "confirm_founder_p2p_purchase",
+            kwargs={"listing_id": self.listing.pk},
         )
-
-        self.assertEqual(
-            response.status_code,
-            200,
-        )
-
-        self.assertContains(
-            response,
-            "Pay 200 Credits",
-        )
-        self.assertContains(
-            response,
-            "Pay with BTC",
-        )
-        self.assertContains(
-            response,
-            "Pay with DOGE",
-        )
-        self.assertContains(
-            response,
-            "Pay with SUI",
-        )
+        for lang, label in (
+            ("en", "Pay with SUI"),
+            ("es", "Pagar con SUI"),
+            ("pt", "Pagar com SUI"),
+        ):
+            with self.subTest(language=lang):
+                self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = lang
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.wsgi_request.LANGUAGE_CODE, lang)
+                for method in ("credits", "btc", "doge", "sui"):
+                    self.assertContains(response, f'value="{method}"')
+                self.assertContains(response, label)
+                if lang == "en":
+                    self.assertContains(response, "Pay 200 Credits")
+                    self.assertContains(response, "Pay with BTC")
+                    self.assertContains(response, "Pay with DOGE")
 
     def test_sui_quote_renders_only_for_correct_buyer_and_listing(
         self,

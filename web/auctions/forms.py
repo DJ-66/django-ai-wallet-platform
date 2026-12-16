@@ -163,11 +163,13 @@ class EventForm(forms.ModelForm):
                 }
             ),
             "start_at": forms.DateTimeInput(
+                format="%Y-%m-%dT%H:%M",
                 attrs={
                     "type": "datetime-local",
                 }
             ),
             "end_at": forms.DateTimeInput(
+                format="%Y-%m-%dT%H:%M",
                 attrs={
                     "type": "datetime-local",
                 }
@@ -788,7 +790,7 @@ class FounderFixedPriceListingForm(forms.Form):
 
 
 class UserProfileForm(forms.ModelForm):
-    SUI_MIN_CREDITS = 500
+    SUI_MIN_CREDITS = 300
 
     class Meta:
         model = UserProfile
@@ -980,19 +982,23 @@ class UserProfileForm(forms.ModelForm):
             )
             return
 
-        self.fields[
-            "sui_address"
-        ].widget.attrs.update({
-            "placeholder": "0x... (optional)",
-            "autocomplete": "off",
-            "spellcheck": "false",
-        })
-
         self.fields["sui_address"].help_text = _(
             "Enter once and FANZ will use this address "
             "for Sui tips, donations, custom meme coins, "
             "and @4char vending."
         )
+
+        self.fields[
+            "sui_address"
+        ].widget.attrs.update({
+            "placeholder": _("0x... (optional)"),
+            "aria-describedby": (
+                f"{self['sui_address'].auto_id}_minimum "
+                f"{self['sui_address'].auto_id}_helptext"
+            ),
+            "autocomplete": "off",
+            "spellcheck": "false",
+        })
 
     def clean_sui_address(self):
         import re

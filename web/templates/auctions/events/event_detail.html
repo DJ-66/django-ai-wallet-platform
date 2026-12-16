@@ -1,15 +1,30 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load post_content %}
 
 {% block content %}
 
+{% get_current_language as event_language %}
+<style>
+  .event-detail-page .event-detail-back {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: 44px;
+    padding: .7rem 1rem;
+    align-items: center;
+    border-radius: .75rem;
+    background: white;
+    color: #17233b;
+    border: 1px solid #cbd5e1;
+  }
+</style>
 <section class="event-detail-page">
 
     <a
-        href="{% url 'event_list' %}"
+        href="{% url 'event_list' %}?lang={{ event_language }}"
         class="event-detail-back"
     >
-        ← Back to Events
+        ← {% trans "Back to Events" %}
     </a>
 
     <article class="event-detail-card">
@@ -27,7 +42,7 @@
     <div class="event-detail-meta">
 
         <span>
-            {{ event.get_event_type_display }}
+            {% trans event.get_event_type_display %}
         </span>
 
     </div>
@@ -41,7 +56,7 @@
     {% if event.business %}
         <p>
 
-            Hosted by
+            {% trans "Hosted by" %}
 
             <a href="{% url 'businesses:detail' event.business.slug %}">
                 {{ event.business.name }}
@@ -52,7 +67,7 @@
     
     <p>
 
-        Created by
+        {% trans "Created by" %}
 
         <a href="{% url 'public_profile' event.creator.username %}">
             @{{ event.creator.username }}
@@ -65,18 +80,18 @@
         <div class="event-detail-info">
 
     <p>
-        <strong>📅 Date</strong><br>
-        {{ event.start_at|date:"l, F j, Y" }}
+        <strong>📅 {% trans "Date" %}</strong><br>
+        {{ event.start_at|date:"DATE_FORMAT" }}
     </p>
 
     <p>
-        <strong>🕖 Time</strong><br>
-        {{ event.start_at|date:"g:i A" }}
+        <strong>🕖 {% trans "Time" %}</strong><br>
+        {{ event.start_at|time:"TIME_FORMAT" }}
     </p>
 
     {% if event.location %}
     <p>
-        <strong>📍 Location</strong><br>
+        <strong>📍 {% trans "Location" %}</strong><br>
 
         <a
             href="https://www.google.com/maps/search/?api=1&query={{ event.location|urlencode }}"
@@ -90,15 +105,15 @@
 
     {% if event.end_at %}
     <p>
-        <strong>🏁 Ends</strong><br>
-        {{ event.end_at|date:"g:i A" }}
+        <strong>🏁 {% trans "Ends" %}</strong><br>
+        {{ event.end_at|date:"DATETIME_FORMAT" }}
     </p>
     {% endif %}
 
 </div>
 
         <section class="event-detail-description">
-    <h2>About This Event</h2>
+    <h2>{% trans "About This Event" %}</h2>
 
     <div class="event-detail-description__body">
         {{ event.description|render_fanz_plaintext }}
@@ -107,7 +122,7 @@
 
         <section class="event-detail-actions">
 
-    <h2>Actions</h2>
+    <h2>{% trans "Actions" %}</h2>
 
     <div class="event-detail-action-grid">
         {% if event.location %}
@@ -117,7 +132,7 @@
                 rel="noopener noreferrer"
                 class="event-detail-action"
             >
-                📍 Directions
+                📍 {% trans "Directions" %}
             </a>
         {% endif %}
 
@@ -126,23 +141,24 @@
             class="event-detail-action"
             id="event-share-button"
         >
-            🔗 Share Event
+            🔗 {% trans "Share Event" %}
         </button>
 
         {% if request.user == event.creator %}
     <a
-        href="{% url 'edit_event' event.id %}"
+        href="{% url 'edit_event' event.id %}?lang={{ event_language }}"
         class="event-detail-action"
     >
-        ✏️ Edit Event
+        ✏️ {% trans "Edit Event" %}
     </a>
     {% endif %}
 
     {% if request.user == event.creator %}
     <form
         method="post"
-        action="{% url 'delete_event' event.id %}"
-        onsubmit="return confirm('Delete this event? This cannot be undone.');"
+        action="{% url 'delete_event' event.id %}?lang={{ event_language }}"
+        data-confirm="{% trans 'Delete this event? This cannot be undone.' %}"
+        onsubmit="return confirm(this.dataset.confirm);"
         >
         {% csrf_token %}
 
@@ -150,7 +166,7 @@
             type="submit"
             class="event-detail-action event-detail-action--danger"
         >
-            🗑 Delete Event
+            🗑 {% trans "Delete Event" %}
         </button>
         </form>
         {% endif %}
@@ -159,32 +175,32 @@
     </section>
 
         <section class="event-detail-capabilities">
-    <h2>Expand This Event</h2>
+    <h2>{% trans "Expand This Event" %}</h2>
 
     <div class="event-detail-capability-grid">
 
         <article class="event-detail-capability">
-            <h3>🎟 Admission</h3>
-            <p>Manage entry and attendance.</p>
-            <span>Coming Soon</span>
+            <h3>🎟 {% trans "Admission" %}</h3>
+            <p>{% trans "Manage entry and attendance." %}</p>
+            <span>{% trans "Coming Soon" %}</span>
         </article>
 
         <article class="event-detail-capability">
-            <h3>⭐ Spotlight</h3>
-            <p>Promote this event across FANZ.</p>
-            <span>Coming Soon</span>
+            <h3>⭐ {% trans "Spotlight" %}</h3>
+            <p>{% trans "Promote this event across FANZ." %}</p>
+            <span>{% trans "Coming Soon" %}</span>
         </article>
 
         <article class="event-detail-capability">
-            <h3>👥 Community</h3>
-            <p>Build conversation around this event.</p>
-            <span>Coming Soon</span>
+            <h3>👥 {% trans "Community" %}</h3>
+            <p>{% trans "Build conversation around this event." %}</p>
+            <span>{% trans "Coming Soon" %}</span>
         </article>
 
         <article class="event-detail-capability">
-            <h3>🤖 AI Receptionist</h3>
-            <p>Answer attendee questions automatically.</p>
-            <span>Coming Soon</span>
+            <h3>🤖 {% trans "AI Receptionist" %}</h3>
+            <p>{% trans "Answer attendee questions automatically." %}</p>
+            <span>{% trans "Coming Soon" %}</span>
         </article>
 
     </div>

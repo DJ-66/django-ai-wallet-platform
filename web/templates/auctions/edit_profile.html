@@ -40,6 +40,14 @@
     line-height: 1.5;
 }
 
+.profile-sui-minimum {
+    display: block;
+    margin: 4px 0 8px;
+    font-size: 0.85em;
+    line-height: 1.5;
+    color: #493275;
+}
+
 .profile-payment-settings .payment-eligibility-status {
     font-size: 0.85em;
     font-weight: 600;
@@ -78,12 +86,12 @@
                 <legend>💳 {% trans "Payment QR Settings" %}</legend>
 
                 <p class="payment-eligibility-notice">
-                    {% trans "Your payment QR card is displayed on your public profile only when you have a QR image and at least 500 FANZ credits." %}
+                    {% blocktrans with minimum=payment_qr_minimum %}Your payment QR card is displayed on your public profile only when you have a QR image and at least {{ minimum }} FANZ credits.{% endblocktrans %}
                 </p>
 
-                {% if not sui_wallet_unlocked %}
+                {% if not payment_qr_eligible %}
                     <p class="payment-eligibility-status">
-                        🔒 {% trans "Public payment card hidden — minimum 500 credits required." %}
+                        🔒 {% blocktrans with minimum=payment_qr_minimum %}Public payment card hidden — minimum {{ minimum }} credits required.{% endblocktrans %}
                     </p>
                 {% elif profile.bank_qr_image %}
                     <p class="payment-eligibility-status">
@@ -103,6 +111,11 @@
         <p>
             {{ field.errors }}
             {{ field.label_tag }}
+            {% if field.name == "sui_address" %}
+                <span class="profile-sui-minimum" id="{{ field.auto_id }}_minimum">
+                    {% blocktrans with minimum=sui_min_credits %}You need at least {{ minimum }} FANZ credits to add or edit your Sui wallet address.{% endblocktrans %}
+                </span>
+            {% endif %}
             {{ field }}
 
             {% if field.help_text %}
@@ -115,23 +128,22 @@
 
         {% if field.name == "payment_message_preset" %}
             </fieldset>
+            {% if not sui_wallet_unlocked %}
+                <div class="profile-sui-locked">
+                    <strong>{% trans "Sui Wallet" %}</strong>
+                    <p>
+                        {% blocktrans trimmed with minimum=sui_min_credits %}
+                            Available with {{ minimum }} FANZ credits.
+                            Add one Sui wallet address and FANZ can
+                            reuse it for Sui tips, donations,
+                            custom meme coins, and @4char vending.
+                        {% endblocktrans %}
+                    </p>
+                </div>
+            {% endif %}
         {% endif %}
 
     {% endfor %}
-
-    {% if not sui_wallet_unlocked %}
-        <div class="profile-sui-locked">
-            <strong>{% trans "Sui Wallet" %}</strong>
-            <p>
-                {% blocktrans with minimum=sui_min_credits %}
-                    Available with {{ minimum }} FANZ credits.
-                    Add one Sui wallet address and FANZ can
-                    reuse it for Sui tips, donations,
-                    custom meme coins, and @4char vending.
-                {% endblocktrans %}
-            </p>
-        </div>
-    {% endif %}
 
     <hr>
 

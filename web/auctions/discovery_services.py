@@ -2,6 +2,7 @@ from django.utils import timezone
 from businesses.services import get_discovery_business_count
 from django.contrib.auth import get_user_model
 from django.db.models import Max, Q
+from .event_visibility import public_event_visibility_q
 from .services import get_public_hashtag_post_count
 from .models import (
     Auction,
@@ -22,11 +23,9 @@ def _get_discovery_event_queryset(hub):
     capabilities cannot drift apart.
     """
     return Event.objects.filter(
+        public_event_visibility_q(),
         business__discovery_hub=hub,
         business__is_active=True,
-        is_published=True,
-        is_cancelled=False,
-        start_at__gte=timezone.now(),
     )
 
 

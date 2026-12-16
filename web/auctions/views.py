@@ -11,6 +11,7 @@ from .models import Hashtag, PostUnlock
 from .hashtags import sync_post_hashtags
 import qrcode
 import requests
+from .capabilities import PAYMENT_QR_CREDIT_THRESHOLD, meets_payment_qr_minimum
 from .qr_utils import make_branded_referral_qr
 from django.conf import settings
 from django.contrib import messages
@@ -4886,6 +4887,10 @@ def edit_profile(request):
         {
             "form": form,
             "profile": profile,
+            "payment_qr_minimum": PAYMENT_QR_CREDIT_THRESHOLD,
+            "payment_qr_eligible": meets_payment_qr_minimum(
+                getattr(request.user, "bidwallet", None)
+            ),
             "sui_wallet_unlocked":
                 form.sui_wallet_unlocked,
             "sui_credit_balance":
@@ -5694,6 +5699,7 @@ def public_profile(request, username):
             "sunsetcam_live": sunsetcam_live,
             "sunsetcam_hls_url": sunsetcam_hls_url,
             "creator_wallet": creator_wallet,
+            "payment_qr_eligible": meets_payment_qr_minimum(creator_wallet),
             "profile_posts": profile_posts,
             "founder_showcase_post": founder_showcase_post,
             "unlocked_post_ids": unlocked_post_ids,

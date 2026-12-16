@@ -1,13 +1,16 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
 <section class="event-form-page">
   <div class="event-form-card">
-    <h1>{% if language == "es" %}Crear evento{% elif language == "pt" %}Criar evento{% else %}Create Event{% endif %}</h1>
+    <h1>{% if is_edit %}{% trans "Edit Event" %}{% else %}{% trans "Create Event" %}{% endif %}</h1>
 
+    {% if not is_edit %}
     <p>
       {% if language == "es" %}Publica un evento para tu comunidad o asócialo con uno de tus negocios.{% elif language == "pt" %}Publique um evento para sua comunidade ou associe-o a uma de suas empresas.{% else %}Publish an event for your community or associate it with one of your businesses.{% endif %}
     </p>
+    {% endif %}
 
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
@@ -40,7 +43,7 @@
       {% endfor %}
 
       <button type="submit" class="event-form-submit">
-        {% if language == "es" %}Crear evento{% elif language == "pt" %}Criar evento{% else %}Create Event{% endif %}
+        {% if is_edit %}{% trans "Save changes" %}{% else %}{% trans "Create Event" %}{% endif %}
       </button>
     </form>
   </div>

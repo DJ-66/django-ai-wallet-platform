@@ -3884,11 +3884,7 @@ msgstr "Usar texto salvo ou padrão"
 msgid "Payment QR Settings"
 msgstr "Configurações de pagamento QR"
 
-msgid "Your payment QR card is displayed on your public profile only when you have a QR image and at least 500 FANZ credits."
-msgstr "Seu cartão de pagamento QR é exibido no seu perfil público somente quando você tem uma imagem QR e pelo menos 500 créditos FANZ."
 
-msgid "Public payment card hidden — minimum 500 credits required."
-msgstr "Cartão de pagamento público oculto — são necessários pelo menos 500 créditos."
 
 msgid "Public payment card enabled."
 msgstr "Cartão de pagamento público habilitado."
@@ -3898,3 +3894,139 @@ msgstr "Adicione uma imagem QR para exibir seu cartão de pagamento."
 
 msgid "Selected payment phrases are available in English, Spanish and Portuguese."
 msgstr "As frases de pagamento selecionadas estão disponíveis em inglês, espanhol e português."
+
+#, python-format
+msgid "Your payment QR card is displayed on your public profile only when you have a QR image and at least %(minimum)s FANZ credits."
+msgstr "Seu cartão de pagamento QR é exibido no seu perfil público somente quando você tem uma imagem QR e pelo menos %(minimum)s créditos FANZ."
+
+#, python-format
+msgid "Public payment card hidden — minimum %(minimum)s credits required."
+msgstr "Cartão de pagamento público oculto — são necessários pelo menos %(minimum)s créditos."
+
+#, python-format
+msgid "You need at least %(minimum)s FANZ credits to create an event."
+msgstr "Você precisa de pelo menos %(minimum)s créditos FANZ para criar um evento."
+
+#, python-format
+msgid "Events at %(name)s"
+msgstr "Eventos de %(name)s"
+
+msgid "All events"
+msgstr "Todos os eventos"
+
+msgid "Hosted by"
+msgstr "Organizado por"
+
+msgid "No upcoming events yet"
+msgstr "Ainda não há eventos programados"
+
+#, python-format
+msgid "View %(title)s"
+msgstr "Ver %(title)s"
+
+msgid "Back to Events"
+msgstr "Voltar aos eventos"
+
+msgid "Date"
+msgstr "Data"
+
+msgid "Time"
+msgstr "Horário"
+
+msgid "Ends"
+msgstr "Termina"
+
+msgid "About This Event"
+msgstr "Sobre o evento"
+
+msgid "Actions"
+msgstr "Ações"
+
+msgid "Share Event"
+msgstr "Compartilhar evento"
+
+msgid "Edit Event"
+msgstr "Editar evento"
+
+msgid "Delete Event"
+msgstr "Excluir evento"
+
+msgid "Save changes"
+msgstr "Salvar alterações"
+
+msgid "Delete this event? This cannot be undone."
+msgstr "Excluir este evento? Esta ação não pode ser desfeita."
+
+msgid "Expand This Event"
+msgstr "Mais opções para o evento"
+
+msgid "Admission"
+msgstr "Entrada"
+
+msgid "Manage entry and attendance."
+msgstr "Gerencie o acesso e a presença."
+
+msgid "Spotlight"
+msgstr "Destaque"
+
+msgid "Promote this event across FANZ."
+msgstr "Divulgue este evento no FANZ."
+
+msgid "Community"
+msgstr "Comunidade"
+
+msgid "Build conversation around this event."
+msgstr "Inicie uma conversa sobre este evento."
+
+msgid "AI Receptionist"
+msgstr "Recepcionista com IA"
+
+msgid "Answer attendee questions automatically."
+msgstr "Responda automaticamente às perguntas dos participantes."
+
+msgid "General"
+msgstr "Geral"
+
+msgid "Promotion"
+msgstr "Promoção"
+
+msgid "Live Music"
+msgstr "Música ao vivo"
+
+msgid "Food"
+msgstr "Gastronomia"
+
+msgid "Holiday"
+msgstr "Feriado"
+
+msgid "Your event was created successfully."
+msgstr "Seu evento foi criado com sucesso."
+
+msgid "Your event was updated successfully."
+msgstr "Seu evento foi atualizado com sucesso."
+
+msgid "Your event was deleted successfully."
+msgstr "Seu evento foi excluído com sucesso."
+
+msgid "Sui Wallet"
+msgstr "Carteira Sui"
+
+msgid "Sui Wallet Address"
+msgstr "Endereço da carteira Sui"
+
+msgid "0x... (optional)"
+msgstr "0x... (opcional)"
+
+#, python-format
+msgid "Available with %(minimum)s FANZ credits. Add one Sui wallet address and FANZ can reuse it for Sui tips, donations, custom meme coins, and @4char vending."
+msgstr "Disponível com %(minimum)s créditos FANZ. Adicione um endereço de carteira Sui para usá-lo no FANZ em gorjetas em Sui, doações, moedas meme personalizadas e vendas de @4char."
+
+msgid "Enter once and FANZ will use this address for Sui tips, donations, custom meme coins, and @4char vending."
+msgstr "Informe o endereço uma única vez para usá-lo no FANZ em gorjetas em Sui, doações, moedas meme personalizadas e vendas de @4char."
+
+msgid "Enter a valid Sui wallet address (0x followed by 64 hexadecimal characters)."
+msgstr "Informe um endereço de carteira Sui válido (0x seguido de 64 caracteres hexadecimais)."
+
+#, python-format
+msgid "You need at least %(minimum)s FANZ credits to add or edit your Sui wallet address."
+msgstr "Você precisa de pelo menos %(minimum)s créditos FANZ para adicionar ou editar o endereço da sua carteira Sui."
