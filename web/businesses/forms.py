@@ -1,4 +1,5 @@
 from django import forms
+from django.core.validators import URLValidator
 from django.forms.widgets import ClearableFileInput
 from django.utils.translation import gettext_lazy as _
 from core.image_utils import process_fanz_image_upload
@@ -39,6 +40,20 @@ class BusinessListingAdminForm(forms.ModelForm):
 
 
 class BusinessListingForm(forms.ModelForm):
+
+    website_url = forms.URLField(
+        required=False,
+        max_length=200,
+        label=_("Website URL"),
+        assume_scheme="https",
+        validators=[URLValidator(schemes=["http", "https"])],
+        widget=forms.TextInput(attrs={
+            "placeholder": "example.com",
+            "autocomplete": "url",
+            "inputmode": "url",
+        }),
+    )
+
     listing_origin = forms.ChoiceField(
         label=_("Who is this listing for?"),
         choices=[
@@ -130,12 +145,6 @@ class BusinessListingForm(forms.ModelForm):
                 attrs={
                     "placeholder": _("Country"),
                     "autocomplete": "country-name",
-                }
-            ),
-            "website_url": forms.URLInput(
-                attrs={
-                    "placeholder": "https://example.com",
-                    "autocomplete": "url",
                 }
             ),
             "phone": forms.TextInput(
