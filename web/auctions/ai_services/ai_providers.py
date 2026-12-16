@@ -7,6 +7,8 @@ class DeepSeekLocalProvider:
         system_prompt,
         history,
         num_predict=512,
+        *,
+        think=None,
     ):
         payload = {
             "model": settings.OLLAMA_MODEL,
@@ -17,6 +19,9 @@ class DeepSeekLocalProvider:
                 "temperature": 0.7,
             },
         }
+
+        if think is not None:
+            payload["think"] = think
 
         response = requests.post(
             settings.OLLAMA_URL,

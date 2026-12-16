@@ -7276,6 +7276,12 @@ Write the next message from {influencer.username}.
             prompt,
             [],
             num_predict=55,
+            think=(
+                False
+                if settings.OLLAMA_MODEL.lower().split(":", 1)[0]
+                == "gemma4"
+                else None
+            ),
         ).strip()
 
         if not reply_text:
