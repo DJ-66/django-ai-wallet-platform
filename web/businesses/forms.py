@@ -39,6 +39,17 @@ class BusinessListingAdminForm(forms.ModelForm):
 
 
 class BusinessListingForm(forms.ModelForm):
+    listing_origin = forms.ChoiceField(
+        label=_("Who is this listing for?"),
+        choices=[
+            ("own", _("This is my business")),
+            ("idbd", _("Created for another business")),
+        ],
+        widget=forms.RadioSelect,
+        initial="own",
+        required=True,
+    )
+
     tos_accepted = forms.BooleanField(
         required=True,
         label=_("I accept the FANZ Terms of Service"),
@@ -52,10 +63,15 @@ class BusinessListingForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         is_edit = kwargs.pop("is_edit", False)
+        is_community_claim = kwargs.pop("is_community_claim", False)
         super().__init__(*args, **kwargs)
 
         if is_edit:
             self.fields.pop("tos_accepted", None)
+        if is_edit or is_community_claim:
+            self.fields.pop("listing_origin", None)
+        else:
+            self.order_fields(["listing_origin"])
 
     class Meta:
         model = BusinessListing

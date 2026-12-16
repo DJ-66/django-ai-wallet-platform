@@ -44,7 +44,9 @@
             {{ business.get_industry_display }}
         </span>
 
-        {% if business.is_claimed %}
+        {% if business.idbd_created %}
+            <span class="business-status business-status--unclaimed">{% trans "IDBD Created" %}</span>
+        {% elif business.is_claimed %}
             <span class="business-status business-status--claimed">
                 {% trans "Claimed" %}
             </span>

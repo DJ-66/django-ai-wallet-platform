@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block content %}
+<section class="event-form-page">
+<div class="event-form-card">
+<h1>{% trans "Transfer business listing" %}</h1>
+<h2>{{ business.name }}</h2>
+<p>{% trans "Transfer the FANZ listing to another account. Any payment is arranged outside FANZ." %}</p>
+{% if pending %}
+<p>{% trans "Pending recipient" %}: @{{ pending.recipient.username }}</p>
+<form method="post" action="{% url 'businesses:resolve_transfer' business.slug pending.pk %}">
+{% csrf_token %}
+<button type="submit" name="action" value="cancel">{% trans "Cancel transfer" %}</button>
+</form>
+{% else %}
+<form method="post" action="{% url 'businesses:request_transfer' business.slug %}">
+{% csrf_token %}
+<label for="recipient">{% trans "Recipient FANZ username" %}</label>
+<input type="text" id="recipient" name="recipient" required maxlength="150" autocomplete="off">
+<button type="submit" class="event-form-submit">{% trans "Send transfer" %}</button>
+</form>
+{% endif %}
+<a href="{% url 'businesses:my_businesses' %}">{% trans "My Businesses" %}</a>
+</div>
+</section>
+{% endblock %}

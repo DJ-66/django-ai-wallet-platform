@@ -71,6 +71,7 @@ class BusinessListing(models.Model):
     )
 
     is_claimed = models.BooleanField(default=False)
+    idbd_created = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
 
     source_name = models.CharField(
@@ -309,3 +310,40 @@ class BusinessMedia(models.Model):
 
     def __str__(self):
         return f"{self.business.name}: {self.caption or 'Business image'}"
+
+
+class BusinessListingTransfer(models.Model):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    CANCELLED = "cancelled"
+    DECLINED = "declined"
+    STATUS_CHOICES = [
+        (PENDING, _("Pending")),
+        (ACCEPTED, _("Accepted")),
+        (CANCELLED, _("Cancelled")),
+        (DECLINED, _("Declined")),
+    ]
+
+    business = models.ForeignKey(
+        BusinessListing, on_delete=models.CASCADE, related_name="transfers",
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        related_name="sent_business_transfers",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        related_name="received_business_transfers",
+    )
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["business"],
+                condition=models.Q(status="pending"),
+                name="business_single_pending_transfer",
+            )
+        ]

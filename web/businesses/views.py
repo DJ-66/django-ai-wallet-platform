@@ -10,7 +10,10 @@ import traceback
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from datetime import timedelta
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import F, Q
+from django.views.decorators.http import require_POST
+from django.contrib.auth import get_user_model
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.shortcuts import get_object_or_404, redirect, render
@@ -23,6 +26,7 @@ from .forms import (
 from .models import (
     BusinessFan,
     BusinessListing,
+    BusinessListingTransfer,
     BusinessMedia,
     BusinessUpdate,
 )
@@ -144,17 +148,23 @@ def business_create(request):
             request.POST,
             request.FILES,
             instance=community_business,
+            is_community_claim=bool(community_business),
             
         )
 
         if form.is_valid():
             business = form.save(commit=False)
             business.owner = request.user
+            # Claimed is the existing internal managed-listing guard.
+            # IDBD listings are managed by the creator until acceptance.
             business.is_claimed = True
+            business.idbd_created = form.cleaned_data.get("listing_origin") == "idbd"
             business.is_active = True
             business.save()
 
-            if community_business:
+            if business.idbd_created:
+                messages.success(request, _("IDBD listing created. You can transfer it from My Businesses."))
+            elif community_business:
                 messages.success(
                     request,
                     (
@@ -182,6 +192,7 @@ def business_create(request):
     else:
         form = BusinessListingForm(
             instance=community_business,
+            is_community_claim=bool(community_business),
             
         )
 
@@ -254,6 +265,11 @@ def my_businesses(request):
         {
             "businesses": businesses,
             "user_can_create_events": can_create_events(request.user),
+            "incoming_transfers": BusinessListingTransfer.objects.filter(
+                recipient=request.user, status=BusinessListingTransfer.PENDING,
+                business__idbd_created=True, business__is_active=True,
+                business__owner_id=F("sender_id"),
+            ).select_related("business", "sender"),
         },
     )
 
@@ -356,9 +372,10 @@ def grow_business(request, slug):
 
 
 @login_required
+@transaction.atomic
 def business_edit(request, slug):
     business = get_object_or_404(
-        BusinessListing,
+        BusinessListing.objects.select_for_update(),
         slug=slug,
         owner=request.user,
     )
@@ -401,9 +418,10 @@ def business_edit(request, slug):
 
 
 @login_required
+@transaction.atomic
 def publish_business_update(request, slug):
     business = get_object_or_404(
-        BusinessListing,
+        BusinessListing.objects.select_for_update(),
         slug=slug,
         owner=request.user,
     )
@@ -494,9 +512,10 @@ def publish_business_update(request, slug):
 
 
 @login_required
+@transaction.atomic
 def delete_business_update(request, slug, update_id):
     business = get_object_or_404(
-        BusinessListing,
+        BusinessListing.objects.select_for_update(),
         slug=slug,
         owner=request.user,
     )
@@ -529,9 +548,10 @@ def delete_business_update(request, slug, update_id):
 
 
 @login_required
+@transaction.atomic
 def upload_business_media(request, slug):
     business = get_object_or_404(
-        BusinessListing,
+        BusinessListing.objects.select_for_update(),
         slug=slug,
         owner=request.user,
         is_active=True,
@@ -630,9 +650,10 @@ def upload_business_media(request, slug):
 
 
 @login_required
+@transaction.atomic
 def delete_business_media(request, slug):
     business = get_object_or_404(
-        BusinessListing,
+        BusinessListing.objects.select_for_update(),
         slug=slug,
         owner=request.user,
         is_active=True,
@@ -677,3 +698,75 @@ def delete_business_media(request, slug):
         "businesses:detail",
         slug=business.slug,
     )
+
+
+@login_required
+def transfer_business(request, slug):
+    business = get_object_or_404(
+        BusinessListing, slug=slug, owner=request.user,
+        idbd_created=True, is_active=True,
+    )
+    pending = business.transfers.filter(status=BusinessListingTransfer.PENDING).select_related("recipient").first()
+    return render(request, "businesses/transfer_business.html", {
+        "business": business, "pending": pending,
+    })
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def request_business_transfer(request, slug):
+    business = get_object_or_404(
+        BusinessListing.objects.select_for_update(),
+        slug=slug, owner=request.user, idbd_created=True, is_active=True,
+    )
+    username = request.POST.get("recipient", "").strip().removeprefix("@")
+    recipient = get_user_model().objects.filter(username=username, is_active=True).first()
+    if recipient is None or recipient.pk == request.user.pk:
+        messages.error(request, _("Choose another active FANZ account."))
+    elif business.transfers.filter(status=BusinessListingTransfer.PENDING).exists():
+        messages.error(request, _("Cancel the existing transfer first."))
+    else:
+        BusinessListingTransfer.objects.create(
+            business=business, sender=request.user, recipient=recipient,
+        )
+        messages.success(request, _("Transfer sent. The recipient can accept in My Businesses."))
+    return redirect("businesses:transfer", slug=business.slug)
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def resolve_business_transfer(request, slug, transfer_id):
+    # Always lock listing before the pending transfer, including cancellation.
+    business = get_object_or_404(
+        BusinessListing.objects.select_for_update(), slug=slug,
+        idbd_created=True, is_active=True, owner__isnull=False,
+    )
+    transfer = get_object_or_404(
+        BusinessListingTransfer.objects.select_for_update(),
+        pk=transfer_id, business=business, status=BusinessListingTransfer.PENDING,
+        sender_id=business.owner_id,
+    )
+    action = request.POST.get("action")
+    if action == "cancel" and request.user.pk == transfer.sender_id:
+        transfer.status = BusinessListingTransfer.CANCELLED
+    elif request.user.pk == transfer.recipient_id and action in {"accept", "decline"}:
+        if action == "accept":
+            if request.POST.get("authorized") != "yes":
+                messages.error(request, _("Confirm that you are authorized to manage this business."))
+                return redirect("businesses:my_businesses")
+            business.owner = request.user
+            business.is_claimed = True
+            business.idbd_created = False
+            business.save(update_fields=["owner", "is_claimed", "idbd_created", "updated_at"])
+            transfer.status = BusinessListingTransfer.ACCEPTED
+        else:
+            transfer.status = BusinessListingTransfer.DECLINED
+    else:
+        from django.http import Http404
+        raise Http404
+    transfer.resolved_at = timezone.now()
+    transfer.save(update_fields=["status", "resolved_at"])
+    messages.success(request, _("Business transfer updated."))
+    return redirect("businesses:my_businesses")

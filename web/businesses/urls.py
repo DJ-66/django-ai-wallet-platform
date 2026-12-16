@@ -6,6 +6,10 @@ from . import views
 app_name = "businesses"
 
 urlpatterns = [
+    path("<slug:slug>/transfer/", views.transfer_business, name="transfer"),
+    path("<slug:slug>/transfer/request/", views.request_business_transfer, name="request_transfer"),
+    path("<slug:slug>/transfer/<int:transfer_id>/resolve/", views.resolve_business_transfer, name="resolve_transfer"),
+
     path(
         "create/",
         views.business_create,

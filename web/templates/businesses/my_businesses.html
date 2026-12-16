@@ -28,6 +28,24 @@
     </div>
 </section>
 
+{% if incoming_transfers %}
+<section class="event-form-card">
+    <h2>{% trans "Incoming business transfers" %}</h2>
+    {% for transfer in incoming_transfers %}
+    <article>
+        <h3>{{ transfer.business.name }}</h3>
+        <p>{% trans "From" %} @{{ transfer.sender.username }}</p>
+        <a href="{{ transfer.business.get_absolute_url }}">{% trans "View Business" %}</a>
+        <form method="post" action="{% url 'businesses:resolve_transfer' transfer.business.slug transfer.pk %}">
+            {% csrf_token %}
+            <label><input type="checkbox" name="authorized" value="yes"> {% trans "I am authorized to manage this business." %}</label>
+            <button type="submit" name="action" value="accept">{% trans "Accept transfer" %}</button>
+            <button type="submit" name="action" value="decline">{% trans "Decline transfer" %}</button>
+        </form>
+    </article>
+    {% endfor %}
+</section>
+{% endif %}
 <div class="business-grid">
 
 {% for business in businesses %}
@@ -53,6 +71,10 @@
     <div class="business-card-body">
 
         <h2>{{ business.name }}</h2>
+        {% if business.idbd_created %}
+          <span class="business-status business-status--unclaimed">{% trans "IDBD Created" %}</span>
+          <a class="business-action business-action--my-biz" href="{% url 'businesses:transfer' business.slug %}">{% trans "Transfer business listing" %}</a>
+        {% endif %}
 
         <p>
             {{ business.get_industry_display }}

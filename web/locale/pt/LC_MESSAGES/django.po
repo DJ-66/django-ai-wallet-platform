@@ -4030,3 +4030,78 @@ msgstr "Informe um endereço de carteira Sui válido (0x seguido de 64 caractere
 #, python-format
 msgid "You need at least %(minimum)s FANZ credits to add or edit your Sui wallet address."
 msgstr "Você precisa de pelo menos %(minimum)s créditos FANZ para adicionar ou editar o endereço da sua carteira Sui."
+
+msgid "Who is this listing for?"
+msgstr "Para quem é este perfil?"
+
+msgid "This is my business"
+msgstr "Este é o meu negócio"
+
+msgid "Created for another business"
+msgstr "Criado para outro negócio"
+
+msgid "IDBD Created"
+msgstr "IDBD Created"
+
+msgid "Transfer business listing"
+msgstr "Transferir perfil de negócio"
+
+msgid "Transfer the FANZ listing to another account. Any payment is arranged outside FANZ."
+msgstr "Transfira o perfil FANZ para outra conta. Qualquer pagamento é combinado fora da FANZ."
+
+msgid "Pending recipient"
+msgstr "Destinatário pendente"
+
+msgid "Cancel transfer"
+msgstr "Cancelar transferência"
+
+msgid "Recipient FANZ username"
+msgstr "Nome de usuário FANZ do destinatário"
+
+msgid "Send transfer"
+msgstr "Enviar transferência"
+
+msgid "Incoming business transfers"
+msgstr "Transferências de negócios recebidas"
+
+msgid "From"
+msgstr "De"
+
+msgid "I am authorized to manage this business."
+msgstr "Estou autorizado a administrar este negócio."
+
+msgid "Accept transfer"
+msgstr "Aceitar transferência"
+
+msgid "Decline transfer"
+msgstr "Recusar transferência"
+
+msgid "Choose another active FANZ account."
+msgstr "Escolha outra conta ativa da FANZ."
+
+msgid "Cancel the existing transfer first."
+msgstr "Cancele primeiro a transferência existente."
+
+msgid "Transfer sent. The recipient can accept in My Businesses."
+msgstr "Transferência enviada. O destinatário pode aceitá-la em Meus Negócios."
+
+msgid "Confirm that you are authorized to manage this business."
+msgstr "Confirme que você está autorizado a administrar este negócio."
+
+msgid "Business transfer updated."
+msgstr "Transferência de negócio atualizada."
+
+msgid "Declined"
+msgstr "Recusada"
+
+msgid "Accepted"
+msgstr "Aceita"
+
+msgid "Cancelled"
+msgstr "Cancelada"
+
+msgid "Pending"
+msgstr "Pendente"
+
+msgid "IDBD listing created. You can transfer it from My Businesses."
+msgstr "Perfil IDBD criado. Você pode transferi-lo em Meus Negócios."
