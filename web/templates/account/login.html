@@ -2,6 +2,7 @@
 {% load i18n %}
 {% load socialaccount %}
 
+{% block extra_css %}{{ block.super }}{% include "account/_google_button_css.html" %}{% endblock %}
 {% block content %}
 <div class="auth-page">
   <div class="auth-card">
@@ -15,10 +16,10 @@
     </p>
 
     {% if google_oauth_enabled %}
-    <a href="{% provider_login_url 'google' %}" class="google-login-btn">
-      <span class="google-icon">G</span>
-          {% trans "Continue with Google" %}
-    </a>
+    <form method="post" action="{% provider_login_url 'google' %}" class="google-login-form">
+      {% csrf_token %}
+      {% include "account/_google_button.html" %}
+    </form>
     {% endif %}
 
     <div class="auth-divider"><span>or</span></div>
