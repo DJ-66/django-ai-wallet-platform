@@ -28,6 +28,8 @@ def home(request):
         signup = "Registrarse"
         login = "Iniciar sesión"
         html_lang = "es"
+        privacy = "Política de privacidad"
+        terms = "Términos de servicio"
 
     elif is_portuguese:
         title_line = (
@@ -41,6 +43,8 @@ def home(request):
         signup = "Cadastrar-se"
         login = "Entrar"
         html_lang = "pt"
+        privacy = "Política de privacidade"
+        terms = "Termos de serviço"
 
     else:
         title_line = "Creator Economy ✦ AI Friends ✦ Penny Auctions"
@@ -51,6 +55,8 @@ def home(request):
         signup = "Sign Up"
         login = "Login"
         html_lang = "en"
+        privacy = "Privacy Policy"
+        terms = "Terms of Service"
 
     return HttpResponse(f"""
 <!DOCTYPE html>
@@ -63,6 +69,34 @@ def home(request):
   <link rel="icon"
       href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤩</text></svg>">
 <style>
+body {{
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}}
+
+.legal-footer {{
+    margin-top: auto;
+    padding-top: 36px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    font-size: 14px;
+}}
+
+.legal-footer a {{
+    color: #d0d4e8;
+    text-decoration: underline;
+}}
+
+.legal-footer a:hover {{
+    color: white;
+}}
+
 .hero-logo {{
     text-align: center;
 }}
@@ -136,6 +170,7 @@ def home(request):
   </a>
 </div>
 
+  <main>
   <div class="hero-logo">
       <span class="hero-emoji">🤩</span>
   </div>
@@ -154,6 +189,12 @@ def home(request):
     <a href="/auctions/signup/" style="display:inline-block;margin:8px;padding:14px 22px;background:#00b894;color:white;text-decoration:none;border-radius:10px;">{signup}</a>
     <a href="/accounts/login/" style="display:inline-block;margin:8px;padding:14px 22px;background:#2d3436;color:white;text-decoration:none;border-radius:10px;">{login}</a>
   </p>
+  </main>
+
+  <footer class="legal-footer">
+    <a href="/PrivacyPolicy/?lang={html_lang}">{privacy}</a>
+    <a href="/TOS/?lang={html_lang}">{terms}</a>
+  </footer>
 </body>
 </html>
 """)
