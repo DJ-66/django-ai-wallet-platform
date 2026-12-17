@@ -696,7 +696,7 @@
         {% for item in feed_items %}
 
         {% if item.item_type == "post" %}
-        {% include "auctions/includes/_feed_post.html" with post=item.object %}
+        {% include "auctions/includes/_feed_post.html" with post=item.object community_feed=True community_first_item=forloop.first %}
 
         {% elif item.item_type == "business_update" %}
         {% include "auctions/includes/_business_update.html" with update=item.object %}
@@ -712,6 +712,23 @@
         <p>{% trans "No community activity yet." %}</p>
         </div>
         {% endfor %}
+
+        {% if feed_next_cursor or feed_has_cursor %}
+        <nav aria-label="{% trans 'Community Feed' %}"
+             style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:20px 0;">
+            {% if feed_has_cursor %}
+            <a class="feed-like-btn" href="{% url 'feed_home' %}?lang={{ language|urlencode }}">
+                {% trans "Community Feed" %}
+            </a>
+            {% endif %}
+            {% if feed_next_cursor %}
+            <a class="feed-like-btn" rel="next"
+               href="{% url 'feed_home' %}?lang={{ language|urlencode }}&amp;cursor={{ feed_next_cursor|urlencode }}">
+                {% trans "Next" %} →
+            </a>
+            {% endif %}
+        </nav>
+        {% endif %}
 
     </div>
 </div>

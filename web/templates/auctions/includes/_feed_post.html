@@ -8,7 +8,7 @@
        <div class="feed-post-header">
     {% if post.user.profile.avatar %}
         <a href="{% url 'public_profile_root' post.user.username %}">
-            <img src="{{ post.user.profile.avatar.url }}" class="feed-avatar">
+            <img src="{{ post.user.profile.avatar.url }}" class="feed-avatar"{% if community_feed and not community_first_item %} loading="lazy"{% endif %}>
         </a>
     {% else %}
         <a href="{% url 'public_profile_root' post.user.username %}">

@@ -779,6 +779,7 @@ def ensure_api_key(node):
 
 
 def feed_home(request):
+    from .community_feed import build_community_page
     from .event_visibility import public_event_visibility_q
     from .feed_submission_fingerprint import fingerprint_feed_submission
     from .feed_submission_services import (
@@ -957,20 +958,6 @@ def feed_home(request):
         )
     )
 
-    posts = prepare_feed_posts(
-        posts,
-        language=language,
-    )
-
-    # YouTube media belongs on creator profiles and discovery feeds,
-    # rather than the general Community Feed.
-    from .templatetags.youtube_media import extract_youtube_media
-
-    posts = [
-        post for post in posts
-        if not extract_youtube_media(post.content)
-    ]
-
     business_updates = (
         BusinessUpdate.objects
         .select_related(
@@ -1010,41 +997,14 @@ def feed_home(request):
         unlocked_post_ids = []
         recent_notifications = []
 
-    feed_items = []
-
-    for post in posts:
-        feed_items.append({
-            "item_type": "post",
-            "created_at": post.created_at,
-            "object": post,
-        })
-
-    for update in business_updates:
-        feed_items.append({
-            "item_type": "business_update",
-            "created_at": update.created_at,
-            "object": update,
-        })
-
-    for event in events:
-        feed_items.append({
-            "item_type": "event",
-            "created_at": event.created_at,
-            "object": event,
-        })
-
-    feed_items.sort(
-        key=lambda item: (
-            (
-                item["item_type"] == "post"
-                and item["object"].is_pinned
-                and item["object"].user.username.lower() == "dj"
-            ),
-            item["created_at"],
-        ),
-        reverse=True,
+    feed_items, feed_next_cursor, feed_has_cursor = build_community_page(
+        posts,
+        business_updates,
+        events,
+        language=language,
+        cursor=request.GET.get("cursor") if request.method == "GET" else None,
     )
-
+    posts = [item["object"] for item in feed_items if item["item_type"] == "post"]
 
     import uuid
 
@@ -1059,6 +1019,8 @@ def feed_home(request):
             "form": form,
             "posts": posts,
             "feed_items": feed_items,
+            "feed_next_cursor": feed_next_cursor,
+            "feed_has_cursor": feed_has_cursor,
             "unlocked_post_ids": unlocked_post_ids,
             "recent_notifications": recent_notifications,
             "language": language,
