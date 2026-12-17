@@ -71,6 +71,20 @@ def translate_direct_message_for_language(
     if original_language and original_language == language:
         return body
 
+    # Known automatic monetary-tip acknowledgements must not
+    # inherit ambiguous or stale LLM-generated translations.
+    if message.message_type == DirectMessage.SYSTEM and original_language == "en":
+        match = re.fullmatch(
+            r"Thanks for the tip (@[^\s!]+)! I really appreciate the Love ❤️\.",
+            body,
+        )
+        if match:
+            handle = match.group(1)
+            if language == "es":
+                return f"¡Gracias por la propina, {handle}! De verdad aprecio tu cariño ❤️."
+            if language == "pt":
+                return f"Valeu pela gorjeta, {handle}! Agradeço muito o carinho ❤️."
+
     from .dm_localization import DM_PROTECTED_RE
     from collections import Counter
 
