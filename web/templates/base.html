@@ -426,18 +426,18 @@ document.addEventListener("DOMContentLoaded", function () {
           👤 {% trans "Profile" %}
         </a>
 
-      {% else %}
-        <a href="{% url 'signup' %}" class="nav-signup footer-biz-btn">
-          {% trans "Sign up" %}
-        </a>
-      {% endif %}
-
         <a
           href="/b/create/"
           class="footer-biz-btn"
         >
           {% trans "List My Biz" %}
         </a>
+
+      {% else %}
+        <a href="{% url 'signup' %}" class="nav-signup footer-biz-btn">
+          {% trans "Sign up" %}
+        </a>
+      {% endif %}
 
         <a
           href="{% url 'event_list' %}"
