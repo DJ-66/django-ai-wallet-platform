@@ -5044,7 +5044,7 @@ def sunsetcam_status(request):
 
 def public_profile(request, username):
     from .models import PaymentIntent, VendingProduct
-    from .founder_youtube_showcase import select_founder_youtube_post
+    from .profile_feed import build_profile_feed
     profile_user = get_object_or_404(
         User,
         username__iexact=username
@@ -5174,25 +5174,18 @@ def public_profile(request, username):
         include_official_policy=True,
     )
 
-    premium_post_count = profile_posts_qs.filter(
-        is_paid=True
-    ).count()
-
-    profile_posts = prepare_feed_posts(
+    (
+        profile_posts, profile_post_page, profile_post_count,
+        premium_post_count, total_likes, founder_showcase_post,
+    ) = build_profile_feed(
         profile_posts_qs,
+        profile_user=profile_user,
         language=language,
+        page_number=request.GET.get("post_page"),
+        show_profile_credits=show_profile_credits,
+        # Keep the existing informational pages and credit storefront intact.
+        paginate=official_profile_role not in ("informational", "storefront"),
     )
-
-    founder_showcase_post = (
-        select_founder_youtube_post(
-            profile_user=profile_user,
-            posts=profile_posts,
-            language=language,
-        )
-        if show_profile_credits else None
-    )
-
-    total_likes = sum(post.likes.count() for post in profile_posts)
 
     real_fan_count = Fan.objects.filter(
         creator=profile_user
@@ -5663,6 +5656,8 @@ def public_profile(request, username):
             "creator_wallet": creator_wallet,
             "payment_qr_eligible": meets_payment_qr_minimum(creator_wallet),
             "profile_posts": profile_posts,
+            "profile_post_page": profile_post_page,
+            "profile_post_count": profile_post_count,
             "founder_showcase_post": founder_showcase_post,
             "unlocked_post_ids": unlocked_post_ids,
             "premium_post_count": premium_post_count,
