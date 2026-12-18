@@ -1584,6 +1584,7 @@
                     </div>
 
                     <div class="featured-post-body">
+                    {% if fanz_holiday_2026 %}<span aria-hidden="true">🎄✨</span>{% endif %}
                     {% if post.title %}
                     <h3 class="feed-post-title">
                     {{ post.display_title }}
@@ -1678,6 +1679,7 @@
        {% for post in profile_posts %}
        {% if not post.is_pinned %}
         <div class="feed-post-card" id="post-{{ post.id }}">
+        {% if fanz_holiday_2026 %}<span aria-hidden="true">🎄✨</span>{% endif %}
 
     {% if post.title %}
         <h3 class="feed-post-title">{{ post.display_title }}</h3>

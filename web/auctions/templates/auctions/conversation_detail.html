@@ -389,6 +389,7 @@
 
                 <div class="dm-body">
                     {{ message.display_body|render_dm_plaintext }}
+                    {% if fanz_holiday_2026 and message.message_type == "ai" %}<span aria-hidden="true"> 🎄✨</span>{% endif %}
                 </div>
 
                 <div class="dm-time">

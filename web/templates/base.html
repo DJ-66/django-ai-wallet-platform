@@ -2,6 +2,8 @@
 {% load i18n %}
 
 {% load auction_extras %}
+{% load holiday_season %}
+{% holiday_2026 as fanz_holiday_2026 %}
 <!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
@@ -181,7 +183,7 @@ html.fanz-cinema-active .platform-mode-banner {
 <header class="site-header">
 
   <nav>
-     <a href="{% url 'feed_home' %}" class="nav-link nav-icon-link"><span class="nav-emoji">🗨️🤔</span> {% trans "Feed" %}</a>
+     <a href="{% url 'feed_home' %}" class="nav-link nav-icon-link"><span class="nav-emoji">🗨️{% if fanz_holiday_2026 %}🎅🏻{% else %}🤔{% endif %}</span> {% trans "Feed" %}</a>
 
      <a href="/auctions/" class="nav-link nav-icon-link"><span class="nav-emoji">🎁</span> {% trans "Auctions" %}</a>
      <a href="/ai/" class="nav-link nav-icon-link"><span class="nav-emoji">🤖</span> {% trans "AI" %}</a>

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load holiday_season %}
 
 {% block content %}
+{% holiday_2026 as fanz_holiday_2026 %}
 
 <div class="notifications-toolbar">
     <a href="{{ next_url }}" class="back-link">
@@ -21,10 +23,10 @@
                         class="notification-message-link"
                         target="_blank"
                         rel="noopener">
-                        {{ notification.display_message|linebreaksbr }}
+                        {{ notification.display_message|linebreaksbr }} {% if fanz_holiday_2026 %}<span aria-hidden="true">🎄</span>{% endif %}
                     </a>
                 {% else %}
-                    <span>{{ notification.display_message|linebreaksbr }}</span>
+                    <span>{{ notification.display_message|linebreaksbr }} {% if fanz_holiday_2026 %}<span aria-hidden="true">🎄</span>{% endif %}</span>
                 {% endif %}
 
                 <form method="post"

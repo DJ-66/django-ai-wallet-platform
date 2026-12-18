@@ -12,6 +12,7 @@
 
    <div class="post-detail-info-card">
     <div class="post-detail-meta">
+        {% if fanz_holiday_2026 %}<span aria-hidden="true">🎄✨</span>{% endif %}
         <a
             href="{% url 'public_profile_root' post.user.username %}?lang={{ language }}"
             class="post-author-link"

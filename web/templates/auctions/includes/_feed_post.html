@@ -25,7 +25,7 @@
 
         <p class="feed-username">
             {% trans "Created by" %}: @{{ post.user.username }}
-            · {{ post.created_at|timesince }} {% trans "ago" %}
+            · {{ post.created_at|timesince }} {% trans "ago" %} {% if fanz_holiday_2026 %}<span aria-hidden="true">🎄✨</span>{% endif %}
         </p>
 
         {% if not post.is_public %}

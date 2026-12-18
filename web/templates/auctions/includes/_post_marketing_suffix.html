@@ -3,6 +3,7 @@
     {% if marketing_suffix %}
         <div class="post-marketing-suffix">
             {{ post|render_post_marketing }}
+            {% if fanz_holiday_2026 %}<span aria-hidden="true">🎄✨</span>{% endif %}
         </div>
     {% endif %}
 {% endwith %}
