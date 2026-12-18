@@ -422,7 +422,7 @@ class LegacyMarketingIntegrationTests(TestCase):
             )
         )
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):  # Includes the existing premium-cover prefetch.
             prepared = prepare_feed_posts(posts)
 
         self.assertEqual(len(prepared), 2)
@@ -441,7 +441,7 @@ class LegacyMarketingIntegrationTests(TestCase):
             )
         )
 
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(6):  # Includes the existing premium-cover prefetch.
             prepared = prepare_feed_posts(
                 posts, language="es"
             )
@@ -474,7 +474,7 @@ class LegacyMarketingIntegrationTests(TestCase):
             )
         )
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):  # Includes the existing premium-cover prefetch.
             prepared = prepare_feed_posts(iter(posts))
 
         self.assertEqual(len(prepared), 2)

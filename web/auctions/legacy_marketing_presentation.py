@@ -129,3 +129,86 @@ def recognize_legacy_founder_marketing(
         suffix=closer + "\n\n" + cta,
         promotional_token=token,
     )
+
+def recognize_legacy_v2_ending(*, post, publication, body):
+    """Separate validated non-Founder V2 endings for presentation only."""
+    from auctions.ai_services.cta_links import campaign_link, creator_dm_link
+
+    markers = {
+        "ai_v2_gemma4",
+        "ai_v2_sponsor",
+        "ai_v2_credits",
+        "ai_v2_autopost",
+    }
+    if post.is_paid or not post.is_public or publication is None:
+        return None
+
+    if (
+        publication.status != ScheduledPublication.STATUS_PUBLISHED
+        or publication.campaign_key not in markers
+        or not publication.publication_key.startswith("ai:")
+        or publication.feed_post_id != post.pk
+        or publication.creator_id != post.user_id
+        or publication.media_asset_id is not None
+        or publication.content != post.content
+    ):
+        return None
+
+    if post.user.username.casefold() == "sunsetcam":
+        return None
+
+    profile = getattr(post.user, "profile", None)
+    if not getattr(profile, "is_platform_account", False):
+        return None
+
+    try:
+        plan = validate_v2_publication(
+            username=post.user.username,
+            publication_key=publication.publication_key,
+            sequence=1,
+            marker=publication.campaign_key,
+            content=post.content,
+        )
+        if plan.kind == "creative":
+            approved_link = creator_dm_link(post.user.username)
+        elif plan.kind == "cta" and plan.suffix and plan.destination:
+            approved_link = campaign_link(plan.suffix.campaign, plan.destination)
+        else:
+            return None
+    except (ValueError, TypeError):
+        return None
+
+    if not isinstance(body, str):
+        return None
+
+    parts = body.rsplit("\n\n", 2)
+    if len(parts) != 3:
+        return None
+
+    caption, closer, link = parts
+    if (
+        not caption.strip()
+        or not closer.strip()
+        or "\n" in closer
+        or "\r" in closer
+        or not LOCALIZED_PREFIX_RE.match(closer.lstrip())
+    ):
+        return None
+
+    pattern = r"\[([^\[\]\r\n<>]+)\]\(([^()\s<>]+)\)"
+    approved = re.fullmatch(pattern, approved_link)
+    displayed = re.fullmatch(pattern, link.strip())
+
+    if (
+        approved is None
+        or displayed is None
+        or not displayed.group(1).strip()
+        or displayed.group(2) != approved.group(2)
+    ):
+        return None
+
+    return LegacyMarketingPresentation(
+        caption=caption,
+        suffix=closer + "\n\n" + link,
+        promotional_token="",
+    )

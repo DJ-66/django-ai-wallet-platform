@@ -849,6 +849,7 @@ def prepare_feed_posts(posts, language=None):
 
     from auctions.legacy_marketing_presentation import (
         recognize_legacy_founder_marketing,
+        recognize_legacy_v2_ending,
     )
     from auctions.templatetags.post_content import post_body
 
@@ -950,6 +951,14 @@ def prepare_feed_posts(posts, language=None):
                         body=post_body(post.display_content),
                     )
                 )
+                if post.legacy_marketing_presentation is None:
+                    post.legacy_marketing_presentation = (
+                        recognize_legacy_v2_ending(
+                            post=post,
+                            publication=publication,
+                            body=post_body(post.display_content),
+                        )
+                    )
 
     return prepared_posts
 
