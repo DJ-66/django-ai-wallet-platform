@@ -1,0 +1,90 @@
+{% comment %}Shared marketing layout for approved official FANZ AI service accounts.{% endcomment %}
+<section class="fanz-service-panel" aria-labelledby="fanz-service-title">
+    <div class="fanz-service-hero">
+        <div class="fanz-service-mark fanz-service-mark--{{ ai_service.accent }}" aria-hidden="true">{{ ai_service.icon }}</div>
+        <div>
+            <p class="fanz-service-label">{{ ai_service.title }}</p>
+            <h2 id="fanz-service-title">{{ ai_service.headline }}</h2>
+            <p class="fanz-service-summary">{{ ai_service.summary }}</p>
+            {% if ai_service.status == "free" %}
+                <strong class="fanz-service-free">100% GRATIS</strong>
+            {% elif ai_service.status == "soon" %}
+                <div class="fanz-service-price">{% if language == "es" %}150 Créditos / 30 días{% elif language == "pt" %}150 Créditos / 30 dias{% else %}150 Credits / 30 days{% endif %}</div>
+                <strong class="fanz-service-soon">{% if language == "es" %}Activación próximamente{% elif language == "pt" %}Ativação em breve{% else %}Activation Coming Soon{% endif %}</strong>
+            {% endif %}
+        </div>
+    </div>
+    <div class="fanz-service-grid">
+        <article class="fanz-service-card">
+            <h3>{% if language == "es" %}Beneficios{% elif language == "pt" %}Benefícios{% else %}Benefits{% endif %}</h3>
+            <ul>
+                {% for benefit in ai_service.benefits %}
+                    <li>{{ benefit }}</li>
+                {% endfor %}
+            </ul>
+        </article>
+        <article class="fanz-service-card">
+            <h3>{% if language == "es" %}Cómo empezar{% elif language == "pt" %}Como começar{% else %}Getting started{% endif %}</h3>
+            <p>{{ ai_service.access }}</p>
+            {% if ai_service.status == "business" and request.user.is_authenticated %}
+                <a class="fanz-service-button" href="/b/my/businesses/">{% if language == "es" %}Mis negocios{% elif language == "pt" %}Minhas empresas{% else %}My businesses{% endif %}</a>
+            {% elif ai_service.status != "soon" and ai_service.accent != "addons" and not request.user.is_authenticated %}
+                <a class="fanz-service-button" href="{% url 'account_signup' %}">{% if language == "es" %}Crear cuenta FANZ{% elif language == "pt" %}Criar conta FANZ{% else %}Create FANZ account{% endif %}</a>
+            {% endif %}
+            {% if ai_service.status == "business" %}
+                <a class="fanz-service-secondary" href="{% url 'public_profile_root' username='Addons' %}">{% if language == "es" %}Tienda de complementos{% elif language == "pt" %}Loja de complementos{% else %}Addons Store{% endif %}</a>
+            {% endif %}
+        </article>
+    </div>
+    <a class="fanz-service-back" href="{% url 'public_profile_root' username='ai' %}">← {% if language == "es" %}Todos los servicios FANZ AI{% elif language == "pt" %}Todos os serviços FANZ AI{% else %}All FANZ AI services{% endif %}</a>
+</section>
+<style>
+.fanz-service-panel {
+    width: 100%; box-sizing: border-box; margin: 24px auto;
+    padding: clamp(18px, 4vw, 32px); border: 1px solid #63509b;
+    border-radius: 20px; color: #f5f3ff;
+    background: radial-gradient(ellipse at top left, #3b2266, #17132e 65%);
+}
+.fanz-service-panel .fanz-service-hero {
+    display: flex; align-items: center; gap: clamp(16px, 3vw, 28px);
+    margin-bottom: 24px;
+}
+.fanz-service-mark {
+    display: grid; place-items: center; flex: 0 0 auto; width: 88px; height: 88px;
+    border: 1px solid #9b7ce1; border-radius: 24px;
+    background: radial-gradient(circle at 30% 20%, #9665ed, #422678 58%, #21163e);
+    color: #fff; font-size: 2.9rem; font-weight: 800; line-height: 1;
+    box-shadow: inset 0 1px 3px #ffffff35, 0 8px 20px #110b2b45;
+}
+.fanz-service-mark--localization { background: radial-gradient(circle at 30% 20%, #3189bb, #393279 65%, #17132e); }
+.fanz-service-mark--alltags { background: radial-gradient(circle at 30% 20%, #fb8d58, #a53169 65%, #421e53); }
+.fanz-service-mark--business { background: radial-gradient(circle at 30% 20%, #70a6dd, #4a4087 65%, #21163e); }
+.fanz-service-mark--addons { background: radial-gradient(circle at 30% 20%, #45bdb0, #354a83 65%, #17132e); }
+.fanz-service-mark--premium { background: radial-gradient(circle at 30% 20%, #e5b754, #7851a0 65%, #38224b); }
+.fanz-service-mark--diehard { background: radial-gradient(circle at 30% 20%, #ff8bad, #a53c82 65%, #452151); }
+.profile-public-card > .fanz-service-avatar {
+    display: grid; place-items: center; border-radius: 50%; font-size: 3.6rem;
+    color: #fff; font-weight: 800; line-height: 1; box-sizing: border-box;
+}
+.fanz-service-panel .fanz-service-label { color: #d4baff; font-weight: 700; margin: 0 0 6px; }
+.fanz-service-panel h2 { font-size: clamp(23px, 4vw, 34px); line-height: 1.15; color: #fff; margin: 0 0 10px; }
+.fanz-service-panel h3 { color: #fff; font-size: 1.12rem; margin: 0 0 12px; }
+.fanz-service-panel p { color: #e2dcef; line-height: 1.55; margin: 0 0 12px; }
+.fanz-service-panel .fanz-service-free { color: #86efac; }
+.fanz-service-panel .fanz-service-soon { color: #fde68a; }
+.fanz-service-panel .fanz-service-price { color: #d4baff; font-weight: 700; margin-bottom: 5px; }
+.fanz-service-panel .fanz-service-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.fanz-service-panel .fanz-service-card { background: #17132e; border: 1px solid #594782; border-radius: 16px; padding: 18px; min-width: 0; }
+.fanz-service-panel ul { list-style: none; margin: 0; padding: 0; }
+.fanz-service-panel li { position: relative; padding: 0 0 0 24px; margin: 0 0 12px; line-height: 1.45; color: #e2dcef; }
+.fanz-service-panel li::before { content: "✓"; position: absolute; left: 0; color: #86efac; font-weight: 700; }
+.fanz-service-panel li:last-child { margin-bottom: 0; }
+.fanz-service-panel .fanz-service-button { display: block; padding: 12px; margin-top: 16px; text-align: center; border-radius: 9px; background: #6941c6; color: #fff; font-weight: 700; text-decoration: none; }
+.fanz-service-panel .fanz-service-secondary, .fanz-service-panel .fanz-service-back { color: #d4baff; font-weight: 600; display: inline-block; margin-top: 16px; text-decoration: underline; text-underline-offset: 3px; }
+.fanz-service-panel a:focus-visible { outline: 3px solid #d4baff; outline-offset: 3px; border-radius: 4px; }
+@media (max-width: 600px) {
+    .fanz-service-panel .fanz-service-grid { grid-template-columns: 1fr; }
+    .fanz-service-panel .fanz-service-hero { align-items: flex-start; }
+    .fanz-service-panel .fanz-service-mark { width: 60px; height: 60px; border-radius: 15px; font-size: 2rem; }
+}
+</style>
