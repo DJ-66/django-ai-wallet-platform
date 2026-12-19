@@ -135,6 +135,100 @@ class BlindRecoveryCommandTests(TestCase):
         )
 
 
+    def test_reserved_asset_does_not_block_ordinary_relist(self):
+        from auctions.models import Auction, DigitalItem
+
+        self.seed(15)
+        self.recover()
+
+        blocked, valid = list(self.active()[:2])
+        now = timezone.now()
+
+        for listing in (blocked, valid):
+            listing.ends_at = now - timedelta(days=5)
+            listing.save(update_fields=["ends_at"])
+
+        asset = blocked.founder_account
+        asset.status = FounderAccount.STATUS_RESERVED
+        asset.save(update_fields=["status"])
+
+        listing_before = FounderListing.objects.values().get(
+            pk=blocked.pk
+        )
+        asset_before = FounderAccount.objects.values().get(
+            pk=asset.pk
+        )
+
+        item = DigitalItem.objects.create(title="Synthetic pack")
+
+        auctions = [
+            Auction.objects.create(
+                title="Synthetic unsold pack",
+                digital_item=item,
+                status="ended",
+                starts_at=now-timedelta(days=20),
+                ends_at=now-timedelta(days=5),
+                starting_price=5,
+            ),
+            Auction.objects.create(
+                title="Synthetic previously sold pack",
+                digital_item=item,
+                status="ended",
+                starts_at=now-timedelta(days=20),
+                ends_at=now-timedelta(days=5),
+                starting_price=5,
+                winner=self.platform,
+                winner_email_sent=True,
+            ),
+        ]
+
+        not_due = Auction.objects.create(
+            title="Synthetic cooling-down pack",
+            digital_item=item,
+            status="ended",
+            starts_at=now-timedelta(days=16),
+            ends_at=now-timedelta(days=1),
+            starting_price=5,
+        )
+
+        output, warnings = StringIO(), StringIO()
+
+        call_command(
+            "process_auctions",
+            stdout=output,
+            stderr=warnings,
+        )
+
+        self.assertEqual(
+            FounderListing.objects.values().get(pk=blocked.pk),
+            listing_before,
+        )
+        self.assertEqual(
+            FounderAccount.objects.values().get(pk=asset.pk),
+            asset_before,
+        )
+
+        valid.refresh_from_db()
+
+        self.assertEqual(
+            valid.status, FounderListing.STATUS_EXPIRED
+        )
+
+        for auction in auctions:
+            auction.refresh_from_db()
+            self.assertEqual(auction.status, "live")
+            self.assertIsNone(auction.winner)
+            self.assertFalse(auction.winner_email_sent)
+            self.assertEqual(auction.current_price, 5)
+
+        not_due.refresh_from_db()
+        self.assertEqual(not_due.status, "ended")
+
+        self.assertIn("Blocked 1 Founder listings", output.getvalue())
+        self.assertIn("Relisted 2 auctions", output.getvalue())
+        self.assertIn("operator review required", warnings.getvalue())
+
+
 class BlindWorkerSchedulerTests(SimpleTestCase):
 
     def simulate_worker(self, times, fail_recovery=False):
@@ -177,7 +271,7 @@ class BlindWorkerSchedulerTests(SimpleTestCase):
                 1,
             )
 
-            sleep_anchor = "    sleep 10\n"
+            sleep_anchor = "    run_task sleep 10\n"
 
             self.assertEqual(
                 simulated.count(sleep_anchor),
@@ -187,7 +281,7 @@ class BlindWorkerSchedulerTests(SimpleTestCase):
             simulated = simulated.replace(
                 sleep_anchor,
                 (
-                    "    sleep 10\n"
+                    "    run_task sleep 10\n"
                     "    SIM_STATUS=$?\n"
                     '    case "$SIM_STATUS" in\n'
                     "        0) ;;\n"

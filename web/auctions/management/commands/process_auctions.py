@@ -1,6 +1,7 @@
 from datetime import timedelta
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -150,10 +151,30 @@ class Command(BaseCommand):
 
         founder_closed_count = 0
 
+        founder_blocked_count = 0
+
         for listing in expired_founder_listings:
-            close_founder_blind_listing(
-                listing=listing,
-            )
+            try:
+                close_founder_blind_listing(
+                    listing=listing,
+                )
+            except ValidationError as exc:
+                if exc.messages != [
+                    "Founder property is not currently listed."
+                ]:
+                    raise
+
+                founder_blocked_count += 1
+
+                self.stderr.write(
+                    self.style.WARNING(
+                        f"Founder listing {listing.pk}: "
+                        "settlement blocked by asset status; "
+                        "operator review required."
+                    )
+                )
+                continue
+
             founder_closed_count += 1
 
         relist_cutoff = now - timedelta(
@@ -206,6 +227,7 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 f"Closed {closed_count} auctions. "
                 f"Closed {founder_closed_count} Founder listings. "
+                f"Blocked {founder_blocked_count} Founder listings. "
                 f"Relisted {relisted_count} auctions."
             )
         )
