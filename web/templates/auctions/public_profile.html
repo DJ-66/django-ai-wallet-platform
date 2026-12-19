@@ -6,7 +6,9 @@
 {% load hashtag_tags %}
 {% load post_content %}
 {% load youtube_media %}
+{% load fanz_service_pages %}
 {% block content %}
+{% fanz_service_page profile_user.username language profile.is_platform_account as ai_service %}
 
 <div class="feed-page">
 <div class="feed-layout">
@@ -30,6 +32,8 @@
                 src="{{ profile.avatar.url }}"
                 class="profile-avatar"
             >
+        {% elif ai_service %}
+            <div class="profile-avatar fanz-service-avatar fanz-service-mark fanz-service-mark--{{ ai_service.accent }}" role="img" aria-label="{{ ai_service.title }}">{{ ai_service.icon }}</div>
         {% else %}
             <img
                 src="{% static 'auctions/img/profile/fanz-default-avatar.webp' %}"
@@ -291,6 +295,10 @@
     {% if profile_user.username|lower == "ai" and profile.is_platform_account %}
         {% include "auctions/includes/_ai_digital_equalizer.html" %}
         {% include "auctions/includes/_ai_business_dashboard.html" %}
+    {% endif %}
+
+    {% if ai_service %}
+        {% include "auctions/includes/_ai_service_marketing.html" %}
     {% endif %}
 
     {% include "auctions/includes/_founder_youtube_showcase.html" %}
