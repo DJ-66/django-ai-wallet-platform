@@ -9,7 +9,8 @@
             {% if ai_service.status == "free" %}
                 <strong class="fanz-service-free">100% GRATIS</strong>
             {% elif ai_service.status == "soon" %}
-                <div class="fanz-service-price">{% if language == "es" %}150 Créditos / 30 días{% elif language == "pt" %}150 Créditos / 30 dias{% else %}150 Credits / 30 days{% endif %}</div>
+                <div class="fanz-service-price">{% if language == "es" %}5 CR por publicación{% elif language == "pt" %}5 CR por publicação{% else %}5 CR per post{% endif %}</div>
+                <div class="fanz-service-price">{% if language == "es" %}3 CR por publicación — cuentas Founder{% elif language == "pt" %}3 CR por publicação — contas Founder{% else %}3 CR per post — Founder accounts{% endif %}</div>
                 <strong class="fanz-service-soon">{% if language == "es" %}Activación próximamente{% elif language == "pt" %}Ativação em breve{% else %}Activation Coming Soon{% endif %}</strong>
             {% endif %}
         </div>
