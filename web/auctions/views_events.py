@@ -71,7 +71,7 @@ def event_detail(request, event_id):
         Event.objects.select_related(
             "creator",
             "business",
-        ),
+        ).exclude(business__is_active=False),
         id=event_id,
         is_published=True,
         is_cancelled=False,

@@ -966,6 +966,7 @@ def feed_home(request):
         )
         .filter(
             is_published=True,
+            business__is_active=True,
             scheduled_for__gte=community_cutoff,
             scheduled_for__lte=timezone.now(),
         )

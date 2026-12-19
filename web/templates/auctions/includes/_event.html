@@ -74,5 +74,16 @@
         >
             📅 {% trans "View Event" %}
         </a>
+        {% if request.user.is_authenticated and request.user.id == event.creator_id %}
+        <form method="post"
+              action="{% url 'delete_event' event.id %}"
+              data-confirm="{% trans 'Delete this event? This cannot be undone.' %}"
+              onsubmit="return confirm(this.dataset.confirm);">
+            {% csrf_token %}
+            <button type="submit" class="feed-like-btn" style="color:#b91c1c">
+                🗑️ {% trans "Delete Event" %}
+            </button>
+        </form>
+        {% endif %}
     </div>
 </div>

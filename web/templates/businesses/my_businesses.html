@@ -103,6 +103,19 @@
             {% trans "View Business" %}
             </a>
 
+            {% get_current_language as delete_lang %}
+            <form method="post"
+                  action="{% url 'businesses:delete' business.slug %}"
+                  data-confirm="{% if delete_lang == 'es' %}¿Eliminar este negocio del listado público? Se conservarán sus registros.{% elif delete_lang == 'pt' %}Excluir esta empresa da listagem pública? Seus registros serão preservados.{% else %}Remove this business and its associated updates and events from public listings? Records will be preserved.{% endif %}"
+                  onsubmit="return confirm(this.dataset.confirm);">
+                {% csrf_token %}
+                <button type="submit"
+                        class="business-action business-action--my-biz"
+                        style="color:#b91c1c">
+                    🗑️ {% if delete_lang == 'es' %}Eliminar negocio{% elif delete_lang == 'pt' %}Excluir empresa{% else %}Delete Business{% endif %}
+                </button>
+            </form>
+
            <a
            class="business-action business-action--my-biz"
            href="{% url 'businesses:edit' business.slug %}">

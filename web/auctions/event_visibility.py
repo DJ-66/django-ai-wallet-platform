@@ -16,6 +16,7 @@ def public_event_visibility_q(now=None):
     return (
         Q(is_published=True)
         & Q(is_cancelled=False)
+        & (Q(business__isnull=True) | Q(business__is_active=True))
         & (
             Q(end_at__gt=now)
             | Q(

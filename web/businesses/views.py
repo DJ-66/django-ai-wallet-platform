@@ -390,12 +390,48 @@ def grow_business(request, slug):
 
 
 @login_required
+@require_POST
+@transaction.atomic
+def business_delete(request, slug):
+    business = get_object_or_404(
+        BusinessListing.objects.select_for_update(),
+        slug=slug,
+        owner=request.user,
+        is_active=True,
+    )
+
+    language = _growth_language(request)
+
+    if business.transfers.filter(
+        status=BusinessListingTransfer.PENDING
+    ).exists():
+        messages.error(request, {
+            "en": "Resolve the pending business transfer before deletion.",
+            "es": "Resuelve la transferencia pendiente antes de eliminar el negocio.",
+            "pt": "Resolva a transferência pendente antes de excluir a empresa.",
+        }[language])
+        return redirect("businesses:my_businesses")
+
+    business.is_active = False
+    business.save(update_fields=["is_active"])
+
+    messages.success(request, {
+        "en": "Your business listing was removed.",
+        "es": "Tu negocio fue eliminado del listado público.",
+        "pt": "Sua empresa foi removida da listagem pública.",
+    }[language])
+
+    return redirect("businesses:my_businesses")
+
+
+@login_required
 @transaction.atomic
 def business_edit(request, slug):
     business = get_object_or_404(
         BusinessListing.objects.select_for_update(),
         slug=slug,
         owner=request.user,
+        is_active=True,
     )
 
     if request.method == "POST":
@@ -442,6 +478,7 @@ def publish_business_update(request, slug):
         BusinessListing.objects.select_for_update(),
         slug=slug,
         owner=request.user,
+        is_active=True,
     )
 
     if request.method == "POST":

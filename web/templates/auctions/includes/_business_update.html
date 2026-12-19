@@ -46,5 +46,16 @@
         >
             🏪 {% trans "View Business" %}
         </a>
+        {% if request.user.is_authenticated and request.user.id == update.business.owner_id %}
+        <form method="post"
+              action="{% url 'businesses:delete_update' update.business.slug update.pk %}"
+              data-confirm="{% trans 'Delete this update? This cannot be undone.' %}"
+              onsubmit="return confirm(this.dataset.confirm);">
+            {% csrf_token %}
+            <button type="submit" class="feed-like-btn" style="color:#b91c1c">
+                🗑️ {% trans "Delete update" %}
+            </button>
+        </form>
+        {% endif %}
     </div>
 </div>

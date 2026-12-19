@@ -27,6 +27,11 @@ urlpatterns = [
         name="grow",
     ),
     path(
+        "<slug:slug>/delete/",
+        views.business_delete,
+        name="delete",
+    ),
+    path(
         "<slug:slug>/edit/",
         views.business_edit,
         name="edit",

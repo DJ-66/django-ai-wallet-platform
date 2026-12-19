@@ -112,6 +112,7 @@ class GroupsClubsPersistenceTests(TestCase):
         form = BusinessListingForm(
             data={
                 "name": "WP049 Synthetic Test Club",
+                "listing_origin": "own",
                 "industry": "groups_clubs",
                 "description": "Synthetic regression fixture",
                 "tos_accepted": True,
@@ -312,6 +313,7 @@ class GroupsClubsIntegrationTests(TestCase):
             reverse("businesses:create"),
             {
                 "name": "WP049 HTTP Test Club",
+                "listing_origin": "own",
                 "industry": "groups_clubs",
                 "description": "Original description",
                 "tos_accepted": True,
