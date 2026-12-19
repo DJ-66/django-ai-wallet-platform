@@ -31,7 +31,8 @@ class AIBusinessDashboardTests(TestCase):
             "100% GRATIS",
             "fanz-ai-business",
             "AutoPost Pro",
-            "150 Credits / 30 days",
+            "5 CR per post",
+            "3 CR per post — Founder accounts",
             "#allTags",
         ):
             self.assertContains(response, marker)

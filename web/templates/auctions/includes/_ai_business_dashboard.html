@@ -29,16 +29,19 @@
             <h3>AutoPost Pro</h3>
 
             {% if language == "es" %}
-                <p>Automatiza tus publicaciones y mantén activa tu audiencia.</p>
-                <strong class="fab-price">150 Créditos / 30 días</strong>
+                <p>Sube tus imágenes y deja que AutoPoster cree los títulos, el contenido, adjunte los CTA preconfigurados, genere hashtags y publique automáticamente.</p>
+                <strong class="fab-price">5 CR por publicación</strong>
+                <strong class="fab-price">3 CR por publicación — cuentas Founder</strong>
                 <span class="fab-status">Activación próximamente</span>
             {% elif language == "pt" %}
-                <p>Automatize suas publicações e mantenha seu público engajado.</p>
-                <strong class="fab-price">150 Créditos / 30 dias</strong>
+                <p>Envie suas imagens e deixe o AutoPoster criar títulos e conteúdo, anexar CTAs pré-configuradas, gerar hashtags e publicar automaticamente.</p>
+                <strong class="fab-price">5 CR por publicação</strong>
+                <strong class="fab-price">3 CR por publicação — contas Founder</strong>
                 <span class="fab-status">Ativação em breve</span>
             {% else %}
-                <p>Automate your publishing and keep your audience engaged.</p>
-                <strong class="fab-price">150 Credits / 30 days</strong>
+                <p>Upload your images and let AutoPoster write titles and post content, attach your preconfigured CTAs, generate hashtags and publish automatically.</p>
+                <strong class="fab-price">5 CR per post</strong>
+                <strong class="fab-price">3 CR per post — Founder accounts</strong>
                 <span class="fab-status">Activation Coming Soon</span>
             {% endif %}
 
@@ -69,7 +72,7 @@
 <article class="fab-card">
             <div class="fab-icon">🔓</div>
             <h3>{% if language == "es" %}Monetiza tu Creatividad{% elif language == "pt" %}Monetize sua Criatividade{% else %}Monetize Your Creativity{% endif %}</h3>
-            <p>{% if language == "es" %}Convierte tu contenido exclusivo en nuevas oportunidades de ingresos.{% elif language == "pt" %}Transforme seu conteúdo exclusivo em novas oportunidades de renda.{% else %}Turn your exclusive content into new earning opportunities.{% endif %}</p>
+            <p>{% if language == "es" %}Cualquier creador puede cobrar por desbloquear imágenes, videos, audio, álbumes, eBooks y audiolibros. Recibe propinas y Me gusta.{% elif language == "pt" %}Qualquer criador pode cobrar para desbloquear imagens, vídeos, áudio, álbuns, eBooks e audiolivros. Receba gorjetas e curtidas.{% else %}Any creator can charge to unlock images, video, audio, albums, eBooks and audiobooks. Receive tips and likes.{% endif %}</p>
                     <a class="fab-button" href="{% url 'public_profile_root' username='Premium' %}">
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>

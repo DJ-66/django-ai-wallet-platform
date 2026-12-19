@@ -52,36 +52,42 @@ SERVICES = json.loads('''{
     "status": "soon",
     "en": [
       "AutoPost Pro",
-      "Stay present. Publish smarter.",
-      "Keep your audience engaged with planned, automated publishing.",
+      "Upload your images. AutoPoster does the rest.",
+      "From your image library to your published posts, let AutoPoster handle the creative and repetitive work automatically.",
       [
-        "Plan a consistent posting schedule",
-        "Reduce repetitive publishing tasks",
-        "Build a more regular presence on FANZ"
+        "Upload your images once and let AutoPoster prepare your posts",
+        "AI creates engaging post titles and writes the post content",
+        "Automatically attach your preconfigured calls to action (CTAs)",
+        "Generate relevant hashtags automatically",
+        "Publish automatically and keep your audience engaged"
       ],
-      "Activation is coming soon. You cannot purchase or activate the service from this page yet."
+      "Planned pricing is per post, with a special Founder rate. Activation is coming soon; purchases and activation are not available yet."
     ],
     "es": [
       "AutoPost Pro",
-      "Mantén tu presencia. Publica mejor.",
-      "Mantén a tu audiencia activa con publicaciones planificadas y automatizadas.",
+      "Sube tus imágenes. AutoPoster hace el resto.",
+      "Desde tu biblioteca de imágenes hasta tus publicaciones, deja que AutoPoster se encargue del trabajo creativo y repetitivo.",
       [
-        "Planifica un calendario de publicaciones constante",
-        "Reduce las tareas repetitivas de publicación",
-        "Construye una presencia más regular en FANZ"
+        "Sube tus imágenes una vez y deja que AutoPoster prepare tus publicaciones",
+        "La IA crea títulos atractivos y redacta el contenido",
+        "Adjunta automáticamente tus llamadas a la acción (CTA) preconfiguradas",
+        "Genera hashtags relevantes automáticamente",
+        "Publica de forma automática y mantén activa a tu audiencia"
       ],
-      "La activación estará disponible próximamente. Aún no puedes comprar ni activar el servicio desde esta página."
+      "El precio previsto es por publicación, con una tarifa especial para cuentas Founder. La activación estará disponible próximamente; aún no se puede comprar ni activar."
     ],
     "pt": [
       "AutoPost Pro",
-      "Mantenha sua presença. Publique melhor.",
-      "Mantenha seu público engajado com publicações planejadas e automatizadas.",
+      "Envie suas imagens. O AutoPoster faz o resto.",
+      "Da sua biblioteca de imagens às suas publicações, deixe o AutoPoster cuidar automaticamente do trabalho criativo e repetitivo.",
       [
-        "Planeje uma frequência de publicações consistente",
-        "Reduza tarefas repetitivas de publicação",
-        "Construa uma presença mais regular no FANZ"
+        "Envie suas imagens uma vez e deixe o AutoPoster preparar suas publicações",
+        "A IA cria títulos atraentes e escreve o conteúdo",
+        "Anexe automaticamente suas chamadas para ação (CTAs) pré-configuradas",
+        "Gere hashtags relevantes automaticamente",
+        "Publique automaticamente e mantenha seu público engajado"
       ],
-      "A ativação estará disponível em breve. Ainda não é possível comprar ou ativar o serviço nesta página."
+      "O preço previsto é por publicação, com uma tarifa especial para contas Founder. A ativação estará disponível em breve; ainda não é possível comprar nem ativar."
     ]
   },
   "alltags": {
@@ -201,39 +207,45 @@ SERVICES = json.loads('''{
   "premium": {
     "icon": "🔓",
     "accent": "premium",
-    "status": "details",
+    "status": "creator",
     "en": [
       "FANZ Premium",
-      "Turn creativity into opportunity.",
-      "Give your most dedicated fans a reason to explore your exclusive content.",
+      "Your creativity. Your price.",
+      "Any creator can offer exclusive content and charge fans to unlock their posts on FANZ.",
       [
-        "Showcase exclusive work",
-        "Create new opportunities to earn from your creativity",
-        "Build a closer connection with your audience"
+        "Set your own unlock price for premium posts",
+        "Monetize images, videos, audio and albums",
+        "Offer eBooks, audiobooks and other exclusive content",
+        "Receive tips from fans who want to support your work",
+        "Earn likes and build a closer relationship with your audience"
       ],
-      "Set up your creator profile on FANZ. Premium access and product-specific terms will be explained here."
+      "Create your FANZ creator profile, publish your content and choose a premium unlock price when you want to charge for access. Fans can unlock your posts, tip and like your work."
     ],
     "es": [
       "FANZ Premium",
-      "Convierte la creatividad en oportunidades.",
-      "Dale a tus seguidores más fieles un motivo para explorar tu contenido exclusivo.",
+      "Tu creatividad. Tu precio.",
+      "Cualquier creador puede ofrecer contenido exclusivo y cobrar a sus seguidores por desbloquear sus publicaciones en FANZ.",
       [
-        "Destaca tu trabajo exclusivo",
-        "Crea nuevas oportunidades de ingresos con tu creatividad",
-        "Construye una conexión más cercana con tu público"
+        "Fija tu propio precio para desbloquear publicaciones premium",
+        "Monetiza imágenes, videos, audio y álbumes",
+        "Ofrece eBooks, audiolibros y otro contenido exclusivo",
+        "Recibe propinas de seguidores que quieran apoyar tu trabajo",
+        "Recibe Me gusta y fortalece la relación con tu audiencia"
       ],
-      "Crea tu perfil de creador en FANZ. Aquí explicaremos el acceso a Premium y sus condiciones específicas."
+      "Crea tu perfil de creador en FANZ, publica tu contenido y elige un precio de desbloqueo cuando quieras cobrar por el acceso. Tus seguidores pueden desbloquear tus publicaciones, dar propinas y Me gusta."
     ],
     "pt": [
       "FANZ Premium",
-      "Transforme criatividade em oportunidades.",
-      "Dê aos seus fãs mais dedicados um motivo para explorar seu conteúdo exclusivo.",
+      "Sua criatividade. Seu preço.",
+      "Qualquer criador pode oferecer conteúdo exclusivo e cobrar dos fãs para desbloquear suas publicações no FANZ.",
       [
-        "Destaque seu trabalho exclusivo",
-        "Crie novas oportunidades de renda com sua criatividade",
-        "Construa uma conexão mais próxima com seu público"
+        "Defina seu próprio preço para desbloquear publicações premium",
+        "Monetize imagens, vídeos, áudio e álbuns",
+        "Ofereça eBooks, audiolivros e outros conteúdos exclusivos",
+        "Receba gorjetas de fãs que querem apoiar seu trabalho",
+        "Receba curtidas e fortaleça sua relação com o público"
       ],
-      "Crie seu perfil de criador no FANZ. O acesso ao Premium e seus termos específicos serão explicados aqui."
+      "Crie seu perfil de criador no FANZ, publique seu conteúdo e escolha um preço de desbloqueio quando quiser cobrar pelo acesso. Seus fãs podem desbloquear suas publicações, dar gorjetas e curtir seu trabalho."
     ]
   },
   "diehard": {

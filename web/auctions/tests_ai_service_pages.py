@@ -39,7 +39,9 @@ class AIServiceMarketingTests(SimpleTestCase):
 
     def test_autopost_has_no_activation_or_purchase_action(self):
         html = self.render_marketing("AutoPost")
-        self.assertIn("150 Credits / 30 days", html)
+        self.assertIn("5 CR per post", html)
+        self.assertIn("3 CR per post — Founder accounts", html)
+        self.assertNotIn("150 Credits / 30 days", html)
         self.assertIn("Activation Coming Soon", html)
         self.assertNotIn('class="fanz-service-button"', html)
         self.assertNotIn("autopost/configure", html)
@@ -58,3 +60,18 @@ class AIServiceMarketingTests(SimpleTestCase):
     def test_spanish_and_portuguese_render(self):
         self.assertIn("Cómo empezar", self.render_marketing("Localization", "es"))
         self.assertIn("Como começar", self.render_marketing("Localization", "pt"))
+
+    def test_autoposter_workflow_and_prices_localized(self):
+        for language in ("en", "es", "pt"):
+            with self.subTest(language=language):
+                html = self.render_marketing("AutoPost", language)
+                for marker in ("5 CR", "3 CR", "Founder", "CTA", "hashtags"):
+                    self.assertIn(marker, html)
+                self.assertNotIn('class="fanz-service-button"', html)
+
+    def test_premium_content_and_monetization(self):
+        html = self.render_marketing("Premium")
+        for marker in ("Any creator", "unlock price", "images", "videos",
+                       "audio", "albums", "eBooks", "audiobooks", "tips", "likes"):
+            self.assertIn(marker, html)
+        self.assertIn(reverse("account_signup"), html)
