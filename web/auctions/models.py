@@ -849,10 +849,12 @@ class Event(models.Model):
             ("monthly", "Monthly"),
         ],
         default="once",
+        db_default="once",
     )
 
     recurrence_weekdays = models.JSONField(
         default=list, blank=True,
+        db_default=models.Value([], output_field=models.JSONField()),
     )
 
     recurrence_until = models.DateField(
@@ -862,14 +864,17 @@ class Event(models.Model):
     recurrence_timezone = models.CharField(
         max_length=64,
         default="America/Asuncion",
+        db_default="America/Asuncion",
     )
 
     recurrence_skipped_dates = models.JSONField(
         default=list, blank=True,
+        db_default=models.Value([], output_field=models.JSONField()),
     )
 
     discussion_enabled = models.BooleanField(
         default=True,
+        db_default=True,
     )
 
     location = models.CharField(

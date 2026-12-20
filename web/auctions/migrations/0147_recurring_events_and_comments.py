@@ -23,6 +23,7 @@ class Migration(migrations.Migration):
                     ("monthly", "Monthly"),
                 ],
                 default="once",
+                db_default="once",
             ),
         ),
         migrations.AddField(
@@ -30,6 +31,7 @@ class Migration(migrations.Migration):
             name="recurrence_weekdays",
             field=models.JSONField(
                 default=list, blank=True,
+                db_default=models.Value([], output_field=models.JSONField()),
             ),
         ),
         migrations.AddField(
@@ -45,6 +47,7 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 max_length=64,
                 default="America/Asuncion",
+                db_default="America/Asuncion",
             ),
         ),
         migrations.AddField(
@@ -52,12 +55,13 @@ class Migration(migrations.Migration):
             name="recurrence_skipped_dates",
             field=models.JSONField(
                 default=list, blank=True,
+                db_default=models.Value([], output_field=models.JSONField()),
             ),
         ),
         migrations.AddField(
             model_name="event",
             name="discussion_enabled",
-            field=models.BooleanField(default=True),
+            field=models.BooleanField(default=True, db_default=True),
         ),
         migrations.CreateModel(
             name="EventComment",
