@@ -748,16 +748,24 @@ def cancel_founder_vending_reservation(
 def expire_founder_vending_reservations(
     *,
     now=None,
+    credits_only=False,
 ):
     now = now or timezone.now()
 
-    item_ids = list(
-        FounderCartItem.objects
-        .filter(
-            status=FounderCartItem.STATUS_QUOTED,
-            reservation_expires_at__lte=now,
+    candidates = FounderCartItem.objects.filter(
+        status=FounderCartItem.STATUS_QUOTED,
+        reservation_expires_at__lte=now,
+    )
+
+    if credits_only:
+        candidates = candidates.filter(
+            payment_method=FounderCartItem.PAYMENT_CREDITS,
+            payment_intent__isnull=True,
+            credit_hold__status=FounderVendingHold.STATUS_HELD,
         )
-        .values_list("pk", flat=True)
+
+    item_ids = list(
+        candidates.values_list("pk", flat=True)
     )
 
     expired_count = 0
@@ -778,6 +786,33 @@ def expire_founder_vending_reservations(
             or item.reservation_expires_at > now
         ):
             continue
+
+        if credits_only:
+            if (
+                item.payment_method != FounderCartItem.PAYMENT_CREDITS
+                or item.payment_intent_id is not None
+            ):
+                continue
+
+            # Lock the corresponding Founder property before checking
+            # whether another current reservation protects it.
+            list(
+                FounderAccount.objects.select_for_update()
+                .filter(handle=item.wanted_handle)
+            )
+
+            if FounderCartItem.objects.filter(
+                wanted_handle=item.wanted_handle,
+                status=FounderCartItem.STATUS_QUOTED,
+                reservation_expires_at__gt=timezone.now(),
+            ).exclude(pk=item.pk).exists():
+                continue
+
+            if not FounderVendingHold.objects.filter(
+                cart_item=item,
+                status=FounderVendingHold.STATUS_HELD,
+            ).exists():
+                continue
 
         _release_vending_hold(
             item=item,

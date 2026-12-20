@@ -44,6 +44,8 @@ PAYMENT_COUNTER=0
 LOCALIZATION_COUNTER=0
 BLIND_REPLENISH_INTERVAL=300
 BLIND_REPLENISH_LAST=-300
+FOUNDER_EXPIRY_INTERVAL=14400
+FOUNDER_EXPIRY_LAST=-14400
 
 while true
 do
@@ -52,6 +54,7 @@ do
     # Recover missing Blind Offers independently of
     # whether any Founder listings have just expired.
     # Check at startup and every five elapsed minutes.
+    BLIND_NOW=""
     if read -r BLIND_UPTIME BLIND_IDLE < /proc/uptime; then
         BLIND_NOW=${BLIND_UPTIME%%.*}
 
@@ -76,6 +79,21 @@ do
     # Publish at most one due AI creator feed post per loop.
     # ScheduledPublication row locking makes concurrent claims safe.
     run_task python manage.py process_scheduled_publications
+
+    # Independently expire credit-funded Founder reservations every 4 hours.
+    case "$BLIND_NOW" in
+        ''|*[!0-9]*) ;;
+        *)
+            if [ "$((BLIND_NOW - FOUNDER_EXPIRY_LAST))" -ge "$FOUNDER_EXPIRY_INTERVAL" ]; then
+                FOUNDER_EXPIRY_LAST="$BLIND_NOW"
+
+                if ! run_task python manage.py expire_founder_credit_reservations; then
+                    echo "founder_reservation_expiration_failed" >&2
+                fi
+            fi
+            ;;
+    esac
+
 
     REMINDER_COUNTER=$((REMINDER_COUNTER + 1))
     PAYMENT_COUNTER=$((PAYMENT_COUNTER + 1))

@@ -588,3 +588,29 @@ printf '%s.00 0.00\\n' "$next" > "$SIM_CLOCK"
             publications,
             list(range(1, 182)),
         )
+
+    def test_credit_expiration_four_hour_interval(self):
+        records, _ = self.simulate_worker([
+            1000,
+            15399,
+            15400,
+            15401,
+            29799,
+            29800,
+        ])
+
+        iterations = [
+            int(record.split()[0])
+            for record in records
+            if record.endswith(
+                "manage.py expire_founder_credit_reservations"
+            )
+        ]
+
+        self.assertEqual(iterations, [1, 3, 6])
+
+        for iteration in range(1, 7):
+            self.assertIn(
+                f"{iteration} manage.py process_scheduled_publications",
+                records,
+            )
