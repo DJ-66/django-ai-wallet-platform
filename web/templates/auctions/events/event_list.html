@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load business_content %}
-{% load i18n %}
+{% load i18n event_controls %}
 
 {% block content %}
 {% get_current_language as event_language %}
@@ -52,7 +52,7 @@
           <div class="event-list-content">
             <div class="event-list-meta">
               <span>{% trans event.get_event_type_display %}</span>
-              <span>{{ event.start_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+              <span>{{ event.display_start_at|date:"SHORT_DATETIME_FORMAT" }}</span>
             </div>
 
             <h2>
@@ -89,6 +89,41 @@
                   @{{ event.creator.username }}
                 </a>
               </p>
+            {% endif %}
+
+            {% if event.recurrence_frequency != "once" %}
+              <p>
+                🔁 {% trans event.get_recurrence_frequency_display %}
+                · {{ event.display_start_at|time:"TIME_FORMAT" }}
+                {% if event.display_end_at %}
+                  – {{ event.display_end_at|time:"TIME_FORMAT" }}
+                {% endif %}
+              </p>
+            {% endif %}
+
+            {% if event.occurrence_status == "active" %}
+              <p style="color:#15803d;font-weight:bold">
+                ● {% trans "Happening now" %}
+              </p>
+            {% endif %}
+
+            {% can_manage_event request.user event as event_manager %}
+            {% if event_manager %}
+              <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+                <a href="{% url 'edit_event' event.pk %}?lang={{ event_language }}">
+                  ✏️ {% trans "Edit Event" %}
+                </a>
+                <form method="post"
+                      action="{% url 'delete_event' event.pk %}?lang={{ event_language }}"
+                      data-confirm="{% trans 'Delete this event? This cannot be undone.' %}"
+                      onsubmit="return confirm(this.dataset.confirm);">
+                  {% csrf_token %}
+                  <button type="submit"
+                          style="color:#b91c1c;background:none;border:0;cursor:pointer;padding:10px">
+                    🗑 {% trans "Delete Event" %}
+                  </button>
+                </form>
+              </div>
             {% endif %}
           </div>
         </article>

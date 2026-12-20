@@ -41,6 +41,53 @@ class PlatformAccountForm(forms.Form):
 
 
 class EventForm(forms.ModelForm):
+    recurrence_frequency = forms.ChoiceField(
+        label=_("Repeat event"),
+        choices=[
+            ("once", _("One time")),
+            ("daily", _("Daily")),
+            ("weekly", _("Weekly")),
+            ("monthly", _("Monthly")),
+        ],
+        required=False,
+        initial="once",
+    )
+
+    recurrence_weekdays = forms.MultipleChoiceField(
+        label=_("Repeat on"),
+        required=False,
+        choices=[
+            ("0", _("Monday")),
+            ("1", _("Tuesday")),
+            ("2", _("Wednesday")),
+            ("3", _("Thursday")),
+            ("4", _("Friday")),
+            ("5", _("Saturday")),
+            ("6", _("Sunday")),
+        ],
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    recurrence_until = forms.DateField(
+        label=_("Repeat until"),
+        required=False,
+        help_text=_("Leave blank to repeat indefinitely."),
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+
+    discussion_enabled = forms.TypedChoiceField(
+        label=_("Community discussion"),
+        choices=[
+            ("True", _("Enabled")),
+            ("False", _("Disabled")),
+        ],
+        coerce=lambda value: value == "True",
+        required=False,
+        empty_value=None,
+        initial=True,
+    )
+
+
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
@@ -135,6 +182,14 @@ class EventForm(forms.ModelForm):
                 owner=self.user,
                 is_active=True,
             )
+
+            if (
+                self.instance.pk
+                and self.instance.business_id
+                and self.instance.creator_id != self.user.pk
+            ):
+                business_field.disabled = True
+
         else:
             business_field.queryset = business_field.queryset.none()
 
@@ -147,6 +202,10 @@ class EventForm(forms.ModelForm):
             "description",
             "start_at",
             "end_at",
+            "recurrence_frequency",
+            "recurrence_weekdays",
+            "recurrence_until",
+            "discussion_enabled",
             "location",
             "image",
         ]
@@ -223,6 +282,70 @@ class EventForm(forms.ModelForm):
             cleaned_data.get("title"),
             cleaned_data.get("description"),
         )
+
+        from datetime import timedelta
+        from django.utils import timezone
+
+        frequency = (
+            cleaned_data.get("recurrence_frequency")
+            or self.instance.recurrence_frequency
+            or "once"
+        )
+
+        days = [
+            int(value)
+            for value in cleaned_data.get("recurrence_weekdays", [])
+        ]
+
+        until = cleaned_data.get("recurrence_until")
+
+        cleaned_data["recurrence_frequency"] = frequency
+        cleaned_data["recurrence_weekdays"] = (
+            days if frequency == "weekly" else []
+        )
+
+        if cleaned_data.get("discussion_enabled") is None:
+            cleaned_data["discussion_enabled"] = (
+                self.instance.discussion_enabled
+            )
+
+        if frequency == "once":
+            cleaned_data["recurrence_until"] = None
+
+        elif start_at:
+            first = timezone.localtime(start_at)
+
+            if not end_at:
+                self.add_error(
+                    "end_at",
+                    _("Repeating events require an end time."),
+                )
+            else:
+                finish = timezone.localtime(end_at)
+
+                duration = (
+                    finish.replace(tzinfo=None)
+                    - first.replace(tzinfo=None)
+                )
+
+                if not timedelta(0) < duration <= timedelta(days=1):
+                    self.add_error(
+                        "end_at",
+                        _("Each occurrence must last no more than 24 hours."),
+                    )
+
+            if frequency == "weekly" and first.weekday() not in days:
+                self.add_error(
+                    "recurrence_weekdays",
+                    _("Select the weekday of the first event."),
+                )
+
+            if until and until < first.date():
+                self.add_error(
+                    "recurrence_until",
+                    _("Repeat-until date cannot precede the first event."),
+                )
+
         return cleaned_data
 
 class MultipleFeedMediaInput(forms.ClearableFileInput):

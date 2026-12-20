@@ -4157,3 +4157,187 @@ msgstr "Calificación no válida."
 
 msgid "You cannot rate your own business."
 msgstr "No puedes calificar tu propio negocio."
+
+# Events V2
+msgid "Repeat event"
+msgstr "Repetir evento"
+
+# Events V2
+msgid "One time"
+msgstr "Una sola vez"
+
+# Events V2
+msgid "Daily"
+msgstr "Diariamente"
+
+# Events V2
+msgid "Weekly"
+msgstr "Semanalmente"
+
+# Events V2
+msgid "Monthly"
+msgstr "Mensualmente"
+
+# Events V2
+msgid "Repeat on"
+msgstr "Repetir los días"
+
+# Events V2
+msgid "Monday"
+msgstr "Lunes"
+
+# Events V2
+msgid "Tuesday"
+msgstr "Martes"
+
+# Events V2
+msgid "Wednesday"
+msgstr "Miércoles"
+
+# Events V2
+msgid "Thursday"
+msgstr "Jueves"
+
+# Events V2
+msgid "Friday"
+msgstr "Viernes"
+
+# Events V2
+msgid "Saturday"
+msgstr "Sábado"
+
+# Events V2
+msgid "Sunday"
+msgstr "Domingo"
+
+# Events V2
+msgid "Repeat until"
+msgstr "Repetir hasta"
+
+# Events V2
+msgid "Leave blank to repeat indefinitely."
+msgstr "Dejar en blanco para repetir indefinidamente."
+
+# Events V2
+msgid "Community discussion"
+msgstr "Conversación comunitaria"
+
+# Events V2
+msgid "Community Discussion"
+msgstr "Conversación comunitaria"
+
+# Events V2
+msgid "Enabled"
+msgstr "Activada"
+
+# Events V2
+msgid "Disabled"
+msgstr "Desactivada"
+
+# Events V2
+msgid "Repeating events require an end time."
+msgstr "Los eventos recurrentes requieren una hora de finalización."
+
+# Events V2
+msgid "Each occurrence must last no more than 24 hours."
+msgstr "Cada sesión debe durar como máximo 24 horas."
+
+# Events V2
+msgid "Select the weekday of the first event."
+msgstr "Selecciona el día de la semana del primer evento."
+
+# Events V2
+msgid "Repeat-until date cannot precede the first event."
+msgstr "La fecha final no puede ser anterior al primer evento."
+
+# Events V2
+msgid "Write a comment"
+msgstr "Escribe un comentario"
+
+# Events V2
+msgid "Join the conversation..."
+msgstr "Únete a la conversación..."
+
+# Events V2
+msgid "Post Comment"
+msgstr "Publicar comentario"
+
+# Events V2
+msgid "Meet new people and join the conversation."
+msgstr "Conoce gente nueva y únete a la conversación."
+
+# Events V2
+msgid "Create a Free FANZ Account"
+msgstr "Crear una cuenta FANZ gratis"
+
+# Events V2
+msgid "Already a member?"
+msgstr "¿Ya tienes una cuenta?"
+
+# Events V2
+msgid "Log in"
+msgstr "Iniciar sesión"
+
+# Events V2
+msgid "Reply to a removed comment"
+msgstr "Respuesta a un comentario eliminado"
+
+# Events V2
+msgid "Replying to"
+msgstr "En respuesta a"
+
+# Events V2
+msgid "Reply"
+msgstr "Responder"
+
+# Events V2
+msgid "Write a reply"
+msgstr "Escribe una respuesta"
+
+# Events V2
+msgid "Post Reply"
+msgstr "Publicar respuesta"
+
+# Events V2
+msgid "Delete this comment?"
+msgstr "¿Eliminar este comentario?"
+
+# Events V2
+msgid "Be the first to start the conversation!"
+msgstr "¡Sé el primero en iniciar la conversación!"
+
+# Events V2
+msgid "Comment pages"
+msgstr "Páginas de comentarios"
+
+# Events V2
+msgid "Newer comments"
+msgstr "Comentarios más recientes"
+
+# Events V2
+msgid "Older comments"
+msgstr "Comentarios anteriores"
+
+# Events V2
+msgid "Happening now"
+msgstr "En curso"
+
+# Events V2
+msgid "Cancel only this occurrence? Future occurrences will remain scheduled."
+msgstr "¿Cancelar solo esta sesión? Las próximas sesiones seguirán programadas."
+
+# Events V2
+msgid "Cancel This Occurrence"
+msgstr "Cancelar esta sesión"
+
+# Events V2
+msgid "Next occurrence"
+msgstr "Próxima sesión"
+
+# Events V2
+msgid "Event series ended"
+msgstr "Serie de eventos finalizada"
+
+# Events V2
+msgid "This occurrence was cancelled. Future occurrences remain scheduled."
+msgstr "Esta sesión fue cancelada. Las próximas siguen programadas."

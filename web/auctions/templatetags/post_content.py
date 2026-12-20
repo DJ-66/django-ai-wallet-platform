@@ -983,3 +983,13 @@ def render_fanz_preview(value):
     preview = " ".join(source.split())
 
     return escape(preview)
+
+
+@register.filter
+def render_event_comment(value):
+    """Render escaped event discussion text with FANZ mentions."""
+    safe_plaintext = render_fanz_plaintext(value)
+
+    return mark_safe(
+        _link_fanz_text_nodes(str(safe_plaintext))
+    )

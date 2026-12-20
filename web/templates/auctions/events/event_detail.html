@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load business_content %}
 {% load i18n %}
+{% load event_controls %}
 {% load post_content %}
 
 {% block content %}
@@ -65,7 +66,7 @@
 
         </p>
     {% endif %}
-    
+
     <p>
 
         {% trans "Created by" %}
@@ -78,16 +79,33 @@
         {% if event.business %}
         {% include "businesses/_business_stats.html" with business=event.business fan_count=fan_count event_count=event_count update_count=update_count %}
         {% endif %}
-        <div class="event-detail-info">
+
+        {% if event.recurrence_frequency != "once" %}
+          <p style="font-weight:bold">
+            🔁 {% trans event.get_recurrence_frequency_display %}
+          </p>
+
+          {% if event.occurrence_status == "active" %}
+            <p style="color:#15803d">
+              ● {% trans "Happening now" %}
+            </p>
+          {% elif event.occurrence_status == "upcoming" %}
+            <p>{% trans "Next occurrence" %}</p>
+          {% else %}
+            <p>{% trans "Event series ended" %}</p>
+          {% endif %}
+        {% endif %}
+
+    <div class="event-detail-info">
 
     <p>
         <strong>📅 {% trans "Date" %}</strong><br>
-        {{ event.start_at|date:"DATE_FORMAT" }}
+        {{ event.display_start_at|date:"DATE_FORMAT" }}
     </p>
 
     <p>
         <strong>🕖 {% trans "Time" %}</strong><br>
-        {{ event.start_at|time:"TIME_FORMAT" }}
+        {{ event.display_start_at|time:"TIME_FORMAT" }}
     </p>
 
     {% if event.location %}
@@ -104,10 +122,10 @@
     </p>
     {% endif %}
 
-    {% if event.end_at %}
+    {% if event.display_end_at %}
     <p>
         <strong>🏁 {% trans "Ends" %}</strong><br>
-        {{ event.end_at|date:"DATETIME_FORMAT" }}
+        {{ event.display_end_at|date:"DATETIME_FORMAT" }}
     </p>
     {% endif %}
 
@@ -126,6 +144,26 @@
     <h2>{% trans "Actions" %}</h2>
 
     <div class="event-detail-action-grid">
+
+        {% can_manage_event request.user event as event_manager %}
+
+        {% if event_manager and event.recurrence_frequency != "once" and event.occurrence_status != "ended" %}
+          <form method="post"
+                action="{% url 'skip_event_occurrence' event.pk %}?lang={{ event_language }}"
+                data-confirm="{% trans 'Cancel only this occurrence? Future occurrences will remain scheduled.' %}"
+                onsubmit="return confirm(this.dataset.confirm);">
+            {% csrf_token %}
+
+            <input type="hidden"
+                   name="occurrence_date"
+                   value="{{ event.display_start_at|date:'Y-m-d' }}">
+
+            <button type="submit" class="event-detail-action">
+              {% trans "Cancel This Occurrence" %}
+            </button>
+          </form>
+        {% endif %}
+
         {% if event.location %}
             <a
                 href="https://www.google.com/maps/search/?api=1&query={{ event.location|urlencode }}"
@@ -145,7 +183,8 @@
             🔗 {% trans "Share Event" %}
         </button>
 
-        {% if request.user == event.creator %}
+        {% can_manage_event request.user event as event_manager %}
+{% if event_manager %}
     <a
         href="{% url 'edit_event' event.id %}?lang={{ event_language }}"
         class="event-detail-action"
@@ -154,7 +193,8 @@
     </a>
     {% endif %}
 
-    {% if request.user == event.creator %}
+    {% can_manage_event request.user event as event_manager %}
+{% if event_manager %}
     <form
         method="post"
         action="{% url 'delete_event' event.id %}?lang={{ event_language }}"
@@ -175,7 +215,9 @@
     </div>
     </section>
 
-        <section class="event-detail-capabilities">
+        {% include "auctions/events/_community_discussion.html" %}
+
+<section class="event-detail-capabilities">
     <h2>{% trans "Expand This Event" %}</h2>
 
     <div class="event-detail-capability-grid">
@@ -192,14 +234,10 @@
             <span>{% trans "Coming Soon" %}</span>
         </article>
 
-        <article class="event-detail-capability">
-            <h3>👥 {% trans "Community" %}</h3>
-            <p>{% trans "Build conversation around this event." %}</p>
-            <span>{% trans "Coming Soon" %}</span>
-        </article>
+
 
         <article class="event-detail-capability">
-            <h3>🤖 {% trans "AI Receptionist" %}</h3>
+            <h3>🤖 @host</h3>
             <p>{% trans "Answer attendee questions automatically." %}</p>
             <span>{% trans "Coming Soon" %}</span>
         </article>

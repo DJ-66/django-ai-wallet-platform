@@ -1,0 +1,290 @@
+{% load i18n post_content %}
+
+{% if event.discussion_enabled %}
+<section class="event-community" id="community-discussion">
+
+  <h2>💬 {% trans "Community Discussion" %}</h2>
+
+  {% if request.user.is_authenticated and request.user.is_active %}
+    <form method="post"
+          action="{% url 'add_event_comment' event.pk %}?lang={{ event_language }}"
+          class="event-comment-form">
+      {% csrf_token %}
+      <textarea name="content" required maxlength="1000" rows="3"
+                aria-label="{% trans 'Write a comment' %}"
+                placeholder="{% trans 'Join the conversation...' %}"></textarea>
+      <button type="submit" class="event-comment-submit">
+        {% trans "Post Comment" %}
+      </button>
+    </form>
+  {% else %}
+    <div class="event-community-signup">
+      <p>{% trans "Meet new people and join the conversation." %}</p>
+      <a class="event-comment-submit"
+         href="{% url 'signup' %}?lang={{ event_language }}">
+        🌟 {% trans "Create a Free FANZ Account" %}
+      </a>
+      <p>
+        {% trans "Already a member?" %}
+        <a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">
+          {% trans "Log in" %}
+        </a>
+      </p>
+    </div>
+  {% endif %}
+
+  {% for comment in comments %}
+    <article class="event-community-comment"
+             id="event-comment-{{ comment.pk }}">
+
+      <a class="event-comment-avatar"
+         href="{% url 'public_profile_root' comment.user.username %}">
+        {% if comment.user.profile.avatar %}
+          <img src="{{ comment.user.profile.avatar.url }}"
+               alt="@{{ comment.user.username }}" loading="lazy">
+        {% else %}
+          <span>{{ comment.user.username|first|upper }}</span>
+        {% endif %}
+      </a>
+
+      <div class="event-comment-body">
+        <a class="event-comment-username"
+           href="{% url 'public_profile_root' comment.user.username %}">
+          @{{ comment.user.username }}
+        </a>
+
+        <div class="event-comment-time">
+          {{ comment.created_at|timesince }} {% trans "ago" %}
+        </div>
+
+        {% if comment.parent_id %}
+          <div class="event-comment-parent">
+            {% if comment.parent.deleted_at %}
+              {% trans "Reply to a removed comment" %}
+            {% else %}
+              {% trans "Replying to" %}
+              <a href="{% url 'public_profile_root' comment.parent.user.username %}">
+                @{{ comment.parent.user.username }}
+              </a>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div class="event-comment-text">
+          {{ comment.content|render_event_comment }}
+        </div>
+
+        {% if request.user.is_authenticated and request.user.is_active %}
+          <div class="event-comment-actions">
+
+            <details>
+              <summary>{% trans "Reply" %}</summary>
+
+              <form method="post"
+                    action="{% url 'add_event_comment' event.pk %}?lang={{ event_language }}"
+                    class="event-comment-form">
+                {% csrf_token %}
+                <input type="hidden" name="parent_id" value="{{ comment.pk }}">
+                <textarea name="content" required maxlength="1000" rows="2"
+                          aria-label="{% trans 'Write a reply' %}"
+                          placeholder="{% trans 'Write a reply' %}"></textarea>
+                <button type="submit" class="event-comment-submit">
+                  {% trans "Post Reply" %}
+                </button>
+              </form>
+            </details>
+
+            {% if request.user.id == comment.user_id or event_manager %}
+              <form method="post"
+                    action="{% url 'delete_event_comment' event.pk comment.pk %}?lang={{ event_language }}"
+                    data-confirm="{% trans 'Delete this comment?' %}"
+                    onsubmit="return confirm(this.dataset.confirm);">
+                {% csrf_token %}
+                <button type="submit" class="event-comment-delete">
+                  🗑 {% trans "Delete" %}
+                </button>
+              </form>
+            {% endif %}
+
+          </div>
+        {% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <p>{% trans "Be the first to start the conversation!" %}</p>
+  {% endfor %}
+
+  {% if comments.has_other_pages %}
+    <nav class="event-comment-pagination"
+         aria-label="{% trans 'Comment pages' %}">
+      {% if comments.has_previous %}
+        <a href="?lang={{ event_language }}&amp;comments_page={{ comments.previous_page_number }}#community-discussion">
+          ← {% trans "Newer comments" %}
+        </a>
+      {% endif %}
+
+      {% if comments.has_next %}
+        <a href="?lang={{ event_language }}&amp;comments_page={{ comments.next_page_number }}#community-discussion">
+          {% trans "Older comments" %} →
+        </a>
+      {% endif %}
+    </nav>
+  {% endif %}
+
+</section>
+
+<style>
+.event-community {
+    margin: 1.75rem 0;
+    padding: 1.15rem;
+    border: 1px solid #ddd1ef;
+    border-radius: 18px;
+    background: #faf7ff;
+    color: #252038;
+    scroll-margin-top: 220px;
+}
+
+.event-community-comment {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 0;
+    border-top: 1px solid #ded5ed;
+}
+
+.event-comment-avatar {
+    flex: 0 0 64px;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #e8dcfa;
+    color: #7137cf;
+    font-size: 26px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.event-comment-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.event-comment-body {
+    min-width: 0;
+    flex: 1;
+}
+
+.event-comment-username {
+    font-size: 1.08rem;
+    font-weight: bold;
+    color: #7137cf;
+}
+
+.event-comment-time,
+.event-comment-parent {
+    font-size: .85rem;
+    margin: 4px 0;
+    color: #655b73;
+}
+
+.event-comment-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    margin: 10px 0;
+}
+
+.event-comment-form {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.event-comment-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    font: inherit;
+    border: 1px solid #c7b8dc;
+    border-radius: 12px;
+    background: white;
+    color: #252038;
+    resize: vertical;
+}
+
+.event-comment-submit {
+    background: linear-gradient(110deg, #8035e7, #285ce0);
+    color: white;
+    text-decoration: none;
+    border: 0;
+    border-radius: 24px;
+    min-height: 44px;
+    padding: 12px 18px;
+    box-sizing: border-box;
+    font-weight: bold;
+    text-align: center;
+    cursor: pointer;
+}
+
+.event-comment-actions {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.event-comment-actions summary {
+    color: #7137cf;
+    cursor: pointer;
+    padding: 10px 0;
+}
+
+.event-comment-actions details[open] {
+    flex: 1 1 100%;
+}
+
+.event-comment-delete {
+    background: transparent;
+    border: 0;
+    color: #b91c1c;
+    cursor: pointer;
+    min-height: 44px;
+}
+
+.event-community-signup {
+    text-align: center;
+    padding: 12px 0 20px;
+}
+
+.event-community-signup .event-comment-submit {
+    display: block;
+}
+
+.event-comment-pagination {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+@media (max-width: 480px) {
+    .event-community {
+        padding: 12px;
+    }
+
+    .event-community-comment {
+        gap: 10px;
+    }
+
+    .event-comment-avatar {
+        width: 56px;
+        height: 56px;
+        flex-basis: 56px;
+    }
+}
+</style>
+
+{% endif %}

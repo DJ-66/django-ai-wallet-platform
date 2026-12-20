@@ -1,3 +1,4 @@
+{% load event_controls %}
 {% load business_content %}
 {% load post_content %}
 {% load i18n %}
@@ -43,11 +44,11 @@
     </div>
 
     <p class="feed-username">
-        🗓️ {{ event.start_at|date:"DATE_FORMAT" }}
-        · {{ event.start_at|time:"TIME_FORMAT" }}
+        🗓️ {{ event.display_start_at|date:"DATE_FORMAT" }}
+        · {{ event.display_start_at|time:"TIME_FORMAT" }}
 
-        {% if event.end_at %}
-            – {{ event.end_at|time:"TIME_FORMAT" }}
+        {% if event.display_end_at %}
+            – {{ event.display_end_at|time:"TIME_FORMAT" }}
         {% endif %}
     </p>
 
@@ -74,7 +75,8 @@
         >
             📅 {% trans "View Event" %}
         </a>
-        {% if request.user.is_authenticated and request.user.id == event.creator_id %}
+        {% can_manage_event request.user event as event_manager %}
+{% if event_manager %}
         <form method="post"
               action="{% url 'delete_event' event.id %}"
               data-confirm="{% trans 'Delete this event? This cannot be undone.' %}"

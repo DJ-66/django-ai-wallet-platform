@@ -28,6 +28,15 @@
             <span id="event-upload-filename" aria-live="polite">{% if language == "es" %}Ningún archivo seleccionado{% elif language == "pt" %}Nenhum arquivo selecionado{% else %}No file chosen{% endif %}</span>
             <div class="event-upload-native">{{ field }}</div>
           </div>
+          {% elif field.name == "recurrence_weekdays" %}
+            <div class="event-weekday-grid">
+              {% for choice in field %}
+                <label class="event-weekday-option">
+                  {{ choice.tag }}
+                  <span>{{ choice.choice_label }}</span>
+                </label>
+              {% endfor %}
+            </div>
           {% else %}
             {{ field }}
           {% endif %}
@@ -78,6 +87,48 @@
 #event-upload-filename {
   font-size: 14px;
 }
+
+/* Compact FANZ weekday controls */
+.event-form-page .event-weekday-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 16px;
+    margin: 10px 0;
+}
+
+.event-form-page .event-weekday-option {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 10px;
+    min-height: 40px;
+    margin: 0 !important;
+    cursor: pointer;
+    font-weight: normal;
+}
+
+.event-form-page .event-weekday-option input[type="checkbox"] {
+    display: inline-block !important;
+    appearance: auto !important;
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 20px !important;
+    min-height: 20px !important;
+    max-width: 20px !important;
+    flex: 0 0 20px !important;
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 0 !important;
+    accent-color: #7938df;
+}
+
+@media (max-width: 350px) {
+    .event-form-page .event-weekday-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 </style>
 <script>
 document.addEventListener("DOMContentLoaded", function () {

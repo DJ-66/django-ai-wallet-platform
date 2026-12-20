@@ -840,6 +840,38 @@ class Event(models.Model):
         blank=True,
         null=True,
     )
+    recurrence_frequency = models.CharField(
+        max_length=10,
+        choices=[
+            ("once", "One time"),
+            ("daily", "Daily"),
+            ("weekly", "Weekly"),
+            ("monthly", "Monthly"),
+        ],
+        default="once",
+    )
+
+    recurrence_weekdays = models.JSONField(
+        default=list, blank=True,
+    )
+
+    recurrence_until = models.DateField(
+        null=True, blank=True,
+    )
+
+    recurrence_timezone = models.CharField(
+        max_length=64,
+        default="America/Asuncion",
+    )
+
+    recurrence_skipped_dates = models.JSONField(
+        default=list, blank=True,
+    )
+
+    discussion_enabled = models.BooleanField(
+        default=True,
+    )
+
     location = models.CharField(
         max_length=255,
         blank=True,
@@ -857,8 +889,95 @@ class Event(models.Model):
     class Meta:
         ordering = ["start_at"]
 
+    def next_scheduled_occurrence(self, now=None):
+        from datetime import date
+        from .event_recurrence import next_occurrence
+
+        return next_occurrence(
+            start_at=self.start_at,
+            end_at=self.end_at,
+            now=now or timezone.now(),
+            frequency=self.recurrence_frequency,
+            weekdays=self.recurrence_weekdays,
+            until=self.recurrence_until,
+            timezone_name=self.recurrence_timezone,
+            skipped_dates=[
+                date.fromisoformat(value)
+                for value in self.recurrence_skipped_dates
+            ],
+        )
+
+    @property
+    def display_start_at(self):
+        occurrence = self.next_scheduled_occurrence()
+
+        return (
+            occurrence.start_at
+            if occurrence else self.start_at
+        )
+
+    @property
+    def display_end_at(self):
+        occurrence = self.next_scheduled_occurrence()
+
+        return (
+            occurrence.end_at
+            if occurrence else self.end_at
+        )
+
+    @property
+    def occurrence_status(self):
+        now = timezone.now()
+        occurrence = self.next_scheduled_occurrence(now)
+
+        if occurrence is None:
+            return "ended"
+
+        if occurrence.is_active(now):
+            return "active"
+
+        return "upcoming"
+
     def __str__(self):
         return self.title
+
+
+
+class EventComment(models.Model):
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name="comments",
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="event_comments",
+    )
+
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        related_name="replies",
+        null=True,
+        blank=True,
+    )
+
+    content = models.TextField(max_length=1000)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    deleted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return f"Event comment {self.pk} on event {self.event_id}"
 
 
 class AICompanion(models.Model):

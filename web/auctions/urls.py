@@ -284,6 +284,21 @@ urlpatterns = [
     ),
 
     path(
+        "events/<int:event_id>/comment/",
+        views_events.add_event_comment,
+        name="add_event_comment",
+    ),
+    path(
+        "events/<int:event_id>/comment/<int:comment_id>/delete/",
+        views_events.delete_event_comment,
+        name="delete_event_comment",
+    ),
+    path(
+        "events/<int:event_id>/skip/",
+        views_events.skip_event_occurrence,
+        name="skip_event_occurrence",
+    ),
+    path(
         "events/<int:event_id>/delete/",
         views_events.delete_event,
         name="delete_event",

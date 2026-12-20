@@ -2,7 +2,7 @@ from django.utils import timezone
 from businesses.services import get_discovery_business_count
 from django.contrib.auth import get_user_model
 from django.db.models import Max, Q
-from .event_visibility import public_event_visibility_q
+from .event_visibility import public_event_queryset
 from .services import get_public_hashtag_post_count
 from .models import (
     Auction,
@@ -22,10 +22,11 @@ def _get_discovery_event_queryset(hub):
     Keep Discovery eligibility rules here so listing and metric
     capabilities cannot drift apart.
     """
-    return Event.objects.filter(
-        public_event_visibility_q(),
-        business__discovery_hub=hub,
-        business__is_active=True,
+    return public_event_queryset(
+        Event.objects.filter(
+            business__discovery_hub=hub,
+            business__is_active=True,
+        )
     )
 
 
@@ -45,7 +46,7 @@ def get_discovery_events(hub, limit=12):
             "business",
             "business__discovery_hub",
         )
-        .order_by("start_at")
+        .order_by("occurrence_start_at", "pk")
     )
 
     if limit is not None:
