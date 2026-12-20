@@ -28,7 +28,30 @@ def validate_autopost_ready(publication, *, at=None):
     if not config.enabled or not config.account.is_active:
         raise ValidationError("AutoPost account is disabled.")
 
-    if not has_active_autopost_entitlement(
+    if publication.billing_mode != config.billing_mode:
+        raise ValidationError("Publication billing mode mismatch.")
+
+    if publication.billing_mode == config.BILLING_PAY_PER_POST:
+        from datetime import timedelta
+        from auctions.ai_services.autopost_public_payments import (
+            validate_public_authorization,
+        )
+
+        validate_public_authorization(config, at=now)
+
+        if not publication.media_asset.is_active:
+            raise ValidationError("Reserved AutoPost media is inactive.")
+
+        if AutoPostPublication.objects.filter(
+            configuration=config,
+            status=AutoPostPublication.STATUS_PUBLISHED,
+            published_at__gt=now - timedelta(hours=24),
+        ).exclude(pk=publication.pk).exists():
+            raise ValidationError(
+                "AutoPost must wait 24 hours after its previous release."
+            )
+
+    elif not has_active_autopost_entitlement(
         account_id=config.account_id,
         at=now,
     ):
@@ -99,7 +122,11 @@ def publish_ready_autopost(publication_id):
     from django.db import transaction
 
     from auctions.feed_publishing import publish_feed_post
-    from auctions.models import FeedPostTranslation
+    from auctions.models import (
+        AutoPostConfiguration,
+        AutoPostPublicationBillingReceipt,
+        FeedPostTranslation,
+    )
 
     saved_files = []
 
@@ -108,6 +135,15 @@ def publish_ready_autopost(publication_id):
 
     try:
         with transaction.atomic():
+            config_id = AutoPostPublication.objects.values_list(
+                "configuration_id", flat=True
+            ).get(pk=publication_id)
+
+            # Serialize finalization for each creator.
+            AutoPostConfiguration.objects.select_for_update().get(
+                pk=config_id
+            )
+
             publication = (
                 AutoPostPublication.objects
                 .select_for_update()
@@ -120,10 +156,25 @@ def publish_ready_autopost(publication_id):
 
             if publication.status == AutoPostPublication.STATUS_PUBLISHED:
                 if publication.feed_post_id:
+                    if publication.billing_mode == "pay_per_post":
+                        if not AutoPostPublicationBillingReceipt.objects.filter(
+                            public_publication=publication
+                        ).exists():
+                            raise RuntimeError(
+                                "Published public AutoPost has no billing receipt."
+                            )
+
                     return publication.feed_post
                 raise ValidationError("Published AutoPost has no feed post.")
 
             validate_autopost_ready(publication)
+
+            if AutoPostPublicationBillingReceipt.objects.filter(
+                public_publication=publication
+            ).exists():
+                raise RuntimeError(
+                    "Unpublished AutoPost already has a billing receipt."
+                )
 
             asset = publication.media_asset
             with asset.image.open("rb") as source:
@@ -183,9 +234,21 @@ def publish_ready_autopost(publication_id):
 
             publication.feed_post = post
             publication.status = AutoPostPublication.STATUS_PUBLISHED
+            publication.published_at = timezone.now()
+            publication.last_error = ""
+            publication.next_retry_at = None
+
             publication.save(update_fields=[
-                "feed_post", "status", "updated_at",
+                "feed_post", "status", "published_at",
+                "last_error", "next_retry_at", "updated_at",
             ])
+
+            if publication.billing_mode == "pay_per_post":
+                from auctions.ai_services.autopost_public_payments import (
+                    record_public_publication_fee,
+                )
+
+                record_public_publication_fee(publication.pk)
 
             return post
 

@@ -12,12 +12,15 @@ from auctions.models import AutoPostEntitlement, AutoPostPublication
 from auctions.utils import SYSTEM_WALLET_USERNAME
 
 
-def claim_autopost(*, lease_minutes=30):
+def claim_autopost(*, lease_minutes=30, billing_mode=None):
     """Claim one eligible reservation without running AI inference."""
     if lease_minutes <= 0:
         raise ValueError("Lease duration must be positive.")
 
     now = timezone.now()
+
+    if billing_mode not in (None, "legacy", "pay_per_post"):
+        raise ValueError("Unknown AutoPost billing mode.")
 
     active_entitlement = AutoPostEntitlement.objects.filter(
         account_id=OuterRef("configuration__account_id"),
@@ -45,7 +48,7 @@ def claim_autopost(*, lease_minutes=30):
     with transaction.atomic():
         publication = (
             AutoPostPublication.objects
-            .select_for_update(skip_locked=True)
+            .select_for_update(skip_locked=True, of=("self",))
             .filter(
                 Q(status=AutoPostPublication.STATUS_RESERVED)
                 | Q(
@@ -63,7 +66,27 @@ def claim_autopost(*, lease_minutes=30):
                 scheduled_for__lte=now + timedelta(hours=24),
             )
             .alias(has_entitlement=Exists(active_entitlement))
-            .filter(has_entitlement=True)
+            .filter(
+                Q(
+                    billing_mode="legacy",
+                    configuration__billing_mode="legacy",
+                    has_entitlement=True,
+                )
+                | Q(
+                    billing_mode="pay_per_post",
+                    configuration__billing_mode="pay_per_post",
+                    configuration__pay_per_post_authorized_at__lte=now,
+                    configuration__interval_hours=24,
+                    media_asset__is_active=True,
+                    media_asset__account_id=F(
+                        "configuration__account_id"
+                    ),
+                )
+            )
+            .filter(
+                Q(billing_mode=billing_mode)
+                if billing_mode is not None else Q()
+            )
             .order_by("scheduled_for", "pk")
             .first()
         )

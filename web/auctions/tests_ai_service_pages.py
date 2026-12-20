@@ -75,3 +75,59 @@ class AIServiceMarketingTests(SimpleTestCase):
                        "audio", "albums", "eBooks", "audiobooks", "tips", "likes"):
             self.assertIn(marker, html)
         self.assertIn(reverse("account_signup"), html)
+
+
+class PublicAutoPosterMarketingTests(SimpleTestCase):
+
+    def render_page(self, language, authenticated, enabled):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with patch.dict(
+            "os.environ",
+            {
+                "FANZ_AUTOPOST_PUBLIC_ENROLLMENT_ENABLED":
+                    "true" if enabled else "false",
+            },
+        ):
+            return Template(
+                '{% include "auctions/includes/_ai_service_marketing.html" %}'
+            ).render(Context({
+                "ai_service": fanz_service_page(
+                    "AutoPost", language, True
+                ),
+                "language": language,
+                "request": SimpleNamespace(
+                    user=SimpleNamespace(
+                        is_authenticated=authenticated,
+                    ),
+                ),
+            }))
+
+    def test_authenticated_customers_can_open_dashboard(self):
+        for language, label in (
+            ("en", "Configure AutoPoster"),
+            ("es", "Configurar AutoPoster"),
+            ("pt", "Configurar AutoPoster"),
+        ):
+            with self.subTest(language=language):
+                html = self.render_page(language, True, True)
+                self.assertIn(label, html)
+                self.assertIn(reverse("autopost_subscription"), html)
+                self.assertIn("24 horas" if language != "en" else "24 hours", html)
+                self.assertIn("5 CR", html)
+                self.assertIn("3 CR", html)
+                self.assertNotIn("Activation Coming Soon", html)
+
+    def test_guest_can_signup_or_open_existing_account(self):
+        html = self.render_page("en", False, True)
+        self.assertIn(reverse("account_signup"), html)
+        self.assertIn(reverse("autopost_subscription"), html)
+        self.assertIn("Create FANZ account", html)
+        self.assertIn("I already have an account", html)
+
+    def test_disabled_gate_preserves_coming_soon(self):
+        html = self.render_page("en", True, False)
+        self.assertIn("Activation Coming Soon", html)
+        self.assertNotIn(reverse("autopost_subscription"), html)
+        self.assertNotIn("Configure AutoPoster", html)

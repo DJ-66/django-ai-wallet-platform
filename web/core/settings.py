@@ -269,3 +269,11 @@ FANZ_SUI_URL = os.getenv(
 ).rstrip("/")
 FANZ_SUI_API_TOKEN = os.getenv("FANZ_SUI_API_TOKEN", "")
 FANZ_SUI_TIMEOUT = int(os.getenv("FANZ_SUI_TIMEOUT", "10"))
+
+
+# Explicit vision provider configuration for AutoPoster.
+# No implicit model selection or model downloads.
+FANZ_AUTOPOST_VISION_MODEL = os.getenv(
+    "FANZ_AUTOPOST_VISION_MODEL",
+    "",
+).strip()

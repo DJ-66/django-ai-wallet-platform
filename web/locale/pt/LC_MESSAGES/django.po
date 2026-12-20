@@ -4316,3 +4316,169 @@ msgstr "Série de eventos encerrada"
 # Events V2
 msgid "This occurrence was cancelled. Future occurrences remain scheduled."
 msgstr "Esta sessão foi cancelada. As próximas continuam agendadas."
+
+msgid "Activate"
+msgstr "Ativar"
+
+msgid "Activate your FANZ account first."
+msgstr "Ative primeiro sua conta FANZ."
+
+msgid "Active"
+msgstr "Ativa"
+
+msgid "Active images"
+msgstr "Imagens ativas"
+
+msgid "Approved hashtags"
+msgstr "Hashtags aprovadas"
+
+msgid "AutoPoster"
+msgstr "AutoPoster"
+
+msgid "AutoPoster action unavailable."
+msgstr "Ação do AutoPoster indisponível."
+
+msgid "AutoPoster activation is coming soon."
+msgstr "A ativação do AutoPoster estará disponível em breve."
+
+msgid "AutoPoster enrollment is currently unavailable for this account."
+msgstr "A ativação do AutoPoster não está disponível atualmente para esta conta."
+
+msgid "AutoPoster settings could not be saved. Check your settings and try again."
+msgstr "Não foi possível salvar as configurações do AutoPoster. Revise-as e tente novamente."
+
+msgid "Choose images intended for public posts. AutoPoster prioritizes unused images and reuses active images when the collection is exhausted."
+msgstr "Escolha imagens destinadas a publicações públicas. O AutoPoster prioriza imagens ainda não utilizadas e reutiliza as ativas quando a coleção se esgota."
+
+msgid "Custom link"
+msgstr "Link personalizado"
+
+msgid "Custom promotion link"
+msgstr "Link da promoção personalizada"
+
+msgid "Custom promotion title"
+msgstr "Título da promoção personalizada"
+
+msgid "Deactivate"
+msgstr "Desativar"
+
+msgid "Dominatrix"
+msgstr "Dominadora"
+
+msgid "Enable AutoPoster"
+msgstr "Ativar AutoPoster"
+
+msgid "Enter 6 to 12 unique hashtags separated by commas."
+msgstr "Insira de 6 a 12 hashtags únicas separadas por vírgulas."
+
+msgid "Flirty"
+msgstr "Paqueradora"
+
+msgid "Founder accounts"
+msgstr "Contas Founder"
+
+msgid "Friendly"
+msgstr "Amigável"
+
+msgid "I authorize automatic charges of 3 credits for eligible Founder accounts or 5 credits for standard accounts for each successful AutoPoster publication."
+msgstr "Autorizo a cobrança automática de 3 créditos para contas Founder elegíveis ou 5 créditos para contas padrão por cada publicação bem-sucedida do AutoPoster."
+
+msgid "Image status updated."
+msgstr "Status da imagem atualizado."
+
+msgid "Inactive"
+msgstr "Inativa"
+
+msgid "Include a promotion every N posts when campaigns are selected."
+msgstr "Inclua uma promoção a cada N publicações quando houver campanhas selecionadas."
+
+msgid "Invalid image selection."
+msgstr "Seleção de imagem inválida."
+
+msgid "Media Library"
+msgstr "Biblioteca de mídia"
+
+msgid "Media image"
+msgstr "Imagem de mídia"
+
+msgid "No images uploaded yet."
+msgstr "Nenhuma imagem enviada ainda."
+
+msgid "One automatic post every 24 hours. No upfront payment."
+msgstr "Uma publicação automática a cada 24 horas. Sem pagamento antecipado."
+
+msgid "One of the images exceeds safe image dimensions."
+msgstr "Uma das imagens excede as dimensões seguras."
+
+msgid "Open Wallet"
+msgstr "Abrir carteira"
+
+msgid "Optional campaigns"
+msgstr "Campanhas opcionais"
+
+msgid "Pause AutoPoster"
+msgstr "Pausar AutoPoster"
+
+msgid "Paused"
+msgstr "Pausado"
+
+msgid "Personality"
+msgstr "Personalidade"
+
+msgid "Promotional post frequency"
+msgstr "Frequência de publicações promocionais"
+
+msgid "Provide 6 to 12 unique valid hashtags."
+msgstr "Forneça de 6 a 12 hashtags válidas e únicas."
+
+msgid "Publishing settings"
+msgstr "Configurações de publicação"
+
+msgid "Publishing status"
+msgstr "Status de publicação"
+
+msgid "Savage"
+msgstr "Ousada"
+
+msgid "Save Publishing Settings"
+msgstr "Salvar configurações de publicação"
+
+msgid "Snarky"
+msgstr "Sarcástica"
+
+msgid "Standard accounts"
+msgstr "Contas padrão"
+
+msgid "The total upload batch must be 60 MB or smaller."
+msgstr "O tamanho total do lote deve ser de 60 MB ou menos."
+
+msgid "Upload Images"
+msgstr "Enviar imagens"
+
+msgid "Upload up to 30 images per batch. Each image must be 10 MB or smaller, with a total batch limit of 60 MB."
+msgstr "Envie até 30 imagens por lote. Cada imagem deve ter 10 MB ou menos, com limite total de 60 MB por lote."
+
+#, python-format
+msgid "Uploaded %(created)d images. %(duplicates)d duplicates skipped."
+msgstr "%(created)d imagens enviadas. %(duplicates)d duplicatas ignoradas."
+
+msgid "Waiting for active images."
+msgstr "Aguardando imagens ativas."
+
+msgid "Waiting for sufficient credits. AutoPoster will resume after your balance is replenished."
+msgstr "Aguardando créditos suficientes. O AutoPoster será retomado após a recarga do saldo."
+
+msgid "Your current rate"
+msgstr "Sua tarifa atual"
+
+msgid "active"
+msgstr "ativas"
+
+msgid "images"
+msgstr "imagens"
+
+msgid "per successful post"
+msgstr "por publicação bem-sucedida"
+
+msgid "Enter 6 to 12 unique hashtags separated by spaces, commas or new lines."
+msgstr "Insira de 6 a 12 hashtags únicas separadas por espaços, vírgulas ou quebras de linha."

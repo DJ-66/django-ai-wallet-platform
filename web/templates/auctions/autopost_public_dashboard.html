@@ -1,0 +1,467 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}AutoPoster | FANZ{% endblock %}
+
+{% block content %}
+
+<section class="public-ap">
+
+    <h1>🤖 AutoPoster</h1>
+    <p>@{{ request.user.username }}</p>
+
+    <div class="ap-pricing">
+        <div>
+            <strong>3 CR</strong>
+            <span>{% trans "Founder accounts" %}</span>
+        </div>
+        <div>
+            <strong>5 CR</strong>
+            <span>{% trans "Standard accounts" %}</span>
+        </div>
+    </div>
+
+    <p>
+        {% trans "Your current rate" %}:
+        <strong>{{ fee }} CR</strong>
+        {% trans "per successful post" %}
+    </p>
+
+    <p>
+        {% trans "One automatic post every 24 hours. No upfront payment." %}
+    </p>
+
+    <div class="ap-summary">
+        <p>{% trans "Available credits" %}: <strong>{{ balance }}</strong></p>
+        <p>{% trans "Active images" %}: <strong>{{ media_count }}</strong></p>
+        <p>
+            {% trans "Publishing status" %}:
+            {% if config.enabled %}
+                <strong>{% trans "Enabled" %}</strong>
+            {% else %}
+                <strong>{% trans "Paused" %}</strong>
+            {% endif %}
+        </p>
+
+        {% if config.enabled %}
+            {% if balance < fee %}
+                <p>{% trans "Waiting for sufficient credits. AutoPoster will resume after your balance is replenished." %}</p>
+            {% elif not media_count %}
+                <p>{% trans "Waiting for active images." %}</p>
+            {% endif %}
+        {% endif %}
+
+        <a href="{% url 'wallet' %}">{% trans "Open Wallet" %}</a>
+    </div>
+
+    {% if config.enabled %}
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="pause">
+            <button class="ap-pause" type="submit">
+                ⏸ {% trans "Pause AutoPoster" %}
+            </button>
+        </form>
+    {% endif %}
+
+    {% if eligible %}
+        <h2>{% trans "Publishing settings" %}</h2>
+
+        <form method="post"
+              id="ap-publishing-form"
+              data-account="{{ request.user.pk }}"
+              data-bound="{{ form.is_bound|yesno:'1,0' }}"
+              data-clear-draft="{{ clear_draft|yesno:'1,0' }}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="enroll">
+
+            {{ form.as_p }}
+
+            <button type="submit">
+                {% if config.enabled %}
+                    {% trans "Save Publishing Settings" %}
+                {% else %}
+                    {% trans "Enable AutoPoster" %}
+                {% endif %}
+            </button>
+        </form>
+    {% else %}
+        <p>{% trans "AutoPoster enrollment is currently unavailable for this account." %}</p>
+    {% endif %}
+
+
+    {% if eligible or config %}
+
+    <section id="ap-media-library">
+
+        <h2>🖼️ {% trans "Media Library" %}</h2>
+
+        <p>
+            {{ total_media_count }} {% trans "images" %}
+            · {{ media_count }} {% trans "active" %}
+        </p>
+
+        {% if eligible %}
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="upload">
+
+            {{ media_form.as_p }}
+
+            <p class="helptext">
+                {% trans "Upload up to 30 images per batch. Each image must be 10 MB or smaller, with a total batch limit of 60 MB." %}
+            </p>
+
+            <button type="submit">
+                📤 {% trans "Upload Images" %}
+            </button>
+        </form>
+
+        {% endif %}
+
+        <p>
+            {% trans "Choose images intended for public posts. AutoPoster prioritizes unused images and reuses active images when the collection is exhausted." %}
+        </p>
+
+        <div class="ap-media-grid">
+
+            {% for asset in media_page %}
+
+                <article class="ap-media-item">
+
+                    {% if asset.image %}
+                        <img
+                            src="{{ asset.image.url }}"
+                            alt="{% trans 'Media image' %}"
+                            loading="lazy"
+                        >
+                    {% endif %}
+
+                    <p>
+                        {% if asset.is_active %}
+                            <span class="ap-media-active">
+                                ● {% trans "Active" %}
+                            </span>
+                        {% else %}
+                            <span>
+                                ○ {% trans "Inactive" %}
+                            </span>
+                        {% endif %}
+                    </p>
+
+                    {% if eligible %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden"
+                               name="action"
+                               value="media_state">
+
+                        <input type="hidden"
+                               name="asset_id"
+                               value="{{ asset.pk }}">
+
+                        {% if asset.is_active %}
+                            <button class="ap-media-off"
+                                    type="submit"
+                                    name="state"
+                                    value="deactivate">
+                                {% trans "Deactivate" %}
+                            </button>
+                        {% else %}
+                            <button class="ap-media-on"
+                                    type="submit"
+                                    name="state"
+                                    value="activate">
+                                {% trans "Activate" %}
+                            </button>
+                        {% endif %}
+                    </form>
+                    {% endif %}
+
+                </article>
+
+            {% empty %}
+
+                <p>{% trans "No images uploaded yet." %}</p>
+
+            {% endfor %}
+
+        </div>
+
+        {% if media_page.has_other_pages %}
+            <nav class="ap-media-pagination">
+                {% if media_page.has_previous %}
+                    <a href="?page={{ media_page.previous_page_number }}&amp;lang={{ LANGUAGE_CODE }}#ap-media-library">
+                        ← {% trans "Previous" %}
+                    </a>
+                {% endif %}
+
+                <span>
+                    {{ media_page.number }} /
+                    {{ media_page.paginator.num_pages }}
+                </span>
+
+                {% if media_page.has_next %}
+                    <a href="?page={{ media_page.next_page_number }}&amp;lang={{ LANGUAGE_CODE }}#ap-media-library">
+                        {% trans "Next" %} →
+                    </a>
+                {% endif %}
+            </nav>
+        {% endif %}
+
+    </section>
+
+    {% endif %}
+
+    <p><a href="/AI/">← FANZ AI</a></p>
+
+</section>
+
+
+<script>
+(function () {
+    "use strict";
+
+    const form = document.getElementById("ap-publishing-form");
+
+    if (!form) {
+        return;
+    }
+
+    const key = "fanz:autoposter:draft:v1:" + form.dataset.account;
+
+    // Only publishing preferences are retained.
+    // Billing consent and CSRF tokens are never saved.
+    const fields = [
+        "personality",
+        "approved_hashtags",
+        "cta_every",
+        "custom_cta_title",
+        "custom_cta_url"
+    ];
+
+    function saveDraft() {
+        try {
+            const draft = {};
+
+            fields.forEach(function (name) {
+                const field = form.elements.namedItem(name);
+
+                if (field) {
+                    draft[name] = field.value;
+                }
+            });
+
+            draft.enabled_campaigns = Array.from(
+                form.querySelectorAll(
+                    'input[name="enabled_campaigns"]:checked'
+                )
+            ).map(function (field) {
+                return field.value;
+            });
+
+            sessionStorage.setItem(key, JSON.stringify(draft));
+        } catch (error) {
+            // Storage may be disabled in some browsers.
+        }
+    }
+
+    function restoreDraft() {
+        try {
+            const raw = sessionStorage.getItem(key);
+
+            if (!raw) {
+                return;
+            }
+
+            const draft = JSON.parse(raw);
+
+            if (!draft || typeof draft !== "object") {
+                return;
+            }
+
+            fields.forEach(function (name) {
+                const field = form.elements.namedItem(name);
+
+                if (field && typeof draft[name] === "string") {
+                    field.value = draft[name];
+                }
+            });
+
+            if (Array.isArray(draft.enabled_campaigns)) {
+                form.querySelectorAll(
+                    'input[name="enabled_campaigns"]'
+                ).forEach(function (field) {
+                    field.checked = draft.enabled_campaigns.includes(
+                        field.value
+                    );
+                });
+            }
+
+        } catch (error) {
+            // The form remains usable without draft storage.
+        }
+    }
+
+    if (form.dataset.clearDraft === "1") {
+        try {
+            sessionStorage.removeItem(key);
+        } catch (error) {}
+    } else if (form.dataset.bound !== "1") {
+        restoreDraft();
+    } else {
+        // Preserve the values returned with validation errors.
+        saveDraft();
+    }
+
+    form.addEventListener("input", saveDraft);
+    form.addEventListener("change", saveDraft);
+    form.addEventListener("submit", saveDraft);
+
+    // Also capture browser-autofilled fields before a separate
+    // media upload or image-state form submits.
+    document.querySelectorAll(".public-ap form").forEach(
+        function (otherForm) {
+            if (otherForm !== form) {
+                otherForm.addEventListener("submit", saveDraft);
+            }
+        }
+    );
+})();
+</script>
+
+<style>
+.public-ap {
+    max-width: 720px;
+    margin: 24px auto;
+    padding: clamp(16px, 4vw, 28px);
+    border-radius: 18px;
+    background: #17132e;
+    border: 1px solid #594782;
+    color: #f5f3ff;
+}
+.public-ap h1,
+.public-ap h2,
+.public-ap label,
+.public-ap p {
+    color: #f5f3ff;
+}
+.public-ap .ap-pricing {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.public-ap .ap-pricing > div,
+.public-ap .ap-summary {
+    padding: 16px;
+    border-radius: 12px;
+    background: #30264e;
+}
+.public-ap .ap-pricing strong {
+    display: block;
+    font-size: 1.8rem;
+    color: #d4baff;
+}
+.public-ap .ap-pricing span {
+    display: block;
+}
+.public-ap input:not([type="checkbox"]):not([type="hidden"]),
+.public-ap select,
+.public-ap textarea {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border: 1px solid #7767a5;
+    border-radius: 8px;
+    background: #30264e;
+    color: #fff;
+}
+.public-ap input[type="checkbox"] {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0 8px 0 0;
+    vertical-align: middle;
+    accent-color: #a78bfa;
+}
+.public-ap label {
+    font-weight: 600;
+}
+.public-ap button {
+    width: 100%;
+    margin: 12px 0;
+    padding: 13px;
+    border: 0;
+    border-radius: 10px;
+    color: #fff;
+    background: #6941c6;
+    font-weight: 700;
+    cursor: pointer;
+}
+.public-ap button.ap-pause {
+    background: #9b3048;
+}
+.public-ap a,
+.public-ap .helptext {
+    color: #d4baff;
+}
+.public-ap .errorlist {
+    color: #fca5a5;
+}
+
+#ap-media-library {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid #594782;
+}
+.public-ap .ap-media-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill, minmax(140px, 1fr)
+    );
+    gap: 12px;
+}
+.public-ap .ap-media-item {
+    background: #30264e;
+    padding: 10px;
+    border-radius: 12px;
+    min-width: 0;
+}
+.public-ap .ap-media-item img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    background: #17132e;
+    border-radius: 8px;
+}
+.public-ap .ap-media-item button {
+    margin: 4px 0;
+    padding: 9px 6px;
+    font-size: .9rem;
+}
+.public-ap .ap-media-active {
+    color: #86efac;
+}
+.public-ap button.ap-media-off {
+    background: #9b3048;
+}
+.public-ap button.ap-media-on {
+    background: #188447;
+}
+.public-ap .ap-media-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+</style>
+
+{% endblock %}

@@ -1,0 +1,132 @@
+"""Public pay-per-post AutoPoster settings."""
+
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from auctions.ai_services.autopost_suffixes import CAMPAIGN_ORDER
+
+
+class PublicAutoPostForm(forms.Form):
+
+    personality = forms.ChoiceField(
+        label=_("Personality"),
+        choices=[
+            ("flirty", _("Flirty")),
+            ("snarky", _("Snarky")),
+            ("savage", _("Savage")),
+            ("dominatrix", _("Dominatrix")),
+            ("friendly", _("Friendly")),
+        ],
+        initial="friendly",
+    )
+
+    approved_hashtags = forms.CharField(
+        label=_("Approved hashtags"),
+        help_text=_("Enter 6 to 12 unique hashtags separated by spaces, commas or new lines."),
+        widget=forms.Textarea(attrs={"rows": 3}),
+        max_length=1000,
+    )
+
+    cta_every = forms.IntegerField(
+        label=_("Promotional post frequency"),
+        help_text=_("Include a promotion every N posts when campaigns are selected."),
+        min_value=1,
+        max_value=10,
+        initial=3,
+    )
+
+    enabled_campaigns = forms.MultipleChoiceField(
+        label=_("Optional campaigns"),
+        choices=[
+            ("founder", _("Founder accounts")),
+            ("credits", _("FANZ Credits")),
+            ("autopost", _("AutoPoster")),
+            ("custom", _("Custom link")),
+        ],
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+    )
+
+    custom_cta_title = forms.CharField(
+        label=_("Custom promotion title"),
+        max_length=200,
+        required=False,
+    )
+
+    custom_cta_url = forms.URLField(
+        label=_("Custom promotion link"),
+        max_length=500,
+        required=False,
+    )
+
+    confirmed = forms.BooleanField(
+        label=_(
+            "I authorize automatic charges of 3 credits for eligible "
+            "Founder accounts or 5 credits for standard accounts "
+            "for each successful AutoPoster publication."
+        ),
+        required=True,
+    )
+
+    def clean_approved_hashtags(self):
+        import re
+
+        tags = [
+            item.strip().lstrip("#")
+            for item in re.split(
+                r"[,\s]+",
+                self.cleaned_data["approved_hashtags"],
+            )
+            if item.strip()
+        ]
+
+        if (
+            not 6 <= len(tags) <= 12
+            or any(
+                re.fullmatch(r"[A-Za-z0-9_]{1,50}", tag) is None
+                for tag in tags
+            )
+            or len({tag.casefold() for tag in tags}) != len(tags)
+        ):
+            raise forms.ValidationError(
+                _("Provide 6 to 12 unique valid hashtags.")
+            )
+
+        return tags
+
+
+from PIL import Image
+from auctions.platform_media_forms import PlatformMediaUploadForm
+
+
+class PublicAutoPostMediaForm(PlatformMediaUploadForm):
+
+    def clean_images(self):
+        uploads = self.cleaned_data["images"]
+
+        if sum(image.size for image in uploads) > 60 * 1024 * 1024:
+            raise forms.ValidationError(
+                _("The total upload batch must be 60 MB or smaller.")
+            )
+
+        try:
+            return super().clean_images()
+
+        except Image.DecompressionBombError:
+            raise forms.ValidationError(
+                _("One of the images exceeds safe image dimensions.")
+            )
+
+
+class PublicAutoPostMediaStateForm(forms.Form):
+    asset_id = forms.IntegerField(
+        min_value=1,
+        max_value=9223372036854775807,
+    )
+
+    state = forms.ChoiceField(
+        choices=[
+            ("activate", _("Activate")),
+            ("deactivate", _("Deactivate")),
+        ],
+    )

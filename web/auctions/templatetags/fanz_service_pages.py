@@ -288,6 +288,57 @@ SERVICES = json.loads('''{
   }
 }''')
 
+
+PUBLIC_AUTOPOST_COPY = {
+    "en": {
+        "benefits": [
+            "Upload your images once and let AutoPoster prepare your posts",
+            "AI creates post titles and content in your selected personality",
+            "Automatically attach your configured calls to action (CTAs)",
+            "Rotate images and your approved hashtags automatically",
+            "Publish in English, Spanish and Portuguese",
+            "Pause or resume whenever you want",
+        ],
+        "access": (
+            "One automatic post every 24 hours. No upfront payment. "
+            "Pay only for successful publications. Choose Friendly, "
+            "Flirty, Snarky, Savage or Dominatrix, upload your images "
+            "and authorize AutoPoster in your account."
+        ),
+    },
+    "es": {
+        "benefits": [
+            "Sube tus imágenes una vez y deja que AutoPoster prepare tus publicaciones",
+            "La IA crea títulos y contenido con la personalidad que elijas",
+            "Adjunta automáticamente tus llamadas a la acción (CTA)",
+            "Alterna tus imágenes y hashtags aprobados automáticamente",
+            "Publica en inglés, español y portugués",
+            "Pausa o reanuda cuando quieras",
+        ],
+        "access": (
+            "Una publicación automática cada 24 horas. Sin pago inicial. "
+            "Paga solo por publicaciones exitosas. Elige una personalidad, "
+            "sube tus imágenes y autoriza AutoPoster en tu cuenta."
+        ),
+    },
+    "pt": {
+        "benefits": [
+            "Envie suas imagens uma vez e deixe o AutoPoster preparar suas publicações",
+            "A IA cria títulos e conteúdo com a personalidade escolhida",
+            "Anexe automaticamente suas chamadas para ação (CTAs)",
+            "Alterne suas imagens e hashtags aprovadas automaticamente",
+            "Publique em inglês, espanhol e português",
+            "Pause ou retome quando quiser",
+        ],
+        "access": (
+            "Uma publicação automática a cada 24 horas. Sem pagamento inicial. "
+            "Pague somente por publicações bem-sucedidas. Escolha uma personalidade, "
+            "envie suas imagens e autorize o AutoPoster na sua conta."
+        ),
+    },
+}
+
+
 @register.simple_tag
 def fanz_service_page(username, language, is_platform_account):
     """Never show service marketing on a regular user's profile."""
@@ -297,8 +348,23 @@ def fanz_service_page(username, language, is_platform_account):
     if not service:
         return None
     title, headline, summary, benefits, access = service.get(language, service["en"])
+    status = service["status"]
+
+    if service["accent"] == "autopost":
+        from auctions.ai_services.autopost_public_enrollment import (
+            public_enrollment_enabled,
+        )
+
+        if public_enrollment_enabled():
+            public_copy = PUBLIC_AUTOPOST_COPY.get(
+                language, PUBLIC_AUTOPOST_COPY["en"]
+            )
+            benefits = list(public_copy["benefits"])
+            access = public_copy["access"]
+            status = "available"
+
     return {
         "title": title, "headline": headline, "summary": summary,
         "benefits": benefits, "access": access, "icon": service["icon"],
-        "accent": service["accent"], "status": service["status"],
+        "accent": service["accent"], "status": status,
     }

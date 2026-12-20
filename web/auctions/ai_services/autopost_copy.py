@@ -128,6 +128,43 @@ CTA_COPY = {
     },
 }
 
+
+# General-purpose personality for public creators,
+# businesses and wellness communities.
+PERSONALITY_COPY["friendly"] = {
+    "en": (
+        "Find a little inspiration in every day. ✨",
+        "Enjoy the little moments. 💛",
+    ),
+    "es": (
+        "Encuentra un poco de inspiración cada día. ✨",
+        "Disfruta de los pequeños momentos. 💛",
+    ),
+    "pt": (
+        "Encontre um pouco de inspiração a cada dia. ✨",
+        "Aproveite os pequenos momentos. 💛",
+    ),
+}
+
+CTA_COPY["founder"]["friendly"] = {
+    "en": ("Discover your own @name on FANZ. ✨",),
+    "es": ("Descubre tu propio @name en FANZ. ✨",),
+    "pt": ("Descubra seu próprio @name no FANZ. ✨",),
+}
+
+CTA_COPY["credits"]["friendly"] = {
+    "en": ("Explore more with FANZ Credits. 💛",),
+    "es": ("Descubre más con FANZ Credits. 💛",),
+    "pt": ("Descubra mais com FANZ Credits. 💛",),
+}
+
+CTA_COPY["autopost"]["friendly"] = {
+    "en": ("Stay consistent with FANZ AutoPoster. ✨",),
+    "es": ("Publica con constancia usando FANZ AutoPoster. ✨",),
+    "pt": ("Publique com frequência usando FANZ AutoPoster. ✨",),
+}
+
+
 def get_approved_suffix(
     *,
     kind: str,

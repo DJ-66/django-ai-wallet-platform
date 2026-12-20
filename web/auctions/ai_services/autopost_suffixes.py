@@ -16,6 +16,7 @@ PERSONALITIES = (
     "snarky",
     "savage",
     "dominatrix",
+    "friendly",
 )
 
 

@@ -54,36 +54,81 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
         has_active_autopost_entitlement,
     )
 
-    if not has_active_autopost_entitlement(account_id=account_id):
-        raise ValidationError(
-            "Active AutoPost entitlement required."
-        )
-
     config.full_clean()
 
-    if scheduled_for < timezone.now() + timedelta(hours=24):
-        raise ValidationError(
-            "AutoPost requires at least 24 hours of scheduling lead time."
+    if config.billing_mode == config.BILLING_PAY_PER_POST:
+        from auctions.ai_services.autopost_public_payments import (
+            validate_public_authorization,
         )
+
+        validate_public_authorization(config)
+
+        if scheduled_for < timezone.now():
+            raise ValidationError(
+                "Public AutoPost must be scheduled in the future."
+            )
+
+        from auctions.ai_services.autopost_public_policy import (
+            public_pending_filter,
+        )
+
+        if AutoPostPublication.objects.filter(
+            public_pending_filter(),
+            configuration=config,
+        ).exists():
+            raise ValidationError(
+                "Account already has a pending AutoPost publication."
+            )
+
+        last_published = (
+            AutoPostPublication.objects.filter(
+                configuration=config,
+                status=AutoPostPublication.STATUS_PUBLISHED,
+                published_at__isnull=False,
+            )
+            .order_by("-published_at")
+            .values_list("published_at", flat=True)
+            .first()
+        )
+
+        if (
+            last_published is not None
+            and scheduled_for < last_published + timedelta(hours=24)
+        ):
+            raise ValidationError(
+                "AutoPost requires 24 hours between successful releases."
+            )
+
+    else:
+        if not has_active_autopost_entitlement(account_id=account_id):
+            raise ValidationError(
+                "Active AutoPost entitlement required."
+            )
+
+        if scheduled_for < timezone.now() + timedelta(hours=24):
+            raise ValidationError(
+                "AutoPost requires at least 24 hours of scheduling lead time."
+            )
 
     interval = timedelta(hours=config.interval_hours)
 
-    earlier = (
-        AutoPostPublication.objects
-        .filter(
-            configuration=config,
-            scheduled_for__lte=scheduled_for,
+    slots = AutoPostPublication.objects.filter(configuration=config)
+
+    if config.billing_mode == config.BILLING_PAY_PER_POST:
+        from auctions.ai_services.autopost_public_policy import (
+            public_terminal_failure_filter,
         )
+
+        slots = slots.exclude(public_terminal_failure_filter())
+
+    earlier = (
+        slots.filter(scheduled_for__lte=scheduled_for)
         .order_by("-scheduled_for", "-pk")
         .first()
     )
 
     later = (
-        AutoPostPublication.objects
-        .filter(
-            configuration=config,
-            scheduled_for__gt=scheduled_for,
-        )
+        slots.filter(scheduled_for__gt=scheduled_for)
         .order_by("scheduled_for", "pk")
         .first()
     )
@@ -109,8 +154,53 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
     if not assets:
         raise ValidationError("No active AutoPost images available.")
 
-    index = config.next_media_index % len(assets)
-    asset = assets[index]
+    if config.billing_mode == config.BILLING_PAY_PER_POST:
+        from django.db.models import Count
+        from auctions.ai_services.autopost_media_rotation import (
+            choose_public_media_id,
+        )
+
+        available = {
+            asset.pk: asset
+            for asset in assets
+            if asset.image.storage.exists(asset.image.name)
+        }
+
+        if not available:
+            raise ValidationError(
+                "No accessible AutoPost images available."
+            )
+
+        published = AutoPostPublication.objects.filter(
+            configuration=config,
+            status=AutoPostPublication.STATUS_PUBLISHED,
+        )
+
+        counts = {
+            row["media_asset_id"]: row["total"]
+            for row in published.values("media_asset_id").annotate(
+                total=Count("id")
+            )
+        }
+
+        previous_id = (
+            published.order_by("-updated_at", "-pk")
+            .values_list("media_asset_id", flat=True)
+            .first()
+        )
+
+        selected_id = choose_public_media_id(
+            eligible_ids=available,
+            publication_counts=counts,
+            previous_id=previous_id,
+            publication_key=publication_key,
+        )
+
+        asset = available[selected_id]
+
+    else:
+        index = config.next_media_index % len(assets)
+        asset = assets[index]
 
     if not asset.image.storage.exists(asset.image.name):
         raise ValidationError("Selected AutoPost image is missing.")
@@ -168,6 +258,7 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
         configuration=config,
         publication_key=publication_key,
         sequence_number=sequence,
+        billing_mode=config.billing_mode,
         media_asset=asset,
         scheduled_for=scheduled_for,
         personality=suffix.personality,

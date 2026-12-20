@@ -1,0 +1,477 @@
+"""Public AutoPoster dashboard and media isolation tests."""
+
+import io
+import os
+import tempfile
+
+from datetime import timedelta
+from unittest.mock import patch
+
+from PIL import Image
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from auctions.models import (
+    AutoPostConfiguration,
+    AutoPostEntitlement,
+    AutoPostPublication,
+    AutoPostPublicationBillingReceipt,
+    BidWallet,
+    PlatformMediaAsset,
+    WalletTransaction,
+)
+
+
+@override_settings(AUTOPOST_COMMERCIAL_ENABLED=False)
+class PublicDashboardTests(TestCase):
+
+    def setUp(self):
+        self.environment = patch.dict(os.environ, {
+            "FANZ_AUTOPOST_PUBLIC_ENROLLMENT_ENABLED": "true",
+            "FANZ_AUTOPOST_PUBLICATION_BILLING_ENABLED": "false",
+            "FANZ_AUTOPOST_PUBLICATION_PILOT_IDS": "",
+        })
+
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+
+        media = tempfile.TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+
+        media_settings = override_settings(
+            MEDIA_ROOT=media.name,
+        )
+
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+
+        User = get_user_model()
+
+        self.account = User.objects.create_user(
+            username="public_dashboard_test",
+            is_active=True,
+        )
+
+        self.other = User.objects.create_user(
+            username="other_dashboard_test",
+            is_active=True,
+        )
+
+        self.wallet, _ = BidWallet.objects.get_or_create(
+            user=self.account,
+        )
+        self.wallet.credits = 100
+        self.wallet.save(update_fields=["credits"])
+
+        self.url = reverse("autopost_subscription")
+        self.transaction_count = WalletTransaction.objects.count()
+
+        self.client.force_login(self.account)
+
+    def enrollment_data(self, **overrides):
+        data = {
+            "action": "enroll",
+            "confirmed": "on",
+            "personality": "friendly",
+            "approved_hashtags": (
+                "Yoga, Wellness, Fitness, Mindfulness, "
+                "Balance, Inspiration"
+            ),
+            "cta_every": "3",
+        }
+
+        data.update(overrides)
+        return data
+
+    def image(self, name="sample.png"):
+        buffer = io.BytesIO()
+
+        Image.new(
+            "RGB",
+            (96, 96),
+            (40, 120, 90),
+        ).save(buffer, format="PNG")
+
+        return SimpleUploadedFile(
+            name,
+            buffer.getvalue(),
+            content_type="image/png",
+        )
+
+    def upload(self, **overrides):
+        data = {
+            "action": "upload",
+            "images": [self.image()],
+        }
+
+        data.update(overrides)
+        return self.client.post(self.url, data)
+
+    def assert_no_charge(self):
+        self.wallet.refresh_from_db()
+
+        self.assertEqual(self.wallet.credits, 100)
+        self.assertEqual(
+            WalletTransaction.objects.count(),
+            self.transaction_count,
+        )
+        self.assertEqual(
+            AutoPostPublicationBillingReceipt.objects.count(),
+            0,
+        )
+
+    def test_guest_requires_login(self):
+        self.client.logout()
+        self.assertEqual(
+            self.client.get(self.url).status_code,
+            302,
+        )
+
+    def test_dashboard_read_only_and_not_cached(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response,
+            "auctions/autopost_public_dashboard.html",
+        )
+        self.assertEqual(response.context["fee"], 5)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(AutoPostConfiguration.objects.count(), 0)
+        self.assertEqual(AutoPostPublication.objects.count(), 0)
+        self.assert_no_charge()
+
+    def test_enrollment_explicit_consent(self):
+        response = self.client.post(
+            self.url,
+            self.enrollment_data(),
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        config = AutoPostConfiguration.objects.get(
+            account=self.account,
+        )
+
+        self.assertTrue(config.enabled)
+        self.assertEqual(config.interval_hours, 24)
+        self.assertEqual(config.personality, "friendly")
+        self.assertEqual(config.billing_mode, "pay_per_post")
+
+        self.assert_no_charge()
+
+    def test_missing_consent_rejected(self):
+        data = self.enrollment_data()
+        data.pop("confirmed")
+
+        response = self.client.post(self.url, data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("confirmed", response.context["form"].errors)
+        self.assertEqual(AutoPostConfiguration.objects.count(), 0)
+        self.assert_no_charge()
+
+    def test_submitted_account_and_interval_ignored(self):
+        response = self.client.post(
+            self.url,
+            self.enrollment_data(
+                account_id=self.other.pk,
+                interval_hours=1,
+            ),
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        config = AutoPostConfiguration.objects.get(
+            account=self.account,
+        )
+
+        self.assertEqual(config.interval_hours, 24)
+
+        self.assertFalse(
+            AutoPostConfiguration.objects.filter(
+                account=self.other,
+            ).exists()
+        )
+
+    def test_upload_before_enrollment(self):
+        response = self.upload()
+
+        self.assertEqual(response.status_code, 302)
+
+        asset = PlatformMediaAsset.objects.get(
+            account=self.account,
+        )
+
+        self.assertTrue(asset.is_active)
+        self.assertTrue(
+            asset.image.storage.exists(asset.image.name)
+        )
+
+        with asset.image.open("rb") as uploaded:
+            with Image.open(uploaded) as result:
+                self.assertEqual(result.format, "WEBP")
+
+        self.assertEqual(AutoPostConfiguration.objects.count(), 0)
+        self.assertEqual(AutoPostPublication.objects.count(), 0)
+        self.assert_no_charge()
+
+    def test_duplicate_upload_skipped(self):
+        self.assertEqual(self.upload().status_code, 302)
+
+        self.assertEqual(
+            self.upload(
+                images=[self.image("renamed.png")],
+            ).status_code,
+            302,
+        )
+
+        self.assertEqual(
+            PlatformMediaAsset.objects.filter(
+                account=self.account,
+            ).count(),
+            1,
+        )
+
+        self.assert_no_charge()
+
+    def test_invalid_image_rejected(self):
+        bad = SimpleUploadedFile(
+            "invalid.png",
+            b"not a valid image",
+            content_type="image/png",
+        )
+
+        response = self.upload(images=[bad])
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["media_form"].errors)
+        self.assertEqual(PlatformMediaAsset.objects.count(), 0)
+        self.assert_no_charge()
+
+    def test_batch_count_limit(self):
+        response = self.upload(
+            images=[
+                self.image(f"image-{i}.png")
+                for i in range(31)
+            ],
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["media_form"].errors)
+        self.assertEqual(PlatformMediaAsset.objects.count(), 0)
+
+    def test_upload_account_override_ignored(self):
+        response = self.upload(account_id=self.other.pk)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            PlatformMediaAsset.objects.filter(
+                account=self.account,
+            ).exists()
+        )
+        self.assertFalse(
+            PlatformMediaAsset.objects.filter(
+                account=self.other,
+            ).exists()
+        )
+
+    def test_cannot_modify_another_accounts_image(self):
+        asset = PlatformMediaAsset.objects.create(
+            account=self.other,
+            sha256="b" * 64,
+            image="test/other-image.webp",
+            display_order=0,
+            is_active=True,
+        )
+
+        response = self.client.post(self.url, {
+            "action": "media_state",
+            "asset_id": asset.pk,
+            "state": "deactivate",
+            "account_id": self.other.pk,
+        })
+
+        self.assertEqual(response.status_code, 404)
+
+        asset.refresh_from_db()
+        self.assertTrue(asset.is_active)
+
+    def test_deactivation_preserves_file(self):
+        self.upload()
+
+        asset = PlatformMediaAsset.objects.get(
+            account=self.account,
+        )
+
+        name = asset.image.name
+
+        for state, expected in (
+            ("deactivate", False),
+            ("deactivate", False),
+            ("activate", True),
+        ):
+            response = self.client.post(self.url, {
+                "action": "media_state",
+                "asset_id": asset.pk,
+                "state": state,
+            })
+
+            self.assertEqual(response.status_code, 302)
+
+            asset.refresh_from_db()
+            self.assertEqual(asset.is_active, expected)
+            self.assertEqual(asset.image.name, name)
+            self.assertTrue(asset.image.storage.exists(name))
+
+        self.assert_no_charge()
+
+    def test_library_pagination_and_account_scope(self):
+        PlatformMediaAsset.objects.bulk_create([
+            PlatformMediaAsset(
+                account=self.account,
+                sha256=f"{index:064x}",
+                image=f"test/image-{index}.webp",
+                display_order=index,
+                is_active=True,
+            )
+            for index in range(25)
+        ])
+
+        PlatformMediaAsset.objects.create(
+            account=self.other,
+            sha256="f" * 64,
+            image="test/other-image.webp",
+            display_order=0,
+            is_active=True,
+        )
+
+        first = self.client.get(self.url)
+        second = self.client.get(self.url, {"page": 2})
+
+        self.assertEqual(first.context["total_media_count"], 25)
+        self.assertEqual(len(first.context["media_page"]), 24)
+        self.assertEqual(len(second.context["media_page"]), 1)
+
+        for response in (first, second):
+            self.assertTrue(all(
+                asset.account_id == self.account.pk
+                for asset in response.context["media_page"]
+            ))
+
+    def test_csrf_required_for_customer_actions(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.account)
+
+        response = client.post(
+            self.url,
+            self.enrollment_data(),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(AutoPostConfiguration.objects.count(), 0)
+        self.assert_no_charge()
+
+    def test_pause_remains_available_when_enrollment_closed(self):
+        self.client.post(self.url, self.enrollment_data())
+
+        with patch.dict(os.environ, {
+            "FANZ_AUTOPOST_PUBLIC_ENROLLMENT_ENABLED": "false",
+        }):
+            response = self.client.post(
+                self.url,
+                {"action": "pause"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+
+        config = AutoPostConfiguration.objects.get(
+            account=self.account,
+        )
+
+        self.assertFalse(config.enabled)
+        self.assertIsNone(config.pay_per_post_authorized_at)
+        self.assert_no_charge()
+
+    @override_settings(AUTOPOST_COMMERCIAL_ENABLED=True)
+    def test_legacy_entitlement_route_preserved(self):
+        now = timezone.now()
+
+        AutoPostEntitlement.objects.create(
+            account=self.account,
+            source=AutoPostEntitlement.SOURCE_PILOT,
+            reference="dashboard-legacy-pilot",
+            starts_at=now - timedelta(minutes=1),
+            expires_at=now + timedelta(days=30),
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response,
+            "auctions/autopost_subscription.html",
+        )
+
+        self.assert_no_charge()
+
+
+    def test_flexible_hashtag_separators(self):
+        response = self.client.post(
+            self.url,
+            self.enrollment_data(
+                approved_hashtags=(
+                    "#hot #404, #PY\n"
+                    "#DOMME, #Ebook #tribute"
+                ),
+            ),
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        config = AutoPostConfiguration.objects.get(
+            account=self.account,
+        )
+
+        self.assertEqual(
+            config.approved_hashtags,
+            ["hot", "404", "PY", "DOMME", "Ebook", "tribute"],
+        )
+        self.assert_no_charge()
+
+    def test_duplicate_hashtags_remain_rejected(self):
+        response = self.client.post(
+            self.url,
+            self.enrollment_data(
+                approved_hashtags=(
+                    "#hot #HOT, #404 #PY #DOMME #Ebook #tribute"
+                ),
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "approved_hashtags",
+            response.context["form"].errors,
+        )
+        self.assertFalse(AutoPostConfiguration.objects.exists())
+        self.assert_no_charge()
+
+    def test_successful_save_clears_browser_draft_once(self):
+        response = self.client.post(
+            self.url,
+            self.enrollment_data(),
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        first = self.client.get(self.url)
+        self.assertTrue(first.context["clear_draft"])
+
+        second = self.client.get(self.url)
+        self.assertFalse(second.context["clear_draft"])
+        self.assert_no_charge()

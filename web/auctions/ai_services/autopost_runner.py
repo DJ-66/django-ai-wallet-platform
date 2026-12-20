@@ -16,9 +16,14 @@ def process_next_autopost(
     *,
     vision_provider=None,
     localization_provider=None,
+    billing_mode=None,
 ):
     """Claim, generate, validate and persist one AutoPost draft."""
-    claimed = claim_autopost()
+    claimed = (
+        claim_autopost()
+        if billing_mode is None
+        else claim_autopost(billing_mode=billing_mode)
+    )
 
     if claimed is None:
         return {"status": "none"}

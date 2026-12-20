@@ -3883,6 +3883,7 @@ class AutoPostConfiguration(models.Model):
         ("snarky", "Snarky"),
         ("savage", "Savage"),
         ("dominatrix", "Dominatrix"),
+        ("friendly", "Friendly"),
     ]
 
     account = models.OneToOneField(
@@ -3891,6 +3892,36 @@ class AutoPostConfiguration(models.Model):
         related_name="autopost_configuration",
     )
     enabled = models.BooleanField(default=False)
+
+    BILLING_LEGACY = "legacy"
+    BILLING_PAY_PER_POST = "pay_per_post"
+
+    BILLING_MODE_CHOICES = [
+        (BILLING_LEGACY, "Legacy"),
+        (BILLING_PAY_PER_POST, "Pay per publication"),
+    ]
+
+    billing_mode = models.CharField(
+        max_length=16,
+        choices=BILLING_MODE_CHOICES,
+        default=BILLING_LEGACY,
+        db_default="legacy",
+    )
+    pay_per_post_authorized_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    public_next_check_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    public_last_error = models.TextField(
+        blank=True,
+        default="",
+        db_default="",
+    )
     personality = models.CharField(
         max_length=20,
         choices=PERSONALITY_CHOICES,
@@ -3927,6 +3958,22 @@ class AutoPostConfiguration(models.Model):
         )
 
         errors = {}
+
+        if self.billing_mode == self.BILLING_PAY_PER_POST:
+            if self.interval_hours != 24:
+                errors["interval_hours"] = (
+                    "Public AutoPost publishes once per 24 hours."
+                )
+
+            if self.enabled and self.pay_per_post_authorized_at is None:
+                errors["enabled"] = (
+                    "Explicit per-publication billing authorization required."
+                )
+
+        elif self.pay_per_post_authorized_at is not None:
+            errors["pay_per_post_authorized_at"] = (
+                "Public billing authorization requires pay-per-post mode."
+            )
 
         if self.personality not in dict(self.PERSONALITY_CHOICES):
             errors["personality"] = "Unknown personality."
@@ -4028,6 +4075,17 @@ class AutoPostPublication(models.Model):
         unique=True,
     )
     sequence_number = models.PositiveIntegerField()
+
+    billing_mode = models.CharField(
+        max_length=16,
+        choices=AutoPostConfiguration.BILLING_MODE_CHOICES,
+        default="legacy",
+        db_default="legacy",
+    )
+    published_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
     media_asset = models.ForeignKey(
         "PlatformMediaAsset",
         on_delete=models.PROTECT,
@@ -4585,6 +4643,16 @@ class AutoPostPublicationBillingReceipt(models.Model):
         "ScheduledPublication",
         on_delete=models.PROTECT,
         related_name="billing_receipt",
+        null=True,
+        blank=True,
+    )
+
+    public_publication = models.OneToOneField(
+        "AutoPostPublication",
+        on_delete=models.PROTECT,
+        related_name="publication_billing_receipt",
+        null=True,
+        blank=True,
     )
 
     payment_transaction = models.OneToOneField(
@@ -4594,6 +4662,23 @@ class AutoPostPublicationBillingReceipt(models.Model):
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        publication__isnull=False,
+                        public_publication__isnull=True,
+                    )
+                    | models.Q(
+                        publication__isnull=True,
+                        public_publication__isnull=False,
+                    )
+                ),
+                name="autopost_receipt_exactly_one_publication",
+            ),
+        ]
 
 class PaymentQRPreset(models.Model):
     """

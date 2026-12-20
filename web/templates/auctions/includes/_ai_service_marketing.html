@@ -8,10 +8,14 @@
             <p class="fanz-service-summary">{{ ai_service.summary }}</p>
             {% if ai_service.status == "free" %}
                 <strong class="fanz-service-free">100% GRATIS</strong>
-            {% elif ai_service.status == "soon" %}
+            {% elif ai_service.status == "soon" or ai_service.status == "available" %}
                 <div class="fanz-service-price">{% if language == "es" %}5 CR por publicación{% elif language == "pt" %}5 CR por publicação{% else %}5 CR per post{% endif %}</div>
                 <div class="fanz-service-price">{% if language == "es" %}3 CR por publicación — cuentas Founder{% elif language == "pt" %}3 CR por publicação — contas Founder{% else %}3 CR per post — Founder accounts{% endif %}</div>
-                <strong class="fanz-service-soon">{% if language == "es" %}Activación próximamente{% elif language == "pt" %}Ativação em breve{% else %}Activation Coming Soon{% endif %}</strong>
+                {% if ai_service.status == "available" %}
+                    <strong class="fanz-service-free">{% if language == "es" %}Sin pago inicial{% elif language == "pt" %}Sem pagamento inicial{% else %}No upfront payment{% endif %}</strong>
+                {% else %}
+                    <strong class="fanz-service-soon">{% if language == "es" %}Activación próximamente{% elif language == "pt" %}Ativação em breve{% else %}Activation Coming Soon{% endif %}</strong>
+                {% endif %}
             {% endif %}
         </div>
     </div>
@@ -27,7 +31,14 @@
         <article class="fanz-service-card">
             <h3>{% if language == "es" %}Cómo empezar{% elif language == "pt" %}Como começar{% else %}Getting started{% endif %}</h3>
             <p>{{ ai_service.access }}</p>
-            {% if ai_service.status == "business" and request.user.is_authenticated %}
+            {% if ai_service.status == "available" and ai_service.accent == "autopost" %}
+                {% if request.user.is_authenticated %}
+                    <a class="fanz-service-button" href="{% url 'autopost_subscription' %}">{% if language == "es" %}Configurar AutoPoster{% elif language == "pt" %}Configurar AutoPoster{% else %}Configure AutoPoster{% endif %}</a>
+                {% else %}
+                    <a class="fanz-service-button" href="{% url 'account_signup' %}">{% if language == "es" %}Crear cuenta FANZ{% elif language == "pt" %}Criar conta FANZ{% else %}Create FANZ account{% endif %}</a>
+                    <a class="fanz-service-secondary" href="{% url 'autopost_subscription' %}">{% if language == "es" %}Ya tengo una cuenta{% elif language == "pt" %}Já tenho uma conta{% else %}I already have an account{% endif %}</a>
+                {% endif %}
+            {% elif ai_service.status == "business" and request.user.is_authenticated %}
                 <a class="fanz-service-button" href="/b/my/businesses/">{% if language == "es" %}Mis negocios{% elif language == "pt" %}Minhas empresas{% else %}My businesses{% endif %}</a>
             {% elif ai_service.status != "soon" and ai_service.accent != "addons" and not request.user.is_authenticated %}
                 <a class="fanz-service-button" href="{% url 'account_signup' %}">{% if language == "es" %}Crear cuenta FANZ{% elif language == "pt" %}Criar conta FANZ{% else %}Create FANZ account{% endif %}</a>

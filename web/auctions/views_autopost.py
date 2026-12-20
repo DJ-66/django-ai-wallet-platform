@@ -21,6 +21,13 @@ from auctions.ai_services.autopost_entitlements import (
 from auctions.models import BidWallet
 
 
+
+from auctions.views_autopost_public import (
+    public_autoposter_dashboard,
+    should_use_public_dashboard,
+)
+
+
 TOKEN_SALT = "fanz.autopost.purchase.v1"
 
 
@@ -28,6 +35,10 @@ TOKEN_SALT = "fanz.autopost.purchase.v1"
 @require_http_methods(["GET", "POST"])
 @csrf_protect
 def autopost_subscription(request):
+
+    if should_use_public_dashboard(request.user):
+        return public_autoposter_dashboard(request)
+
 
     if not getattr(settings, "AUTOPOST_COMMERCIAL_ENABLED", False):
         return HttpResponseForbidden(
@@ -104,6 +115,10 @@ def autopost_subscription(request):
 @require_http_methods(["GET", "POST"])
 @csrf_protect
 def autopost_configuration(request):
+
+    if should_use_public_dashboard(request.user):
+        return redirect("autopost_subscription")
+
     from auctions.forms_autopost import AutoPostConfigurationForm
     from auctions.models import (
         AutoPostConfiguration,
