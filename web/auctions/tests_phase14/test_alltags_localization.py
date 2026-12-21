@@ -11,20 +11,17 @@ from auctions.views import feed_home
 
 class AllTagsLocalizationTests(SimpleTestCase):
     PROMOTION_COPY = {'en': ('Promote Everywhere',
-            '(20 CR) Perm. syndication = All hashtag feeds.',
-            'Free Posts: Max 1 per 24hrs.',
-            'Premium: Unlimited #allTags (20 CR each).',
+            '20 CR — Permanent syndication across all hashtag feeds.',
+            'Maximum 1 post per 24 hours.',
             'Promote this post permanently across FANZ hashtag feeds for 20 FANZ Credits?'),
      'es': ('Promociona en todas partes',
-            '(20 CR) Difusión perm. = Todos los feeds de hashtags.',
-            'Posts gratis: Máx. 1 cada 24 h.',
-            'Premium: #allTags ilimitado (20 CR c/u).',
+            '20 CR — Difusión permanente en todos los feeds de hashtags.',
+            'Máximo 1 publicación cada 24 horas.',
             '¿Promocionar este post permanentemente en todos los hashtags de FANZ por 20 '
             'créditos?'),
      'pt': ('Promova em todos os lugares',
-            '(20 CR) Divulgação perm. = Todos os feeds de hashtags.',
-            'Posts grátis: Máx. 1 a cada 24 h.',
-            'Premium: #allTags ilimitado (20 CR cada).',
+            '20 CR — Divulgação permanente em todos os feeds de hashtags.',
+            'Máximo de 1 publicação a cada 24 horas.',
             'Promover este post permanentemente em todos os hashtags do FANZ por 20 '
             'créditos?')}
 
@@ -57,6 +54,14 @@ class AllTagsLocalizationTests(SimpleTestCase):
                 "auctions.views.BusinessUpdate.objects.select_related"
             ) as business_updates,
             patch("auctions.views.Event.objects.select_related") as events,
+            patch(
+                "auctions.event_visibility._recurring_occurrences",
+                return_value={},
+            ),
+            patch(
+                "auctions.community_feed.build_community_page",
+                return_value=([], None, False),
+            ),
             patch(
                 "auctions.views.render",
                 side_effect=self.render_without_context_processors,

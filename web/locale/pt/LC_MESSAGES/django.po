@@ -4482,3 +4482,11 @@ msgstr "por publicação bem-sucedida"
 
 msgid "Enter 6 to 12 unique hashtags separated by spaces, commas or new lines."
 msgstr "Insira de 6 a 12 hashtags únicas separadas por espaços, vírgulas ou quebras de linha."
+
+#: templates/auctions/feed_home.html
+msgid "20 CR — Permanent syndication across all hashtag feeds."
+msgstr "20 CR — Divulgação permanente em todos os feeds de hashtags."
+
+#: templates/auctions/feed_home.html
+msgid "Maximum 1 post per 24 hours."
+msgstr "Máximo de 1 publicação a cada 24 horas."
