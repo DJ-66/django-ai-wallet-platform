@@ -244,7 +244,16 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
             configured=personality,
         )
 
-    suffix = compose_autopost_suffix(
+    composer = compose_autopost_suffix
+
+    if config.billing_mode == config.BILLING_PAY_PER_POST:
+        from auctions.ai_services.autopost_public_campaigns import (
+            compose_public_autopost_suffix,
+        )
+
+        composer = compose_public_autopost_suffix
+
+    suffix = composer(
         publication_key=publication_key,
         post_number=sequence,
         cta_every=config.cta_every,

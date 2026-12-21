@@ -13,6 +13,7 @@ from auctions.ai_services.autopost_localization import (
 )
 from auctions.ai_services.autopost_vision import (
     AutoPostVisionProvider,
+    AutoPostPublicVisionProvider,
 )
 
 
@@ -56,7 +57,15 @@ def generate_autopost_draft(
         if campaign else None
     )
 
-    vision = vision_provider or AutoPostVisionProvider()
+    if vision_provider is not None:
+        vision = vision_provider
+    elif getattr(reservation, "billing_mode", None) == "pay_per_post":
+        vision = AutoPostPublicVisionProvider(
+            personality=reservation.personality,
+            hashtags=hashtags,
+        )
+    else:
+        vision = AutoPostVisionProvider()
     english = vision.generate(
         image_bytes=image_bytes,
         context=context,

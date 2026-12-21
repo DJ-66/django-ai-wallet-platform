@@ -852,6 +852,9 @@ def prepare_feed_posts(posts, language=None):
         recognize_legacy_v2_ending,
     )
     from auctions.templatetags.post_content import post_body
+    from auctions.autopost_public_presentation import (
+        recognize_public_autopost_ending,
+    )
 
     from django.db.models import QuerySet, prefetch_related_objects
 
@@ -862,8 +865,13 @@ def prepare_feed_posts(posts, language=None):
         "premium_cover",
     )
 
-    if isinstance(posts, QuerySet):
-        posts = posts.select_related(*relations)
+    queryset_input = isinstance(posts, QuerySet)
+
+    if queryset_input:
+        posts = posts.select_related(
+            *relations,
+            "autopost_publication__configuration",
+        )
     else:
         posts = list(posts)
         prefetch_related_objects(posts, *relations)
@@ -887,6 +895,7 @@ def prepare_feed_posts(posts, language=None):
             )
 
     prepared_posts = list(posts)
+    public_candidates = []
 
     for post in prepared_posts:
         post.display_title = post.title
@@ -937,6 +946,7 @@ def prepare_feed_posts(posts, language=None):
                         )
 
         post.legacy_marketing_presentation = None
+        post.public_autopost_presentation = None
 
         if post.is_public and not post.is_paid:
             publication = getattr(
@@ -959,6 +969,37 @@ def prepare_feed_posts(posts, language=None):
                             body=post_body(post.display_content),
                         )
                     )
+
+        if (
+            post.is_public
+            and not post.is_paid
+            and post.legacy_marketing_presentation is None
+        ):
+            public_candidates.append(post)
+
+    if public_candidates and not queryset_input:
+        from django.db.models import Prefetch
+        from auctions.models import AutoPostPublication
+
+        prefetch_related_objects(
+            public_candidates,
+            Prefetch(
+                "autopost_publication",
+                queryset=AutoPostPublication.objects.select_related(
+                    "configuration"
+                ),
+            ),
+        )
+
+    for post in public_candidates:
+        post.public_autopost_presentation = (
+            recognize_public_autopost_ending(
+                post=post,
+                publication=getattr(
+                    post, "autopost_publication", None
+                ),
+            )
+        )
 
     return prepared_posts
 

@@ -4519,3 +4519,9 @@ msgstr "Máximo 1 publicación cada 24 horas."
 #: auctions/forms_autopost_public.py
 msgid "Random — All Personalities"
 msgstr "Aleatoria — Todas las personalidades"
+
+msgid "Custom promotion frequency"
+msgstr "Frecuencia de promoción personalizada"
+
+msgid "Use your custom link every N posts when selected. Selected FANZ campaigns rotate on all other posts."
+msgstr "Usa tu enlace personalizado cada N publicaciones si está seleccionado. Las campañas de FANZ seleccionadas se alternan en las demás publicaciones."

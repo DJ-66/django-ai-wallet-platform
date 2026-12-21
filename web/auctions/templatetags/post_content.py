@@ -711,6 +711,13 @@ def _split_post_presentation(post):
     if post.is_paid:
         return body, ""
 
+    public_autopost = getattr(
+        post, "public_autopost_presentation", None
+    )
+
+    if public_autopost is not None and post.is_public:
+        return public_autopost.caption, public_autopost.suffix
+
     user = post.user
 
     if user.username.casefold() != "sunsetcam":
@@ -759,6 +766,16 @@ def render_post_marketing(post):
 
     if not suffix:
         return ""
+
+    public_autopost = getattr(
+        post, "public_autopost_presentation", None
+    )
+
+    if (
+        public_autopost is not None
+        and suffix == public_autopost.suffix
+    ):
+        return render_marketing_content(suffix)
 
     legacy = getattr(
         post, "legacy_marketing_presentation", None

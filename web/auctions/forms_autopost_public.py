@@ -29,8 +29,8 @@ class PublicAutoPostForm(forms.Form):
     )
 
     cta_every = forms.IntegerField(
-        label=_("Promotional post frequency"),
-        help_text=_("Include a promotion every N posts when campaigns are selected."),
+        label=_("Custom promotion frequency"),
+        help_text=_("Use your custom link every N posts when selected. Selected FANZ campaigns rotate on all other posts."),
         min_value=1,
         max_value=10,
         initial=3,
