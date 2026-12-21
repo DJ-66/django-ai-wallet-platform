@@ -16,6 +16,7 @@ class PublicAutoPostForm(forms.Form):
             ("savage", _("Savage")),
             ("dominatrix", _("Dominatrix")),
             ("friendly", _("Friendly")),
+            ("random", _("Random — All Personalities")),
         ],
         initial="friendly",
     )

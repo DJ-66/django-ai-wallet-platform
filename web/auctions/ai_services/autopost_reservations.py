@@ -231,12 +231,24 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
         tags = random.Random(seed).sample(tags, 6)
 
     sequence = config.next_sequence
+    personality = config.personality
+
+    if config.billing_mode == config.BILLING_PAY_PER_POST:
+        from auctions.ai_services.autopost_public_personality import (
+            select_public_personality,
+        )
+
+        personality = select_public_personality(
+            account_id=account_id,
+            sequence=sequence,
+            configured=personality,
+        )
 
     suffix = compose_autopost_suffix(
         publication_key=publication_key,
         post_number=sequence,
         cta_every=config.cta_every,
-        personality=config.personality,
+        personality=personality,
         enabled_campaigns=tuple(config.enabled_campaigns),
         custom_title=config.custom_cta_title,
     )
@@ -254,6 +266,18 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
             )
         destination_url = destination.url
 
+    suffix_translations = dict(suffix.translations)
+
+    if config.billing_mode == config.BILLING_PAY_PER_POST:
+        from auctions.ai_services.autopost_public_personality import (
+            mark_public_personality,
+        )
+
+        suffix_translations = mark_public_personality(
+            personality=suffix.personality,
+            translations=suffix_translations,
+        )
+
     reservation = AutoPostPublication.objects.create(
         configuration=config,
         publication_key=publication_key,
@@ -265,7 +289,7 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
         campaign=suffix.campaign or "",
         variant_index=suffix.variant_index,
         destination_url=destination_url,
-        suffix_translations=dict(suffix.translations),
+        suffix_translations=suffix_translations,
         reserved_hashtags=list(tags),
     )
 

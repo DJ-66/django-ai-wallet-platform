@@ -4515,3 +4515,7 @@ msgstr "20 CR — Difusión permanente en todos los feeds de hashtags."
 #: templates/auctions/feed_home.html
 msgid "Maximum 1 post per 24 hours."
 msgstr "Máximo 1 publicación cada 24 horas."
+
+#: auctions/forms_autopost_public.py
+msgid "Random — All Personalities"
+msgstr "Aleatoria — Todas las personalidades"

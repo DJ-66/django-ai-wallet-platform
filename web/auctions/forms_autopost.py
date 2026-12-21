@@ -48,6 +48,12 @@ class AutoPostConfigurationForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.fields["personality"].choices = [
+            (value, label)
+            for value, label in AutoPostConfiguration.PERSONALITY_CHOICES
+            if value != "random"
+        ]
+
         if not self.is_bound:
             self.initial["approved_hashtags"] = ", ".join(
                 self.instance.approved_hashtags or []

@@ -54,6 +54,6 @@ class FriendlyPersonalityTests(SimpleTestCase):
             set(dict(AutoPostConfiguration.PERSONALITY_CHOICES)),
             {
                 "flirty", "snarky", "savage",
-                "dominatrix", "friendly",
+                "dominatrix", "friendly", "random",
             },
         )

@@ -3884,6 +3884,7 @@ class AutoPostConfiguration(models.Model):
         ("savage", "Savage"),
         ("dominatrix", "Dominatrix"),
         ("friendly", "Friendly"),
+        ("random", "Random — All Personalities"),
     ]
 
     account = models.OneToOneField(
@@ -3977,6 +3978,14 @@ class AutoPostConfiguration(models.Model):
 
         if self.personality not in dict(self.PERSONALITY_CHOICES):
             errors["personality"] = "Unknown personality."
+
+        if (
+            self.personality == "random"
+            and self.billing_mode != self.BILLING_PAY_PER_POST
+        ):
+            errors["personality"] = (
+                "Random personality requires public AutoPost."
+            )
 
         if not 1 <= self.cta_every <= 10:
             errors["cta_every"] = "Must be between 1 and 10."
