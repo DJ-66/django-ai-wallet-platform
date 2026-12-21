@@ -34,6 +34,9 @@ Additional creator context:
 """ + (context or "None")
 
 
+    def request_format_options(self):
+        return {"format": "json"}
+
     def generate(self, *, image_bytes, context=""):
         if not image_bytes:
             raise AutoPostVisionError("Image is empty.")
@@ -56,7 +59,7 @@ Additional creator context:
                 ],
             }],
             "stream": False,
-            "format": "json",
+            **self.request_format_options(),
             "options": {
                 "temperature": self.temperature,
                 "num_predict": 900,
@@ -125,6 +128,23 @@ class AutoPostPublicVisionProvider(AutoPostVisionProvider):
             "Warm, welcoming, encouraging and conversational."
         ),
     }
+
+    def request_format_options(self):
+        # Gemma4 can exhaust the generation budget on thinking
+        # without returning any final JSON. Creative captions
+        # need a short, structured answer rather than reasoning.
+        return {
+            "think": False,
+            "format": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "content": {"type": "string"},
+                },
+                "required": ["title", "content"],
+                "additionalProperties": False,
+            },
+        }
 
     def __init__(self, *, personality, hashtags):
         if personality not in self.VOICES:

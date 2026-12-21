@@ -56,6 +56,17 @@ class PublicCreativeCopyTests(SimpleTestCase):
                     prompt,
                 )
                 self.assertEqual(payload["options"]["temperature"], 0.8)
+                self.assertIs(payload["think"], False)
+                self.assertEqual(payload["options"]["num_predict"], 900)
+                self.assertEqual(payload["format"], {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "content": {"type": "string"},
+                    },
+                    "required": ["title", "content"],
+                    "additionalProperties": False,
+                })
                 self.assertEqual(result["content"], "The rest can wait.")
 
     @patch("auctions.ai_services.autopost_vision.requests.post")
@@ -74,7 +85,31 @@ class PublicCreativeCopyTests(SimpleTestCase):
             payload["messages"][0]["content"],
         )
         self.assertEqual(payload["options"]["temperature"], 0.3)
+        self.assertEqual(payload["format"], "json")
+        self.assertNotIn("think", payload)
+        self.assertEqual(payload["options"]["num_predict"], 900)
         self.assertEqual(len(result["title"]), 80)
+
+    @patch("auctions.ai_services.autopost_vision.requests.post")
+    def test_thinking_only_response_remains_rejected(self, request):
+        request.return_value.json.return_value = {
+            "done_reason": "length",
+            "eval_count": 900,
+            "message": {
+                "thinking": "non-final output",
+                "content": "",
+            },
+        }
+
+        provider = AutoPostPublicVisionProvider(
+            personality="friendly",
+            hashtags=self.tags,
+        )
+
+        with self.assertRaisesRegex(
+            AutoPostVisionError, "invalid JSON"
+        ):
+            provider.generate(image_bytes=b"image")
 
     @patch("auctions.ai_services.autopost_vision.requests.post")
     def test_public_limits_and_formatting(self, request):
