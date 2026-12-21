@@ -56,3 +56,21 @@ def public_terminal_failure_filter():
         status=AutoPostPublication.STATUS_FAILED,
         next_retry_at__isnull=True,
     )
+
+
+def validate_public_hashtag_limit(translations):
+    """Apply the platform-wide limit to all public AutoPost copy."""
+    from auctions.manual_hashtag_validation import (
+        validate_manual_hashtags,
+    )
+
+    values = []
+
+    for language in ("en", "es", "pt"):
+        draft = translations[language]
+        values.extend([
+            draft["title"],
+            draft["content"],
+        ])
+
+    validate_manual_hashtags(*values)

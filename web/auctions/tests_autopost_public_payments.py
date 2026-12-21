@@ -146,6 +146,34 @@ class PublicAutoPostPaymentTests(TestCase):
             self.asset.image.storage.exists(self.asset.image.name)
         )
 
+    def test_seventh_hashtag_in_localized_title_rejected(self):
+        translations = self.publication.translations
+        translations["es"]["title"] += " #ExtraHashtag"
+
+        self.publication.translations = translations
+        self.publication.save(update_fields=["translations"])
+
+        with self.assertRaises(ValidationError):
+            publish_ready_autopost(self.publication.pk)
+
+        self.assert_unpublished()
+        self.assert_balances(20, 0)
+
+    def test_existing_hashtag_in_title_does_not_increase_unique_count(self):
+        translations = self.publication.translations
+        translations["en"]["title"] += " #FANZ"
+
+        self.publication.translations = translations
+        self.publication.save(update_fields=["translations"])
+
+        publish_ready_autopost(self.publication.pk)
+
+        self.assert_balances(15, 5)
+        self.assertEqual(
+            AutoPostPublicationBillingReceipt.objects.count(),
+            1,
+        )
+
     def test_standard_account_charged_five_credits(self):
         post = publish_ready_autopost(self.publication.pk)
 

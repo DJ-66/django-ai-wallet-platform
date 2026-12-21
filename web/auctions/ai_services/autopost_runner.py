@@ -65,6 +65,13 @@ def process_next_autopost(
             localization_provider=localization_provider,
         )
 
+        if publication.billing_mode == "pay_per_post":
+            from auctions.ai_services.autopost_public_policy import (
+                validate_public_hashtag_limit,
+            )
+
+            validate_public_hashtag_limit(translations)
+
         completed = complete_autopost(
             publication_id,
             token,

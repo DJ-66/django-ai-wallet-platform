@@ -70,6 +70,13 @@ def validate_autopost_ready(publication, *, at=None):
             "AutoPost translations are incomplete or invalid."
         ) from exc
 
+    if publication.billing_mode == "pay_per_post":
+        from auctions.ai_services.autopost_public_policy import (
+            validate_public_hashtag_limit,
+        )
+
+        validate_public_hashtag_limit(translations)
+
     # Verify the exact promotional snapshot before publication.
     snapshot = publication.suffix_translations
     campaign = publication.campaign
