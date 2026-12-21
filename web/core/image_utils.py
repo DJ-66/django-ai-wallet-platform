@@ -149,12 +149,38 @@ def add_fanz_platform_footer(
         - bbox[1]
     )
 
-    draw.text(
-        (text_x, text_y),
-        brand_text,
-        font=brand_font,
-        fill=(234, 255, 0, 255),
-    )
+    # Keep the FANZ wordmark yellow and render a leading
+    # heart separately in red.
+    if brand_text.startswith(("❤", "♥")):
+        heart = brand_text[0]
+        remainder = brand_text[1:]
+
+        draw.text(
+            (text_x, text_y),
+            heart,
+            font=brand_font,
+            fill=(255, 45, 65, 255),
+        )
+
+        heart_width = draw.textlength(
+            heart,
+            font=brand_font,
+        )
+
+        draw.text(
+            (text_x + heart_width, text_y),
+            remainder,
+            font=brand_font,
+            fill=(234, 255, 0, 255),
+        )
+
+    else:
+        draw.text(
+            (text_x, text_y),
+            brand_text,
+            font=brand_font,
+            fill=(234, 255, 0, 255),
+        )
 
     return new_img
 
