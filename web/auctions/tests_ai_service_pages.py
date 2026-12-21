@@ -77,6 +77,61 @@ class AIServiceMarketingTests(SimpleTestCase):
         self.assertIn(reverse("account_signup"), html)
 
 
+    def test_alltags_composer_guide_is_localized(self):
+        from django.utils.translation import override
+
+        expected = {
+            "en": "Promote Everywhere",
+            "es": "Promociona en todas partes",
+            "pt": "Promova em todos os lugares",
+        }
+
+        for language, label in expected.items():
+            with self.subTest(language=language):
+                with override(language):
+                    html = self.render_marketing(
+                        "allTags", language
+                    )
+
+                self.assertIn(
+                    'id="alltags-composer-guide"', html
+                )
+                self.assertIn(
+                    'class="alltags-guide-arrow"', html
+                )
+
+                figure = html.split(
+                    'id="alltags-composer-guide"', 1
+                )[1].split("</figure>", 1)[0]
+
+                heading = {
+                    "en": "Getting started",
+                    "es": "Cómo empezar",
+                    "pt": "Como começar",
+                }[language]
+
+                self.assertLess(
+                    html.index(f"<h3>{heading}</h3>"),
+                    html.index('id="alltags-composer-guide"'),
+                )
+                self.assertIn(label, figure)
+                self.assertIn("#allTags", figure)
+                self.assertIn("20 CR", figure)
+                self.assertNotIn("<input", figure)
+                self.assertNotIn("<form", figure)
+
+    def test_alltags_guide_is_exclusive_to_alltags(self):
+        for account in self.accounts:
+            if account == "allTags":
+                continue
+
+            with self.subTest(account=account):
+                self.assertNotIn(
+                    'id="alltags-composer-guide"',
+                    self.render_marketing(account),
+                )
+
+
 class PublicAutoPosterMarketingTests(SimpleTestCase):
 
     def render_page(self, language, authenticated, enabled):

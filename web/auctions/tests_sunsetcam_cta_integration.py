@@ -139,7 +139,7 @@ class SunsetCamCTAIntegrationTests(TestCase):
 
                 self.assertEqual(
                     translations[language].title,
-                    f"SunsetCam #{capture.pk} — {title}",
+                    f"SunsetCam №{capture.pk} — {title}",
                 )
 
                 self.assertEqual(
@@ -237,6 +237,95 @@ class SunsetCamCTAIntegrationTests(TestCase):
             historical.title,
             "Historical SunsetCam capture",
         )
+
+
+
+    def test_every_capture_has_exactly_six_hashtags(self):
+        from auctions.hashtags import extract_hashtag_names
+
+        common = {
+            "sunsetcam", "livesunsetcam", "encarnacion",
+            "paraguay", "paranariver",
+        }
+
+        for capture_type in CAPTURE_COPY:
+            with self.subTest(capture_type=capture_type):
+                self.capture_type = capture_type
+                post, created = self.publish()
+                self.assertTrue(created)
+
+                actual = set(
+                    post.hashtags.values_list("name", flat=True)
+                )
+
+                self.assertEqual(len(actual), 6)
+                self.assertTrue(common.issubset(actual))
+
+                self.assertEqual(
+                    set(extract_hashtag_names(
+                        post.title + " " + post.content
+                    )),
+                    actual,
+                )
+
+                for translation in post.translations.all():
+                    self.assertEqual(
+                        set(extract_hashtag_names(
+                            translation.title + " "
+                            + translation.content
+                        )),
+                        actual,
+                    )
+
+                self.assertNotIn("#", post.title)
+
+        self.capture_type = SunsetCamCapture.CAPTURE_NIGHT_0230
+        repeated, created = self.publish()
+        self.assertFalse(created)
+        self.assertEqual(
+            SunsetCamCapture.objects.filter(
+                local_date=self.now.date(),
+                capture_type=self.capture_type,
+            ).count(),
+            1,
+        )
+
+    def test_seventh_translated_hashtag_is_rejected(self):
+        from unittest.mock import patch
+        from django.core.exceptions import ValidationError
+
+        self.capture_type = SunsetCamCapture.CAPTURE_NIGHT_0230
+        copy = dict(CAPTURE_COPY[self.capture_type])
+        title, content = copy["es"]
+        copy["es"] = (title, content + " #overflow")
+
+        with patch.dict(
+            CAPTURE_COPY, {self.capture_type: copy}
+        ):
+            with self.assertRaises(ValidationError):
+                self.publish()
+
+        self.assertEqual(SunsetCamCapture.objects.count(), 0)
+        self.assertEqual(FeedPost.objects.count(), 0)
+
+    def test_night_slot_uses_local_time_without_solar_lookup(self):
+        from unittest.mock import patch
+
+        with patch.object(
+            self.command,
+            "_get_today_solar_times",
+            side_effect=AssertionError("Unexpected solar lookup"),
+        ):
+            for minute in range(29, 36):
+                moment = self.now.replace(hour=2, minute=minute)
+                expected = (
+                    [SunsetCamCapture.CAPTURE_NIGHT_0230]
+                    if 30 <= minute <= 34 else []
+                )
+                self.assertEqual(
+                    self.command._due_capture_types(moment),
+                    expected,
+                )
 
 
 class SunsetCamPostLayoutIntegrationTests(SunsetCamCTAIntegrationTests):

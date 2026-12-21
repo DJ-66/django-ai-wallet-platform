@@ -30,6 +30,9 @@
         </article>
         <article class="fanz-service-card">
             <h3>{% if language == "es" %}Cómo empezar{% elif language == "pt" %}Como começar{% else %}Getting started{% endif %}</h3>
+            {% if ai_service.accent == "alltags" %}
+                {% include "auctions/includes/_alltags_composer_guide.html" %}
+            {% endif %}
             <p>{{ ai_service.access }}</p>
             {% if ai_service.status == "available" and ai_service.accent == "autopost" %}
                 {% if request.user.is_authenticated %}

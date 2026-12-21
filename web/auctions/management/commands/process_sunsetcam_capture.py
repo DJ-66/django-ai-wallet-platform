@@ -14,6 +14,7 @@ from django.db import transaction
 
 from auctions.forms import FeedPostForm
 from auctions.hashtags import sync_post_hashtags
+from auctions.manual_hashtag_validation import validate_manual_hashtags
 from auctions.sunsetcam_cta import decorate_sunsetcam_caption
 from auctions.models import (
     FeedPostMedia,
@@ -29,19 +30,41 @@ CAPTURE_COPY = {
             "Midnight on the Paraná",
             """🌙 Midnight on the Paraná in Encarnación. ❤️
 
-#SunsetCam #MidnightCam #Encarnacion #ParanaRiver #Paraguay #NightView #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MidnightCam""",
         ),
         "es": (
             "Medianoche sobre el Paraná",
             """🌙 Medianoche sobre el Paraná en Encarnación. ❤️
 
-#SunsetCam #Medianoche #Encarnacion #RioParana #Paraguay #VistaNocturna #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MidnightCam""",
         ),
         "pt": (
             "Meia-noite sobre o Paraná",
             """🌙 Meia-noite sobre o Paraná em Encarnación. ❤️
 
-#SunsetCam #MeiaNoite #Encarnacion #RioParana #Paraguai #VistaNoturna #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MidnightCam""",
+        ),
+    },
+
+
+    "night_0230": {
+        "en": (
+            "Night on the Paraná",
+            """🌙 A quiet night over the Paraná in Encarnación. ❤️
+
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #NightView""",
+        ),
+        "es": (
+            "Noche sobre el Paraná",
+            """🌙 Una noche tranquila sobre el Paraná en Encarnación. ❤️
+
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #NightView""",
+        ),
+        "pt": (
+            "Noite sobre o Paraná",
+            """🌙 Uma noite tranquila sobre o Paraná em Encarnación. ❤️
+
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #NightView""",
         ),
     },
 
@@ -50,19 +73,19 @@ CAPTURE_COPY = {
             "Morning on the Paraná",
             """🌄 Morning light over the Paraná in Encarnación. ❤️
 
-#SunsetCam #MorningCam #Encarnacion #ParanaRiver #Paraguay #MorningView #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MorningCam""",
         ),
         "es": (
             "Mañana sobre el Paraná",
             """🌄 Luz de la mañana sobre el Paraná en Encarnación. ❤️
 
-#SunsetCam #MananaPY #Encarnacion #RioParana #Paraguay #VistaMatutina #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MorningCam""",
         ),
         "pt": (
             "Manhã sobre o Paraná",
             """🌄 Luz da manhã sobre o Paraná em Encarnación. ❤️
 
-#SunsetCam #ManhaPY #Encarnacion #RioParana #Paraguai #VistaDaManha #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MorningCam""",
         ),
     },
 
@@ -71,19 +94,19 @@ CAPTURE_COPY = {
             "Midday on the Paraná",
             """☀️ Midday on the Paraná in Encarnación. ❤️
 
-#SunsetCam #MiddayCam #Encarnacion #ParanaRiver #Paraguay #DayView #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MiddayCam""",
         ),
         "es": (
             "Mediodía sobre el Paraná",
             """☀️ Mediodía sobre el Paraná en Encarnación. ❤️
 
-#SunsetCam #MediodiaPY #Encarnacion #RioParana #Paraguay #VistaDelDia #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MiddayCam""",
         ),
         "pt": (
             "Meio-dia sobre o Paraná",
             """☀️ Meio-dia sobre o Paraná em Encarnación. ❤️
 
-#SunsetCam #MeioDiaPY #Encarnacion #RioParana #Paraguai #VistaDoDia #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #MiddayCam""",
         ),
     },
 
@@ -92,19 +115,19 @@ CAPTURE_COPY = {
             "Tonight over the Paraná",
             """🌅 Encarnación settling into the evening. ❤️
 
-#SunsetCam #PYSunset #Encarnacion #ParanaRiver #Paraguay #Sunset #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #PYSunset""",
         ),
         "es": (
             "Atardecer de hoy sobre el Paraná",
             """🌅 Encarnación entrando en la noche. ❤️
 
-#SunsetCam #AtardecerPY #Encarnacion #RioParana #Paraguay #Atardecer #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #PYSunset""",
         ),
         "pt": (
             "Pôr do sol de hoje sobre o Paraná",
             """🌅 Encarnación entrando na noite. ❤️
 
-#SunsetCam #PorDoSolPY #Encarnacion #RioParana #Paraguai #PorDoSol #LiveSunsetCam""",
+#SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #PYSunset""",
         ),
     },
 }
@@ -139,6 +162,7 @@ class Command(BaseCommand):
             "--force",
             choices=[
                 SunsetCamCapture.CAPTURE_MIDNIGHT,
+                SunsetCamCapture.CAPTURE_NIGHT_0230,
                 SunsetCamCapture.CAPTURE_MORNING,
                 SunsetCamCapture.CAPTURE_MIDDAY,
                 SunsetCamCapture.CAPTURE_SUNSET,
@@ -244,6 +268,8 @@ class Command(BaseCommand):
         fixed_slots = {
             SunsetCamCapture.CAPTURE_MIDNIGHT:
                 0,
+            SunsetCamCapture.CAPTURE_NIGHT_0230:
+                2 * 60 + 30,
             SunsetCamCapture.CAPTURE_MIDDAY:
                 12 * 60,
             SunsetCamCapture.CAPTURE_SUNSET_1:
@@ -490,14 +516,24 @@ class Command(BaseCommand):
                     capture_number=capture_number,
                 )
 
-            post.title = (
-                f"SunsetCam #{capture_number} — "
-                + post.title
+            localized_copies = {
+                language: (
+                    f"SunsetCam №{capture_number} — {title}",
+                    localized_content(content, language),
+                )
+                for language, (title, content)
+                in CAPTURE_COPY[capture_type].items()
+            }
+
+            validate_manual_hashtags(
+                *(
+                    value
+                    for pair in localized_copies.values()
+                    for value in pair
+                )
             )
-            post.content = localized_content(
-                CAPTURE_COPY[capture_type]["en"][1],
-                "en",
-            )
+
+            post.title, post.content = localized_copies["en"]
             post.save(update_fields=["title", "content"])
 
             media_items = form.cleaned_data.get(
@@ -516,20 +552,14 @@ class Command(BaseCommand):
                 )
 
             for language, (title, content) in (
-                CAPTURE_COPY[capture_type].items()
+                localized_copies.items()
             ):
                 FeedPostTranslation.objects.update_or_create(
                     post=post,
                     language=language,
                     defaults={
-                        "title": (
-                            f"SunsetCam #{capture_number} — "
-                            + title
-                        ),
-                        "content": localized_content(
-                            content,
-                            language,
-                        ),
+                        "title": title,
+                        "content": content,
                     },
                 )
 

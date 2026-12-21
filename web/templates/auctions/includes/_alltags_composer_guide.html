@@ -1,0 +1,109 @@
+{% load i18n %}
+<figure id="alltags-composer-guide"
+        role="img"
+        aria-label="{% trans "Public Post" %}. #allTags — {% trans "Promote Everywhere" %}. {% trans "20 CR — Permanent syndication across all hashtag feeds." %} {% trans "Maximum 1 post per 24 hours." %}">
+    <div class="alltags-guide-header">
+        <span>{% trans "Create Post" %}</span>
+        <span aria-hidden="true">✏️</span>
+    </div>
+    <div class="alltags-guide-options">
+        <div class="alltags-guide-public">
+            <span class="alltags-guide-tick">✓</span>
+            <div>
+                <strong>🌎 {% trans "Public Post" %}</strong>
+                <small>{% trans "Public discovery enabled" %}</small>
+            </div>
+        </div>
+        <div class="alltags-guide-promotion">
+            <span class="alltags-guide-arrow"
+                  aria-hidden="true">➜</span>
+            <span class="alltags-guide-checkbox"
+                  aria-hidden="true"></span>
+            <div>
+                <strong>🤩 #allTags</strong>
+                <strong>— {% trans "Promote Everywhere" %}</strong>
+                <small>{% trans "20 CR — Permanent syndication across all hashtag feeds." %}</small>
+                <small>{% trans "Maximum 1 post per 24 hours." %}</small>
+            </div>
+        </div>
+    </div>
+</figure>
+
+<style>
+#alltags-composer-guide {
+    margin: 0 0 20px;
+    padding: 14px;
+    border-radius: 16px;
+    background: #f7f2ff;
+    border: 1px solid #b5a0d5;
+    color: #17112a;
+    box-sizing: border-box;
+}
+#alltags-composer-guide .alltags-guide-header {
+    background: #204382;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+}
+#alltags-composer-guide .alltags-guide-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    padding: 24px 4px 16px;
+}
+#alltags-composer-guide .alltags-guide-public,
+#alltags-composer-guide .alltags-guide-promotion {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+#alltags-composer-guide strong,
+#alltags-composer-guide small {
+    display: block;
+    line-height: 1.45;
+    color: #17112a;
+}
+#alltags-composer-guide small {
+    color: #615b6d;
+    margin-top: 5px;
+}
+#alltags-composer-guide .alltags-guide-tick,
+#alltags-composer-guide .alltags-guide-checkbox {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    box-sizing: border-box;
+    border-radius: 3px;
+    margin-top: 2px;
+}
+#alltags-composer-guide .alltags-guide-tick {
+    color: white;
+    background: #8038e9;
+    text-align: center;
+    line-height: 20px;
+    font-weight: bold;
+}
+#alltags-composer-guide .alltags-guide-checkbox {
+    background: #fff;
+    border: 2px solid #696477;
+}
+#alltags-composer-guide .alltags-guide-arrow {
+    flex: 0 0 auto;
+    color: #e92632;
+    font-family: sans-serif;
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 24px;
+}
+@media (max-width: 600px) {
+    #alltags-composer-guide .alltags-guide-options {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+}
+</style>

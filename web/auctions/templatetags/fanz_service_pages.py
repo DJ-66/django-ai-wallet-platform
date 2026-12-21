@@ -103,7 +103,7 @@ SERVICES = json.loads('''{
         "Help interested audiences find your profile",
         "Build a recognizable presence around your interests"
       ],
-      "Create your FANZ profile and publish content. Service-specific access details will be announced here."
+      "Select #allTags when creating a public post."
     ],
     "es": [
       "#allTags",
@@ -114,7 +114,7 @@ SERVICES = json.loads('''{
         "Ayuda al público interesado a encontrar tu perfil",
         "Construye una presencia reconocible en torno a tus intereses"
       ],
-      "Crea tu perfil de FANZ y publica contenido. Aquí anunciaremos los detalles de acceso al servicio."
+      "Selecciona #allTags al crear una publicación pública."
     ],
     "pt": [
       "#allTags",
@@ -125,7 +125,7 @@ SERVICES = json.loads('''{
         "Ajude públicos interessados a encontrar seu perfil",
         "Construa uma presença reconhecível em torno de seus interesses"
       ],
-      "Crie seu perfil no FANZ e publique conteúdo. Os detalhes de acesso ao serviço serão anunciados aqui."
+      "Selecione #allTags ao criar uma postagem pública."
     ]
   },
   "business": {

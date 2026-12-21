@@ -3452,6 +3452,7 @@ class FounderPriceMemory(models.Model):
 
 class SunsetCamCapture(models.Model):
     CAPTURE_MIDNIGHT = "midnight"
+    CAPTURE_NIGHT_0230 = "night_0230"
     CAPTURE_MORNING = "morning"
     CAPTURE_MIDDAY = "midday"
 
@@ -3467,6 +3468,7 @@ class SunsetCamCapture(models.Model):
 
     CAPTURE_TYPE_CHOICES = [
         (CAPTURE_MIDNIGHT, "Midnight"),
+        (CAPTURE_NIGHT_0230, "Night 02:30"),
         (CAPTURE_MORNING, "Morning"),
         (CAPTURE_MIDDAY, "Midday"),
         (CAPTURE_SUNSET, "Sunset (legacy)"),
