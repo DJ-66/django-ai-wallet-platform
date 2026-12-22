@@ -1514,31 +1514,35 @@ def signup_view(request):
         },
     )
 
+@transaction.atomic
 def activate_view(request, uidb64, token):
     try:
         uid = force_str(
             urlsafe_base64_decode(uidb64)
         )
-        user = User.objects.get(pk=uid)
+        user = User.objects.select_for_update(
+            no_key=True,
+        ).get(pk=uid)
     except Exception:
         user = None
 
     if user is not None and user.is_active:
-        login(
-            request,
-            user,
-            backend=(
-                "django.contrib.auth.backends."
-                "ModelBackend"
-            ),
-        )
+        current_user = getattr(request, "user", None)
 
-        messages.success(
-            request,
-            "✅ Your FANZ account is already active.",
-        )
+        if (
+            getattr(current_user, "is_authenticated", False)
+            and current_user.pk == user.pk
+        ):
+            messages.success(
+                request,
+                "✅ Your FANZ account is already active.",
+            )
+            return redirect("auction_list")
 
-        return redirect("auction_list")
+        return render(
+            request,
+            "activation_invalid.html",
+        )
 
     if (
         user is not None
@@ -1553,97 +1557,19 @@ def activate_view(request, uidb64, token):
         user.is_active = True
         user.save(update_fields=["is_active"])
 
-        # ---------------------------------------------------
-        # WALLET
-        # ---------------------------------------------------
-        wallet, _ = BidWallet.objects.get_or_create(
-            user=user
+        from .signup_rewards import grant_signup_wallet_rewards
+
+        wallet, _ = grant_signup_wallet_rewards(
+            user=user,
+            code_factory=generate_referral_code,
+            signup_reference="Signup activation bonus",
+            referral_reference=f"Referral bonus for {user.username}",
         )
 
-        # ---------------------------------------------------
-        # SIGNUP BONUS
-        # ---------------------------------------------------
-        if not wallet.signup_bonus_given:
-            wallet.credits += 50
-            wallet.signup_bonus_given = True
-
-            wallet.save(
-                update_fields=[
-                    "credits",
-                    "signup_bonus_given",
-                ]
-            )
-
-            WalletTransaction.objects.create(
-                sender=None,
-                receiver=wallet,
-                amount=50,
-                transaction_type="bonus",
-                reference="Signup activation bonus",
-            )
-
-        # ---------------------------------------------------
-        # REFERRAL BONUS
-        # ---------------------------------------------------
-        if (
-            wallet.referred_by
-            and not wallet.referral_bonus_given
-        ):
-            referrer_wallet, _ = (
-                BidWallet.objects.get_or_create(
-                    user=wallet.referred_by
-                )
-            )
-
-            referrer_wallet.credits += 50
-            referrer_wallet.save(
-                update_fields=["credits"]
-            )
-
-            WalletTransaction.objects.create(
-                sender=None,
-                receiver=referrer_wallet,
-                amount=50,
-                transaction_type="commission",
-                reference=(
-                    f"Referral bonus for {user.username}"
-                ),
-            )
-
-            wallet.referral_bonus_given = True
-            wallet.save(
-                update_fields=[
-                    "referral_bonus_given",
-                ]
-            )
-
-        # ---------------------------------------------------
-        # AUTO-FOLLOW REFERRAL BUSINESS
-        # ---------------------------------------------------
         process_business_referral_activation(
             user=user,
             wallet=wallet,
         )
-
-        # ---------------------------------------------------
-        # PAY CODE
-        # ---------------------------------------------------
-        if not wallet.pay_code:
-            wallet.pay_code = generate_referral_code()
-            wallet.save(
-                update_fields=["pay_code"]
-            )
-
-        # ---------------------------------------------------
-        # REFERRAL CODE
-        # ---------------------------------------------------
-        if not wallet.referral_code:
-            wallet.referral_code = (
-                generate_referral_code()
-            )
-            wallet.save(
-                update_fields=["referral_code"]
-            )
 
         # ---------------------------------------------------
         # WALLET QR

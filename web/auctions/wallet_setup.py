@@ -67,72 +67,18 @@ def provision_user_wallet(
     language="en",
 ):
 
-    wallet, _ = BidWallet.objects.get_or_create(user=user)
+    from .signup_rewards import grant_signup_wallet_rewards
 
-    # ---------------------------------------------------
-    # WALLET CODE
-    # ---------------------------------------------------
-    if not wallet.wallet_code:
-        wallet.wallet_code = generate_referral_code()
+    wallet, signup_awarded = grant_signup_wallet_rewards(
+        user=user,
+        referral_code=referral_code,
+        code_factory=generate_referral_code,
+        signup_reference="Signup bonus",
+        referral_reference=f"Referral signup: {user.username}",
+    )
 
-    # ---------------------------------------------------
-    # PAY CODE
-    # ---------------------------------------------------
-    if not wallet.pay_code:
-        wallet.pay_code = generate_referral_code()
-
-    # ---------------------------------------------------
-    # REFERRAL CODE
-    # ---------------------------------------------------
-    if not wallet.referral_code:
-        wallet.referral_code = generate_referral_code()
-
-    # ---------------------------------------------------
-    # SIGNUP BONUS
-    # ---------------------------------------------------
-    if not wallet.signup_bonus_given:
-
-        wallet.credits += SIGNUP_BONUS
-        wallet.signup_bonus_given = True
-
-        WalletTransaction.objects.create(
-            receiver=wallet,
-            amount=SIGNUP_BONUS,
-            transaction_type="bonus",
-            reference="Signup bonus",
-        )
-
-        send_welcome_email(
-            user,
-            language=language,
-        )
-
-    # ---------------------------------------------------
-    # REFERRAL BONUS
-    # ---------------------------------------------------
-    if referral_code and not wallet.referred_by:
-
-        referrer_wallet = (
-            BidWallet.objects
-            .filter(referral_code=referral_code)
-            .first()
-        )
-
-        if referrer_wallet and referrer_wallet.user != user:
-
-            wallet.referred_by = referrer_wallet.user
-
-            referrer_wallet.credits += REFERRAL_BONUS
-            referrer_wallet.save(update_fields=["credits"])
-
-            WalletTransaction.objects.create(
-                receiver=referrer_wallet,
-                amount=REFERRAL_BONUS,
-                transaction_type="commission",
-                reference=f"Referral signup: {user.username}",
-            )
-
-    wallet.save()
+    if signup_awarded:
+        send_welcome_email(user, language=language)
 
     # ---------------------------------------------------
     # WALLET QR
