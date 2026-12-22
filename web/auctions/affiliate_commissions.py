@@ -19,6 +19,7 @@ from .models import (
     BidWallet,
     WalletTransaction,
 )
+from .models import AffiliatePayoutAllocation, AffiliateCommissionReversal
 from .utils import SYSTEM_WALLET_USERNAME
 
 
@@ -152,13 +153,127 @@ def completed_week_cutoff(now=None):
     )
 
 
+def _reconciled_affiliate_ledger(
+    affiliate_id, *, lock=False, allow_deleted=False,
+):
+    """Fail closed on incomplete or conflicting allocation evidence."""
+
+    from django.db.models import Q
+
+    events_query = AffiliateCommission.objects.filter(
+        affiliate_id_snapshot=affiliate_id,
+    ).order_by("earned_at", "pk")
+
+    if lock:
+        if not transaction.get_connection().in_atomic_block:
+            raise AffiliateAccountingError(
+                "Ledger locking requires a transaction."
+            )
+        events_query = events_query.select_for_update()
+
+    events = list(events_query)
+
+    payouts = list(
+        AffiliateWeeklyPayout.objects.filter(
+            affiliate_id_snapshot=affiliate_id,
+        ).order_by("week_end", "pk")
+    )
+
+    event_map = {event.pk: event for event in events}
+    payout_map = {payout.pk: payout for payout in payouts}
+
+    for row in [*events, *payouts]:
+        if row.affiliate_id != affiliate_id:
+            if not (allow_deleted and row.affiliate_id is None):
+                raise AffiliateAccountingError(
+                    "Affiliate ledger identity mismatch."
+                )
+
+    allocated = {event.pk: ZERO for event in events}
+    payout_totals = {payout.pk: ZERO for payout in payouts}
+
+    allocations = AffiliatePayoutAllocation.objects.filter(
+        Q(payout__affiliate_id_snapshot=affiliate_id)
+        | Q(commission__affiliate_id_snapshot=affiliate_id)
+    )
+
+    for allocation in allocations:
+        event = event_map.get(allocation.commission_id)
+        payout = payout_map.get(allocation.payout_id)
+
+        if (
+            event is None
+            or payout is None
+            or event.earned_at >= payout.week_end
+            or allocation.amount_credits <= ZERO
+        ):
+            raise AffiliateAccountingError(
+                "Invalid event allocation evidence."
+            )
+
+        allocated[event.pk] += allocation.amount_credits
+        payout_totals[payout.pk] += allocation.amount_credits
+
+    for payout in payouts:
+        if payout_totals[payout.pk] != Decimal(
+            payout.amount_credits
+        ):
+            raise AffiliateAccountingError(
+                "Payout is missing exact allocation evidence."
+            )
+
+    reversals = {
+        reversal.commission_id: reversal
+        for reversal in AffiliateCommissionReversal.objects.filter(
+            commission__affiliate_id_snapshot=affiliate_id,
+        )
+    }
+
+    pending = {}
+
+    for event in events:
+        paid = allocated[event.pk]
+
+        if paid < ZERO or paid > event.commission_credits:
+            raise AffiliateAccountingError(
+                "Commission event is over-allocated."
+            )
+
+        unpaid = event.commission_credits - paid
+        reversal = reversals.get(event.pk)
+
+        if reversal is not None:
+            if (
+                reversal.paid_credits != paid
+                or reversal.cancelled_credits != unpaid
+            ):
+                raise AffiliateAccountingError(
+                    "Reversal accounting does not reconcile."
+                )
+
+            pending[event.pk] = ZERO
+        else:
+            pending[event.pk] = unpaid
+
+    return events, allocated, pending, payouts
+
+
+def affiliate_ledger_totals(affiliate_id):
+    """Read-only event-level balances."""
+
+    _, _, pending, payouts = _reconciled_affiliate_ledger(
+        affiliate_id,
+    )
+
+    return {
+        "paid": sum(p.amount_credits for p in payouts),
+        "pending": sum(pending.values(), ZERO),
+    }
+
+
 @transaction.atomic
 def settle_affiliate_week(affiliate_id, *, cutoff=None):
-    """Transfer whole earned credits through the existing wallet.
-
-    Current-week earnings remain pending. Unpaid fractional credits
-    carry forward. Wallet locks serialize concurrent settlements.
-    """
+    """Pay whole CR and allocate each payment to eligible events."""
 
     if not getattr(
         settings, "FANZ_AFFILIATE_SETTLEMENT_ENABLED", False
@@ -208,34 +323,33 @@ def settle_affiliate_week(affiliate_id, *, cutoff=None):
     treasury = wallets[treasury_id]
     recipient = wallets[recipient_id]
 
-    previous = AffiliateWeeklyPayout.objects.filter(
-        affiliate_id_snapshot=affiliate_id,
-        week_end__gte=cutoff,
-    ).order_by("week_end").first()
+    events, _, pending, payouts = _reconciled_affiliate_ledger(
+        affiliate_id, lock=True,
+    )
 
-    if previous:
+    previous = next(
+        (payout for payout in payouts if payout.week_end >= cutoff),
+        None,
+    )
+
+    if previous is not None:
         if previous.week_end == cutoff:
             return previous
+
         raise AffiliateAccountingError(
             "A later settlement already exists."
         )
 
-    earned = AffiliateCommission.objects.filter(
-        affiliate_id=affiliate_id,
-        affiliate_id_snapshot=affiliate_id,
-        earned_at__lt=cutoff,
-    ).aggregate(total=Sum("commission_credits"))["total"] or ZERO
+    eligible = [
+        event for event in events
+        if event.earned_at < cutoff
+        and pending[event.pk] > ZERO
+    ]
 
-    paid = AffiliateWeeklyPayout.objects.filter(
-        affiliate_id_snapshot=affiliate_id,
-    ).aggregate(total=Sum("amount_credits"))["total"] or 0
-
-    outstanding = earned - Decimal(paid)
-
-    if outstanding < 0:
-        raise AffiliateAccountingError(
-            "Commission ledger reconciliation failed."
-        )
+    outstanding = sum(
+        (pending[event.pk] for event in eligible),
+        ZERO,
+    )
 
     amount = int(outstanding)
 
@@ -249,6 +363,25 @@ def settle_affiliate_week(affiliate_id, *, cutoff=None):
 
     if recipient.credits + amount > MAX_WALLET_CREDITS:
         raise AffiliateAccountingError("Wallet capacity exceeded.")
+
+    # Deterministic FIFO allocation: oldest event, then primary key.
+    remaining = Decimal(amount)
+    plan = []
+
+    for event in eligible:
+        portion = min(remaining, pending[event.pk])
+
+        if portion > ZERO:
+            plan.append((event.pk, portion))
+            remaining -= portion
+
+        if remaining == ZERO:
+            break
+
+    if remaining != ZERO:
+        raise AffiliateAccountingError(
+            "Payout allocation could not be completed."
+        )
 
     treasury.credits -= amount
     recipient.credits += amount
@@ -267,13 +400,142 @@ def settle_affiliate_week(affiliate_id, *, cutoff=None):
         ),
     )
 
-    return AffiliateWeeklyPayout.objects.create(
+    payout = AffiliateWeeklyPayout.objects.create(
         affiliate_id=affiliate_id,
         affiliate_id_snapshot=affiliate_id,
         week_end=cutoff,
         amount_credits=amount,
         payment_transaction=payment,
     )
+
+    AffiliatePayoutAllocation.objects.bulk_create([
+        AffiliatePayoutAllocation(
+            payout=payout,
+            commission_id=event_id,
+            amount_credits=portion,
+        )
+        for event_id, portion in plan
+    ])
+
+    return payout
+
+
+@transaction.atomic
+def _record_verified_reversal(
+    *,
+    source_kind,
+    source_id,
+    verification_reference,
+    reason,
+    verified_by_id,
+):
+    """Internal, staff-verified exceptional event cancellation.
+
+    No provider integration, refund endpoint, wallet debit or clawback.
+    """
+
+    from django.contrib.auth import get_user_model
+    from django.db import IntegrityError
+
+    if not getattr(
+        settings, "FANZ_AFFILIATE_REVERSAL_ENABLED", False
+    ):
+        return None
+
+    if type(source_id) is not int or source_id <= 0:
+        raise ValueError("Invalid reversal source identity.")
+
+    if (
+        not isinstance(verification_reference, str)
+        or not verification_reference.strip()
+        or len(verification_reference.strip()) > 160
+        or not isinstance(reason, str)
+        or not reason.strip()
+        or len(reason.strip()) > 255
+    ):
+        raise ValueError("Invalid reversal verification evidence.")
+
+    verification_reference = verification_reference.strip()
+    reason = reason.strip()
+
+    if (
+        type(verified_by_id) is not int
+        or verified_by_id <= 0
+        or not get_user_model().objects.filter(
+            pk=verified_by_id,
+            is_staff=True,
+            is_active=True,
+        ).exists()
+    ):
+        raise AffiliateAccountingError(
+            "An active staff verifier is required."
+        )
+
+    event = AffiliateCommission.objects.filter(
+        source_kind=source_kind,
+        source_id=source_id,
+    ).first()
+
+    if event is None:
+        raise AffiliateAccountingError(
+            "No accrued commission for verified reversal."
+        )
+
+    affiliate_id = event.affiliate_id_snapshot
+
+    # Match the settlement lock order: wallet before earning rows.
+    # No treasury lock is needed because no transfer occurs.
+    BidWallet.objects.select_for_update().filter(
+        user_id=affiliate_id,
+    ).first()
+
+    events, allocated, pending, _ = _reconciled_affiliate_ledger(
+        affiliate_id,
+        lock=True,
+        allow_deleted=True,
+    )
+
+    target = next(
+        (row for row in events if row.pk == event.pk),
+        None,
+    )
+
+    if target is None:
+        raise AffiliateAccountingError(
+            "Reversal event identity changed."
+        )
+
+    existing = AffiliateCommissionReversal.objects.filter(
+        commission=target,
+    ).first()
+
+    if existing is not None:
+        if (
+            existing.verification_reference != verification_reference
+            or existing.reason != reason
+            or existing.verified_by_id_snapshot != verified_by_id
+        ):
+            raise AffiliateAccountingError(
+                "Conflicting reversal evidence."
+            )
+
+        return existing
+
+    try:
+        with transaction.atomic():
+            return AffiliateCommissionReversal.objects.create(
+                commission=target,
+                verification_reference=verification_reference,
+                reason=reason,
+                verified_by_id=verified_by_id,
+                verified_by_id_snapshot=verified_by_id,
+                paid_credits=allocated[target.pk],
+                cancelled_credits=pending[target.pk],
+            )
+    except IntegrityError as exc:
+        raise AffiliateAccountingError(
+            "Conflicting reversal identity."
+        ) from exc
 
 
 def record_settled_credit_purchase(intent, result, *, external_id):

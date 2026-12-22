@@ -1,7 +1,6 @@
 """Read-only affiliate presentation and referral navigation."""
 
 import re
-from decimal import Decimal
 
 from django.conf import settings
 from django.db.models import Sum
@@ -12,7 +11,11 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .ai_services.autopost_links import resolve_campaign_destination
-from .models import AffiliateCommission, AffiliateWeeklyPayout, BidWallet
+from .models import AffiliateWeeklyPayout, BidWallet
+from .affiliate_commissions import (
+    AffiliateAccountingError,
+    affiliate_ledger_totals,
+)
 from .utils import SYSTEM_WALLET_USERNAME
 
 
@@ -132,16 +135,18 @@ def wallet_affiliate_summary(user):
     ):
         return None
 
-    earned = AffiliateCommission.objects.filter(
-        affiliate_id=user.pk,
-        affiliate_id_snapshot=user.pk,
-    ).aggregate(total=Sum("commission_credits"))["total"] or Decimal("0.00")
+    try:
+        totals = affiliate_ledger_totals(user.pk)
+        paid = totals["paid"]
+        pending = totals["pending"]
+        review_required = False
+    except AffiliateAccountingError:
+        paid = AffiliateWeeklyPayout.objects.filter(
+            affiliate_id_snapshot=user.pk,
+        ).aggregate(total=Sum("amount_credits"))["total"] or 0
 
-    paid = AffiliateWeeklyPayout.objects.filter(
-        affiliate_id_snapshot=user.pk,
-    ).aggregate(total=Sum("amount_credits"))["total"] or 0
-
-    pending = earned - Decimal(paid)
+        pending = None
+        review_required = True
 
     referrals = BidWallet.objects.filter(
         referred_by_id=user.pk,
@@ -151,6 +156,6 @@ def wallet_affiliate_summary(user):
     return {
         "referrals": referrals,
         "paid": paid,
-        "pending": pending if pending >= 0 else None,
-        "review_required": pending < 0,
+        "pending": pending,
+        "review_required": review_required,
     }

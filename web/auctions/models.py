@@ -4841,6 +4841,10 @@ class AffiliateCommission(models.Model):
                 fields=["affiliate", "earned_at"],
                 name="aff_earning_owner_time_idx",
             ),
+            models.Index(
+                fields=["affiliate_id_snapshot", "earned_at"],
+                name="aff_snapshot_earned_idx",
+            ),
         ]
         constraints = [
             models.UniqueConstraint(
@@ -4906,5 +4910,86 @@ class AffiliateWeeklyPayout(models.Model):
             models.CheckConstraint(
                 condition=models.Q(amount_credits__gt=0),
                 name="aff_positive_payout",
+            ),
+        ]
+
+
+class AffiliatePayoutAllocation(models.Model):
+    """Exact portion of one earning included in one weekly payout."""
+
+    payout = models.ForeignKey(
+        AffiliateWeeklyPayout,
+        on_delete=models.PROTECT,
+        related_name="allocations",
+    )
+    commission = models.ForeignKey(
+        AffiliateCommission,
+        on_delete=models.PROTECT,
+        related_name="allocations",
+    )
+    amount_credits = models.DecimalField(
+        max_digits=20, decimal_places=2,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["payout", "commission"],
+                name="aff_unique_payout_event",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount_credits__gt=0),
+                name="aff_positive_allocation",
+            ),
+        ]
+
+
+class AffiliateCommissionReversal(models.Model):
+    """Exceptional reversal; never debit the affiliate wallet."""
+
+    commission = models.OneToOneField(
+        AffiliateCommission,
+        on_delete=models.PROTECT,
+        related_name="exceptional_reversal",
+    )
+    verification_reference = models.CharField(
+        max_length=160, unique=True,
+    )
+    reason = models.CharField(max_length=255)
+
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    verified_by_id_snapshot = models.PositiveBigIntegerField(
+        editable=False,
+    )
+
+    paid_credits = models.DecimalField(
+        max_digits=20, decimal_places=2,
+    )
+    cancelled_credits = models.DecimalField(
+        max_digits=20, decimal_places=2,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        paid_credits__gte=0,
+                        cancelled_credits__gte=0,
+                        verified_by_id_snapshot__gt=0,
+                    )
+                    & (
+                        models.Q(paid_credits__gt=0)
+                        | models.Q(cancelled_credits__gt=0)
+                    )
+                ),
+                name="aff_valid_reversal_amounts",
             ),
         ]
