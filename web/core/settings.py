@@ -277,3 +277,30 @@ FANZ_AUTOPOST_VISION_MODEL = os.getenv(
     "FANZ_AUTOPOST_VISION_MODEL",
     "",
 ).strip()
+
+
+# Universal affiliate commissions: opt-in only.
+def _affiliate_feature_enabled(name):
+    return os.getenv(name, "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+
+
+FANZ_AFFILIATE_ACCRUAL_ENABLED = _affiliate_feature_enabled(
+    "FANZ_AFFILIATE_ACCRUAL_ENABLED"
+)
+FANZ_AFFILIATE_SETTLEMENT_ENABLED = _affiliate_feature_enabled(
+    "FANZ_AFFILIATE_SETTLEMENT_ENABLED"
+)
+FANZ_AFFILIATE_PRESENTATION_ENABLED = _affiliate_feature_enabled(
+    "FANZ_AFFILIATE_PRESENTATION_ENABLED"
+)
+FANZ_AFFILIATE_REVERSAL_ENABLED = _affiliate_feature_enabled(
+    "FANZ_AFFILIATE_REVERSAL_ENABLED"
+)
+FANZ_AFFILIATE_WEEKLY_APPLY_ENABLED = _affiliate_feature_enabled(
+    "FANZ_AFFILIATE_WEEKLY_APPLY_ENABLED"
+)
+FANZ_AFFILIATE_SCHEDULER_ENABLED = _affiliate_feature_enabled(
+    "FANZ_AFFILIATE_SCHEDULER_ENABLED"
+)

@@ -271,14 +271,9 @@ def affiliate_ledger_totals(affiliate_id):
     }
 
 
-@transaction.atomic
-def settle_affiliate_week(affiliate_id, *, cutoff=None):
-    """Pay whole CR and allocate each payment to eligible events."""
 
-    if not getattr(
-        settings, "FANZ_AFFILIATE_SETTLEMENT_ENABLED", False
-    ):
-        return None
+def validate_affiliate_cutoff(cutoff=None):
+    """Return an eligible Monday midnight in America/Asuncion."""
 
     latest = completed_week_cutoff()
     cutoff = cutoff or latest
@@ -290,6 +285,91 @@ def settle_affiliate_week(affiliate_id, *, cutoff=None):
 
     if cutoff != completed_week_cutoff(cutoff) or cutoff > latest:
         raise ValueError("Invalid completed-week cutoff.")
+
+    return cutoff
+
+
+def preview_affiliate_week(affiliate_id, *, cutoff=None):
+    """Read-only estimate. No wallet creation or credit transfer."""
+
+    cutoff = validate_affiliate_cutoff(cutoff)
+
+    recipient = BidWallet.objects.filter(
+        user_id=affiliate_id,
+        user__is_active=True,
+    ).exclude(
+        user__username=SYSTEM_WALLET_USERNAME,
+    ).first()
+
+    if recipient is None:
+        return {
+            "status": "ineligible",
+            "amount_credits": 0,
+            "carry_credits": ZERO,
+        }
+
+    events, _, pending, payouts = _reconciled_affiliate_ledger(
+        affiliate_id,
+    )
+
+    outstanding = sum(
+        (
+            pending[event.pk]
+            for event in events
+            if event.earned_at < cutoff
+        ),
+        ZERO,
+    )
+
+    previous = next(
+        (payout for payout in payouts if payout.week_end >= cutoff),
+        None,
+    )
+
+    if previous is not None:
+        if previous.week_end != cutoff:
+            raise AffiliateAccountingError(
+                "A later settlement already exists."
+            )
+
+        return {
+            "status": "already_settled",
+            "amount_credits": 0,
+            "carry_credits": outstanding,
+        }
+
+    amount = int(outstanding)
+
+    if recipient.credits + amount > MAX_WALLET_CREDITS:
+        raise AffiliateAccountingError(
+            "Wallet capacity exceeded."
+        )
+
+    return {
+        "status": "ready" if amount else "no_whole_credits",
+        "amount_credits": amount,
+        "carry_credits": outstanding - Decimal(amount),
+    }
+
+
+@transaction.atomic
+def settle_affiliate_week(
+    affiliate_id, *, cutoff=None, expected_amount=None,
+):
+    """Pay whole CR and allocate each payment to eligible events."""
+
+    if not getattr(
+        settings, "FANZ_AFFILIATE_SETTLEMENT_ENABLED", False
+    ):
+        return None
+
+    cutoff = validate_affiliate_cutoff(cutoff)
+
+    if expected_amount is not None and (
+        type(expected_amount) is not int
+        or expected_amount < 0
+    ):
+        raise ValueError("Invalid expected settlement amount.")
 
     recipient_id = BidWallet.objects.filter(
         user_id=affiliate_id,
@@ -352,6 +432,11 @@ def settle_affiliate_week(affiliate_id, *, cutoff=None):
     )
 
     amount = int(outstanding)
+
+    if expected_amount is not None and amount != expected_amount:
+        raise AffiliateAccountingError(
+            "Settlement preview changed; run a new dry-run."
+        )
 
     if amount == 0:
         return None
