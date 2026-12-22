@@ -1287,6 +1287,10 @@ def wallet_view(request):
 
     return redirect("auction_detail", auction_id=auction.id)
 
+class _SignupActivationEmailError(RuntimeError):
+    """The signup activation email was not accepted."""
+
+
 def send_activation_email(request, user):
     current_site = get_current_site(request)
 
@@ -1336,7 +1340,7 @@ def send_activation_email(request, user):
         "text/html",
     )
 
-    email.send()
+    return email.send()
 
 def signup_view(request):
     ref_code = request.GET.get("ref")
@@ -1390,97 +1394,137 @@ def signup_view(request):
                     },
                 )
 
-            user = form.save(commit=False)
-            user.set_password(
-                form.cleaned_data["password"]
-            )
-            user.is_active = False
-            user.save()
+            import logging
+            from django.db import transaction
 
-            NodeProfile.objects.get_or_create(
-                user=user
-            )
-
-            wallet, _ = BidWallet.objects.get_or_create(
-                user=user
-            )
-
-            ref_code = (
-                request.session.pop(
-                    "referral_code",
-                    None,
-                )
-                or request.GET.get("ref")
-            )
-
-            referral_business_slug = (
-                request.session.pop(
-                    "referral_business_slug",
-                    None,
-                )
-                or request.GET.get("business")
-            )
-
-            if ref_code:
-                referrer_wallet = (
-                    BidWallet.objects
-                    .select_related("user")
-                    .filter(
-                        referral_code=ref_code
+            try:
+                with transaction.atomic():
+                    user = form.save(commit=False)
+                    user.set_password(
+                        form.cleaned_data["password"]
                     )
-                    .first()
-                )
+                    user.is_active = False
+                    user.save()
 
-                if (
-                    referrer_wallet
-                    and referrer_wallet.user != user
-                    and wallet.referred_by is None
-                ):
-                    wallet.referred_by = (
-                        referrer_wallet.user
+                    NodeProfile.objects.get_or_create(
+                        user=user
                     )
 
-                    referrer_node = (
-                        NodeProfile.objects.filter(
-                            user=referrer_wallet.user
-                        ).first()
+                    wallet, _wallet_created = BidWallet.objects.get_or_create(
+                        user=user
                     )
 
-                    if referrer_node:
-                        wallet.source_node = (
-                            referrer_node
+                    ref_code = (
+                        request.session.get(
+                            "referral_code",
+                            None,
+                        )
+                        or request.GET.get("ref")
+                    )
+
+                    referral_business_slug = (
+                        request.session.get(
+                            "referral_business_slug",
+                            None,
+                        )
+                        or request.GET.get("business")
+                    )
+
+                    if ref_code:
+                        referrer_wallet = (
+                            BidWallet.objects
+                            .select_related("user")
+                            .filter(
+                                referral_code=ref_code
+                            )
+                            .first()
                         )
 
-                    update_fields = [
-                        "referred_by",
-                        "source_node",
-                    ]
+                        if (
+                            referrer_wallet
+                            and referrer_wallet.user != user
+                            and wallet.referred_by is None
+                        ):
+                            wallet.referred_by = (
+                                referrer_wallet.user
+                            )
 
-                    if referral_business_slug:
-                        referral_business = (
-                            BusinessListing.objects.filter(
-                                slug=referral_business_slug,
-                                owner=referrer_wallet.user,
-                                is_active=True,
-                            ).first()
+                            referrer_node = (
+                                NodeProfile.objects.filter(
+                                    user=referrer_wallet.user
+                                ).first()
+                            )
+
+                            if referrer_node:
+                                wallet.source_node = (
+                                    referrer_node
+                                )
+
+                            update_fields = [
+                                "referred_by",
+                                "source_node",
+                            ]
+
+                            if referral_business_slug:
+                                referral_business = (
+                                    BusinessListing.objects.filter(
+                                        slug=referral_business_slug,
+                                        owner=referrer_wallet.user,
+                                        is_active=True,
+                                    ).first()
+                                )
+
+                                if referral_business:
+                                    wallet.pending_referral_business = (
+                                        referral_business
+                                    )
+                                    update_fields.append(
+                                        "pending_referral_business"
+                                    )
+
+                            wallet.save(
+                                update_fields=update_fields
+                            )
+
+                    try:
+                        accepted = send_activation_email(
+                            request,
+                            user,
+                        )
+                    except Exception as exc:
+                        raise _SignupActivationEmailError(
+                            type(exc).__name__
+                        ) from exc
+
+                    if accepted != 1:
+                        raise _SignupActivationEmailError(
+                            "backend did not accept email"
                         )
 
-                        if referral_business:
-                            wallet.pending_referral_business = (
-                                referral_business
-                            )
-                            update_fields.append(
-                                "pending_referral_business"
-                            )
+            except _SignupActivationEmailError as exc:
+                from django.utils.translation import gettext
+                from django.utils.translation import gettext
+                logging.getLogger(__name__).warning(
+                    "Signup activation email not accepted: %s",
+                    exc.args[0],
+                )
 
-                    wallet.save(
-                        update_fields=update_fields
-                    )
+                form.add_error(
+                    "email",
+                    gettext(
+                        "We could not send your activation email. "
+                        "Please try again."
+                    ),
+                )
 
-            send_activation_email(
-                request,
-                user
-            )
+                return render(
+                    request,
+                    "account/signup.html",
+                    {"form": form},
+                )
+
+            request.session.pop("referral_code", None)
+            request.session.pop("referral_business_slug", None)
 
             return render(
                 request,
