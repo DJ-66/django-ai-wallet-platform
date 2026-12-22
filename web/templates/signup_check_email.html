@@ -1,10 +1,22 @@
 {% extends "base.html" %}
 {% load i18n %}
 
+{% block extra_css %}
+{{ block.super }}
+{% include "account/_activation_status_css.html" %}
+{% endblock %}
+
 {% block content %}
+<div class="auth-page activation-page">
+    <section class="auth-card activation-card">
+        <div class="auth-icon" aria-hidden="true">✉️</div>
+
 <h1>{% trans "Check your email" %}</h1>
 
-<p>
+<p class="auth-subtitle">
     {% trans "We sent you an activation link. Click it to activate your account and receive 50 free credits." %}
 </p>
+
+    </section>
+</div>
 {% endblock %}

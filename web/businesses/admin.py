@@ -82,6 +82,7 @@ class BusinessListingAdmin(admin.ModelAdmin):
                     "website_url",
                     "phone",
                     "email",
+                    "opening_hours",
                 ),
             },
         ),

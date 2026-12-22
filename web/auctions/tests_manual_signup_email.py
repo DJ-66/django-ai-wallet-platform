@@ -156,6 +156,9 @@ class ManualEmailSignupTests(TransactionTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "signup_check_email.html")
+        self.assertContains(
+            response, 'class="auth-card activation-card"'
+        )
 
         user = get_user_model().objects.get(username=username)
         wallet = BidWallet.objects.get(user=user)
@@ -228,6 +231,9 @@ class ManualEmailSignupTests(TransactionTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "activation_invalid.html")
+        self.assertContains(
+            response, 'class="auth-card activation-card"'
+        )
         self.assertNotIn("_auth_user_id", replay.session)
 
         wallet.refresh_from_db()

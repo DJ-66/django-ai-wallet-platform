@@ -62,6 +62,13 @@ class BusinessListing(models.Model):
     website_url = models.URLField(blank=True)
     phone = models.CharField(max_length=50, blank=True)
     email = models.EmailField(blank=True)
+    opening_hours = models.CharField(
+        _("Opening hours"),
+        max_length=500,
+        blank=True,
+        default="",
+        db_default="",
+    )
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,

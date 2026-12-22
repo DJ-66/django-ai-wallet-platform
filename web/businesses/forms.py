@@ -100,6 +100,7 @@ class BusinessListingForm(forms.ModelForm):
             "website_url",
             "phone",
             "email",
+            "opening_hours",
         ]
         labels = {
             "name": _("Name"),
@@ -111,6 +112,7 @@ class BusinessListingForm(forms.ModelForm):
             "website_url": _("Website URL"),
             "phone": _("Phone"),
             "email": _("Email"),
+            "opening_hours": _("Opening hours"),
         }
 
         widgets = {
@@ -152,6 +154,9 @@ class BusinessListingForm(forms.ModelForm):
                     "placeholder": _("Business phone"),
                     "autocomplete": "tel",
                 }
+            ),
+            "opening_hours": forms.Textarea(
+                attrs={"rows": 3},
             ),
             "email": forms.EmailInput(
                 attrs={

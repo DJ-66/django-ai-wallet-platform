@@ -249,7 +249,7 @@
          <section class="business-contact">
   <h2>{% trans "Contact" %}</h2>
 
-  {% if business.phone or business.email or business.website_url %}
+  {% if business.phone or business.email or business.website_url or business.opening_hours %}
     <dl>
       {% if business.phone %}
         <dt>{% trans "Phone" %}</dt>
@@ -267,6 +267,11 @@
             {{ business.email }}
           </a>
         </dd>
+      {% endif %}
+
+      {% if business.opening_hours %}
+        <dt>{% trans "Opening hours" %}</dt>
+        <dd class="business-opening-hours">{{ business.opening_hours|linebreaksbr }}</dd>
       {% endif %}
 
       {% if business.website_url %}

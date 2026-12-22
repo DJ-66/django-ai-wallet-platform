@@ -4521,3 +4521,6 @@ msgstr "Pagamento semanal em créditos FANZ. As comissões pendentes não podem 
 
 msgid "We could not send your activation email. Please try again."
 msgstr "Não foi possível enviar seu e-mail de ativação. Tente novamente."
+
+msgid "Opening hours"
+msgstr "Horário de funcionamento"

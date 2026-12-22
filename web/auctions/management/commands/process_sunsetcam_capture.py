@@ -49,19 +49,19 @@ CAPTURE_COPY = {
 
     "night_0230": {
         "en": (
-            "Night on the Paraná",
+            "2:30 AM on the Río Paraná 🌙",
             """🌙 A quiet night over the Paraná in Encarnación. ❤️
 
 #SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #NightView""",
         ),
         "es": (
-            "Noche sobre el Paraná",
+            "02:30 a orillas del río Paraná 🌙",
             """🌙 Una noche tranquila sobre el Paraná en Encarnación. ❤️
 
 #SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #NightView""",
         ),
         "pt": (
-            "Noite sobre o Paraná",
+            "02h30 às margens do rio Paraná 🌙",
             """🌙 Uma noite tranquila sobre o Paraná em Encarnación. ❤️
 
 #SunsetCam #LiveSunsetCam #Encarnacion #Paraguay #ParanaRiver #NightView""",

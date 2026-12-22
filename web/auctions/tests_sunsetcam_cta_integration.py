@@ -154,6 +154,44 @@ class SunsetCamCTAIntegrationTests(TestCase):
             translations["en"].content,
         )
 
+
+    def test_night_slot_has_localized_0230_titles(self):
+        self.capture_type = SunsetCamCapture.CAPTURE_NIGHT_0230
+
+        post, created = self.publish(
+            when=self.now.replace(hour=2, minute=30)
+        )
+
+        self.assertTrue(created)
+
+        capture = SunsetCamCapture.objects.get(post=post)
+
+        expected = {
+            "en": "2:30 AM on the Río Paraná 🌙",
+            "es": "02:30 a orillas del río Paraná 🌙",
+            "pt": "02h30 às margens do rio Paraná 🌙",
+        }
+
+        for language, title in expected.items():
+            with self.subTest(language=language):
+                translated = FeedPostTranslation.objects.get(
+                    post=post,
+                    language=language,
+                )
+                self.assertEqual(
+                    translated.title,
+                    f"SunsetCam №{capture.pk} — {title}",
+                )
+
+        post.refresh_from_db()
+
+        self.assertEqual(
+            post.title,
+            f"SunsetCam №{capture.pk} — {expected['en']}",
+        )
+
+        self.assertEqual(post.hashtags.count(), 6)
+
     def test_duplicate_capture_is_unchanged(self):
         post, created = self.publish()
         self.assertTrue(created)
