@@ -478,11 +478,17 @@ class AllTagsMigrationPreservationTests(TransactionTestCase):
 
         executor = MigrationExecutor(connection)
 
-        self.addCleanup(
-            lambda: MigrationExecutor(connection).migrate(
-                new_target
+        latest_targets = executor.loader.graph.leaf_nodes()
+
+        def restore_latest_schema():
+            MigrationExecutor(connection).migrate(latest_targets)
+            self.assertFalse(
+                MigrationExecutor(connection).migration_plan(
+                    latest_targets
+                )
             )
-        )
+
+        self.addCleanup(restore_latest_schema)
 
         executor.migrate(old_target)
 
@@ -506,16 +512,33 @@ class AllTagsMigrationPreservationTests(TransactionTestCase):
             "auctions", "WalletTransaction"
         )
 
-        creator = User.objects.create_user(
-            username="MigrationMerchant"
+        from auctions.utils import SYSTEM_WALLET_USERNAME
+
+        OldUser = old_apps.get_model("auth", "User")
+
+        creator = OldUser.objects.create(
+            username="MigrationMerchant",
+            password="!",
         )
 
-        wallet = BidWallet.objects.create(
-            user=creator,
+        wallet = OldWallet.objects.create(
+            user_id=creator.pk,
             credits=100,
+            referral_code="migcreator01",
         )
 
-        platform = get_system_wallet()
+        platform_user, _created = OldUser.objects.get_or_create(
+            username=SYSTEM_WALLET_USERNAME,
+            defaults={"password": "!"},
+        )
+
+        platform, _created = OldWallet.objects.get_or_create(
+            user_id=platform_user.pk,
+            defaults={
+                "credits": 0,
+                "referral_code": "migplatform1",
+            },
+        )
 
         public_post = OldPost.objects.create(
             user_id=creator.pk,
@@ -565,7 +588,24 @@ class AllTagsMigrationPreservationTests(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.migrate(new_target)
 
-        migrated = AllTagsPromotion.objects.get(
+        new_apps = executor.loader.project_state(
+            new_target
+        ).apps
+
+        NewPromotion = new_apps.get_model(
+            "auctions", "AllTagsPromotion"
+        )
+        NewPost = new_apps.get_model(
+            "auctions", "FeedPost"
+        )
+        NewWallet = new_apps.get_model(
+            "auctions", "BidWallet"
+        )
+        NewTransaction = new_apps.get_model(
+            "auctions", "WalletTransaction"
+        )
+
+        migrated = NewPromotion.objects.get(
             pk=promotion.pk
         )
 
@@ -582,7 +622,7 @@ class AllTagsMigrationPreservationTests(TransactionTestCase):
             original_created_at,
         )
 
-        historical = FeedPost.objects.get(
+        historical = NewPost.objects.get(
             pk=private_premium.pk
         )
 
@@ -590,21 +630,21 @@ class AllTagsMigrationPreservationTests(TransactionTestCase):
         self.assertTrue(historical.is_paid)
         self.assertEqual(historical.unlock_price, 100)
 
-        wallet.refresh_from_db()
-        platform.refresh_from_db()
+        wallet = NewWallet.objects.get(pk=wallet.pk)
+        platform = NewWallet.objects.get(pk=platform.pk)
 
         self.assertEqual(wallet.credits, 80)
         self.assertEqual(platform.credits, platform_balance)
 
         self.assertEqual(
-            WalletTransaction.objects.filter(
+            NewTransaction.objects.filter(
                 pk=payment.pk
             ).count(),
             1,
         )
 
         self.assertEqual(
-            AllTagsPromotion.objects.filter(
+            NewPromotion.objects.filter(
                 pk=promotion.pk
             ).count(),
             1,
