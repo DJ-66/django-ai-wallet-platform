@@ -13,7 +13,14 @@ from . import mention_routing
 
 from .email_preference_views import email_unsubscribe
 
+from .affiliate_presentation import affiliate_campaign_redirect
+
 urlpatterns = [
+    path(
+        "affiliate/<slug:campaign>/<slug:referral_code>/",
+        affiliate_campaign_redirect,
+        name="affiliate_campaign",
+    ),
     path(
         "ai/autopost/configure/",
         views_autopost.autopost_configuration,

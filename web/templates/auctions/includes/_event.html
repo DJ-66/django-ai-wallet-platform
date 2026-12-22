@@ -35,6 +35,15 @@
         </div>
     </div>
 
+    {% if event.image %}
+        <img
+            src="{{ event.image.url }}"
+            class="feed-image"
+            alt="{{ event|business_localized:"title" }}"
+            loading="lazy"
+        >
+    {% endif %}
+
     <h3 class="feed-post-title">
         {{ event|business_localized:"title" }}
     </h3>
@@ -58,14 +67,6 @@
         </p>
     {% endif %}
 
-    {% if event.image %}
-     <img
-        src="{{ event.image.url }}"
-        class="feed-image"
-        alt="{{ event|business_localized:"title" }}"
-        loading="lazy"
-      >
-       {% endif %}
     
 
     <div class="feed-post-actions">

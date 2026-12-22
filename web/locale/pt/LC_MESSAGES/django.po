@@ -4500,3 +4500,21 @@ msgstr "Frequência da promoção personalizada"
 
 msgid "Use your custom link every N posts when selected. Selected FANZ campaigns rotate on all other posts."
 msgstr "Use seu link personalizado a cada N publicações quando selecionado. As campanhas FANZ selecionadas se alternam nas demais publicações."
+
+msgid "Affiliate commissions"
+msgstr "Comissões de afiliados"
+
+msgid "Direct referrals"
+msgstr "Indicações diretas"
+
+msgid "Pending commissions"
+msgstr "Comissões pendentes"
+
+msgid "Paid commissions"
+msgstr "Comissões pagas"
+
+msgid "Affiliate balance under review."
+msgstr "Saldo de afiliado em análise."
+
+msgid "Settled weekly in FANZ Credits. Pending commissions cannot be spent."
+msgstr "Pagamento semanal em créditos FANZ. As comissões pendentes não podem ser gastas."

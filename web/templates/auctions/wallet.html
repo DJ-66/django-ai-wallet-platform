@@ -41,6 +41,37 @@
     </div>
   </section>
 
+  {% if affiliate_summary %}
+    <hr>
+
+    <section class="wallet-section" id="affiliate-earnings">
+      <h3>💰 {% trans "Affiliate commissions" %}</h3>
+
+      <p>
+        <strong>{% trans "Direct referrals" %}:</strong>
+        {{ affiliate_summary.referrals|floatformat:"0g" }}
+      </p>
+
+      {% if affiliate_summary.review_required %}
+        <p>{% trans "Affiliate balance under review." %}</p>
+      {% else %}
+        <p>
+          <strong>{% trans "Pending commissions" %}:</strong>
+          {{ affiliate_summary.pending|floatformat:"2g" }} CR
+        </p>
+      {% endif %}
+
+      <p>
+        <strong>{% trans "Paid commissions" %}:</strong>
+        {{ affiliate_summary.paid|floatformat:"0g" }} CR
+      </p>
+
+      <p class="wallet-reservation-note">
+        {% trans "Settled weekly in FANZ Credits. Pending commissions cannot be spent." %}
+      </p>
+    </section>
+  {% endif %}
+
   <hr>
 
   <section class="wallet-section">

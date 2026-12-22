@@ -668,6 +668,11 @@ def purchase_tienda_fixed_listing(
         },
     )
 
+    from .affiliate_commissions import (
+        record_original_founder_sale,
+    )
+    record_original_founder_sale(ledger_record)
+
     return {
         "listing": locked_listing,
         "founder_account": locked_asset,
@@ -1279,6 +1284,11 @@ def close_founder_blind_listing(
             "tienda_lane": locked_listing.tienda_lane,
         },
     )
+
+    from .affiliate_commissions import (
+        record_original_founder_sale,
+    )
+    record_original_founder_sale(ledger_record)
 
     return {
         "sold": True,

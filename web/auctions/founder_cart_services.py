@@ -1131,6 +1131,11 @@ def fulfill_external_founder_vending_purchase(
         },
     )
 
+    from .affiliate_commissions import (
+        record_original_founder_sale,
+    )
+    record_original_founder_sale(ledger_record)
+
     item.status = FounderCartItem.STATUS_PURCHASED
 
     item.save(
@@ -1429,6 +1434,11 @@ def purchase_founder_vending_reservation(
                 refund_credits,
         },
     )
+
+    from .affiliate_commissions import (
+        record_original_founder_sale,
+    )
+    record_original_founder_sale(ledger_record)
 
     hold.status = (
         FounderVendingHold.STATUS_CONSUMED

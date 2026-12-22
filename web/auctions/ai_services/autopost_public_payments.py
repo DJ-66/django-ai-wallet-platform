@@ -138,7 +138,21 @@ def record_public_publication_fee(publication_id):
         reference=f"autopost:public:{publication.pk}",
     )
 
-    return AutoPostPublicationBillingReceipt.objects.create(
+    receipt = AutoPostPublicationBillingReceipt.objects.create(
         public_publication=publication,
         payment_transaction=payment,
     )
+
+    from auctions.affiliate_commissions import (
+        _record_verified_event,
+    )
+
+    _record_verified_event(
+        source_kind="autopost_publication",
+        source_id=receipt.pk,
+        customer_id=config.account_id,
+        source_credits=fee,
+        node_commission_awarded=False,
+    )
+
+    return receipt

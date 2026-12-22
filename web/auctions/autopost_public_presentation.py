@@ -40,7 +40,9 @@ class PublicAutoPostPresentation:
     suffix: str
 
 
-def recognize_public_autopost_ending(*, post, publication):
+def recognize_public_autopost_ending(
+    *, post, publication, affiliate_code=None
+):
     """Separate only an authentic, unchanged public AutoPost ending."""
 
     if post.is_paid or not post.is_public or publication is None:
@@ -151,7 +153,15 @@ def recognize_public_autopost_ending(*, post, publication):
 
         if campaign:
             label = CTA_LABELS[campaign][language]
-            suffix += f"\n\n[{label}](<{destination}>)"
+            from auctions.affiliate_presentation import (
+                affiliate_campaign_url,
+            )
+
+            link = affiliate_campaign_url(
+                campaign, destination, affiliate_code,
+            )
+
+            suffix += f"\n\n[{label}](<{link}>)"
 
         return PublicAutoPostPresentation(
             caption=caption,

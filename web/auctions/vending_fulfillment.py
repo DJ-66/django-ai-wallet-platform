@@ -59,9 +59,17 @@ def fulfill_credit_package(intent):
         intent
     )
 
-    process_credit_purchase(
+    purchase_result = process_credit_purchase(
         user=intent.user,
         package=intent.credit_package,
+        external_id=external_id,
+    )
+
+    from .affiliate_commissions import (
+        record_settled_credit_purchase,
+    )
+    record_settled_credit_purchase(
+        intent, purchase_result,
         external_id=external_id,
     )
 

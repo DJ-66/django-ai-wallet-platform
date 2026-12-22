@@ -1277,7 +1277,12 @@ def wallet_view(request):
         ).aggregate(total=Sum("amount_credits"))["total"] or 0
     )
 
+    from .affiliate_presentation import wallet_affiliate_summary
+
+    affiliate_summary = wallet_affiliate_summary(request.user)
+
     return render(request, "auctions/wallet.html", {
+        "affiliate_summary": affiliate_summary,
         "wallet": wallet,
         "transactions": transactions,
         "available_credits": wallet.credits,

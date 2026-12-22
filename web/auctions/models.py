@@ -4791,3 +4791,120 @@ class PaymentQRPreset(models.Model):
 
     def __str__(self):
         return f"[{self.slug}] {self.get_text('en') or str(self.pk)}"
+
+
+class AffiliateCommission(models.Model):
+    """One direct-referral earning from an eligible paid event."""
+
+    SOURCE_CHOICES = [
+        ("credit_purchase", "FANZ Credit purchase"),
+        ("founder_sale", "Original Founder sale"),
+        ("autopost_publication", "Paid AutoPoster publication"),
+    ]
+
+    source_kind = models.CharField(
+        max_length=32, choices=SOURCE_CHOICES,
+    )
+    source_id = models.PositiveBigIntegerField()
+
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    affiliate = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    customer_id_snapshot = models.PositiveBigIntegerField(
+        editable=False,
+    )
+    affiliate_id_snapshot = models.PositiveBigIntegerField(
+        editable=False,
+    )
+
+    source_credits = models.PositiveIntegerField()
+    commission_credits = models.DecimalField(
+        max_digits=20, decimal_places=2,
+    )
+    earned_at = models.DateTimeField(
+        auto_now_add=True, db_index=True,
+    )
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["affiliate", "earned_at"],
+                name="aff_earning_owner_time_idx",
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_kind", "source_id"],
+                name="aff_unique_source_event",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    source_kind__in=[
+                        "credit_purchase",
+                        "founder_sale",
+                        "autopost_publication",
+                    ],
+                    source_id__gt=0,
+                    source_credits__gt=0,
+                    commission_credits__gt=0,
+                    commission_credits__lte=models.F(
+                        "source_credits"
+                    ),
+                ),
+                name="aff_positive_earning",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(
+                    customer_id_snapshot=models.F(
+                        "affiliate_id_snapshot"
+                    ),
+                ),
+                name="aff_no_self_commission",
+            ),
+        ]
+
+
+class AffiliateWeeklyPayout(models.Model):
+    """Durable receipt for a treasury-funded weekly transfer."""
+
+    affiliate = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    affiliate_id_snapshot = models.PositiveBigIntegerField(
+        editable=False,
+    )
+    week_end = models.DateTimeField()
+    amount_credits = models.PositiveIntegerField()
+
+    payment_transaction = models.OneToOneField(
+        "WalletTransaction",
+        on_delete=models.PROTECT,
+        related_name="affiliate_weekly_payout",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["affiliate_id_snapshot", "week_end"],
+                name="aff_unique_weekly_payout",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount_credits__gt=0),
+                name="aff_positive_payout",
+            ),
+        ]

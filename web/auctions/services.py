@@ -991,6 +991,12 @@ def prepare_feed_posts(posts, language=None):
             ),
         )
 
+    from auctions.affiliate_presentation import (
+        affiliate_codes_for_posts,
+    )
+
+    affiliate_codes = affiliate_codes_for_posts(public_candidates)
+
     for post in public_candidates:
         post.public_autopost_presentation = (
             recognize_public_autopost_ending(
@@ -998,6 +1004,7 @@ def prepare_feed_posts(posts, language=None):
                 publication=getattr(
                     post, "autopost_publication", None
                 ),
+                affiliate_code=affiliate_codes.get(post.user_id),
             )
         )
 
