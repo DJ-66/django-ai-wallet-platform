@@ -53,6 +53,7 @@ class ManualEmailSignupTests(TransactionTestCase):
 
     def signup(self, username, language="en", referral=None):
         client = Client(raise_request_exception=False)
+        client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
 
         url = reverse("signup") + f"?lang={language}"
 
@@ -69,6 +70,7 @@ class ManualEmailSignupTests(TransactionTestCase):
             },
             secure=True,
             HTTP_HOST="signup.example.test",
+            HTTP_ACCEPT_LANGUAGE=language,
         )
 
         return client, response
@@ -403,3 +405,56 @@ class ManualEmailSignupTests(TransactionTestCase):
         self.assertEqual(wallet.credits, 50)
         self.assertTrue(wallet.signup_bonus_given)
         self.assertTrue(wallet.referral_bonus_given)
+
+    def test_localized_email_failure_messages(self):
+        translations = {
+            "es": (
+                "No pudimos enviar tu correo de activación. "
+                "Inténtalo de nuevo."
+            ),
+            "pt": (
+                "Não foi possível enviar seu e-mail de ativação. "
+                "Tente novamente."
+            ),
+        }
+
+        for language, expected in translations.items():
+            with self.subTest(language=language):
+                username = f"mailretry{language}"
+                before = self.registration_counts()
+
+                client = Client(raise_request_exception=False)
+                client.cookies[settings.LANGUAGE_COOKIE_NAME] = language
+
+                with patch(
+                    "auctions.views.EmailMultiAlternatives.send",
+                    return_value=0,
+                ):
+                    response = client.post(
+                        reverse("signup") + f"?lang={language}",
+                        {
+                            "username": username,
+                            "email": f"{username}@example.test",
+                            "password": "test-password-123",
+                            "password_confirm": "test-password-123",
+                        },
+                        secure=True,
+                        HTTP_HOST="signup.example.test",
+                        HTTP_ACCEPT_LANGUAGE=language,
+                    )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, expected)
+                self.assertTemplateNotUsed(
+                    response,
+                    "signup_check_email.html",
+                )
+                self.assertFalse(
+                    get_user_model().objects.filter(
+                        username=username,
+                    ).exists()
+                )
+                self.assertEqual(
+                    self.registration_counts(),
+                    before,
+                )

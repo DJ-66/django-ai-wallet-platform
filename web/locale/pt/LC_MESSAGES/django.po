@@ -4518,3 +4518,6 @@ msgstr "Saldo de afiliado em análise."
 
 msgid "Settled weekly in FANZ Credits. Pending commissions cannot be spent."
 msgstr "Pagamento semanal em créditos FANZ. As comissões pendentes não podem ser gastas."
+
+msgid "We could not send your activation email. Please try again."
+msgstr "Não foi possível enviar seu e-mail de ativação. Tente novamente."
