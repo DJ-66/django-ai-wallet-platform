@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n fanz_service_pages %}
 
 <section id="fanz-ai-business">
 <h2>🌎 {% if language == "es" %}Conecta con FANZ AI{% elif language == "pt" %}Conecte-se com FANZ AI{% else %}Connect with FANZ AI{% endif %}</h2>
@@ -21,28 +21,48 @@
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>
+<article class="fab-card">
+            <div class="fab-icon">🏢</div>
+            <h3>{% if language == "es" %}Negocios + Actualizaciones{% elif language == "pt" %}Empresas + Atualizações{% else %}Biz Listings + Updates{% endif %}</h3>
+            <p>{% if language == "es" %}Destaca tu negocio, atrae clientes y comparte tus novedades.{% elif language == "pt" %}Destaque sua empresa, atraia clientes e compartilhe suas novidades.{% else %}Showcase your business, attract customers and share your latest updates.{% endif %}</p>
+            <span class="fab-free">100% GRATIS</span>
+                    <a class="fab-button" href="{% url 'public_profile_root' username='Business' %}">
+                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
+            </a>
+
+</article>
+
+<article class="fab-card">
+            <div class="fab-icon">🧩</div>
+            <h3>{% if language == "es" %}Tienda de Complementos{% elif language == "pt" %}Loja de Complementos{% else %}Addons Store{% endif %}</h3>
+            <span class="fab-status">{% if language == "es" %}Próximamente{% elif language == "pt" %}Em breve{% else %}Coming Soon{% endif %}</span>
+            <a class="fab-button" href="{% url 'public_profile_root' username='Addons' %}">
+                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
+            </a>
+        </article>
 </div>
 <h2>🚀 {% if language == "es" %}Crece con FANZ AI{% elif language == "pt" %}Cresça com FANZ AI{% else %}Grow with FANZ AI{% endif %}</h2>
 <div class="fab-grid" id="fab-paid-services">
 <article class="fab-card">
             <div class="fab-icon">🤖</div>
             <h3>AutoPost Pro</h3>
+            {% fanz_service_page "AutoPost" language True as autopost_service %}
 
             {% if language == "es" %}
                 <p>Sube tus imágenes y deja que AutoPoster cree los títulos, el contenido, adjunte los CTA preconfigurados, genere hashtags y publique automáticamente.</p>
-                <strong class="fab-price">5 CR por publicación</strong>
+                <strong class="fab-price">5 CR por publicación — Estándar</strong>
                 <strong class="fab-price">3 CR por publicación — cuentas Founder</strong>
-                <span class="fab-status">Activación próximamente</span>
+                {% if autopost_service.status == "soon" %}<span class="fab-status">Activación próximamente</span>{% endif %}
             {% elif language == "pt" %}
                 <p>Envie suas imagens e deixe o AutoPoster criar títulos e conteúdo, anexar CTAs pré-configuradas, gerar hashtags e publicar automaticamente.</p>
-                <strong class="fab-price">5 CR por publicação</strong>
+                <strong class="fab-price">5 CR por publicação — Padrão</strong>
                 <strong class="fab-price">3 CR por publicação — contas Founder</strong>
-                <span class="fab-status">Ativação em breve</span>
+                {% if autopost_service.status == "soon" %}<span class="fab-status">Ativação em breve</span>{% endif %}
             {% else %}
                 <p>Upload your images and let AutoPoster write titles and post content, attach your preconfigured CTAs, generate hashtags and publish automatically.</p>
-                <strong class="fab-price">5 CR per post</strong>
+                <strong class="fab-price">5 CR per post — Standard</strong>
                 <strong class="fab-price">3 CR per post — Founder accounts</strong>
-                <span class="fab-status">Activation Coming Soon</span>
+                {% if autopost_service.status == "soon" %}<span class="fab-status">Activation Coming Soon</span>{% endif %}
             {% endif %}
 
                     <a class="fab-button" href="{% url 'public_profile_root' username='AutoPost' %}">
@@ -57,18 +77,7 @@
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>
-<article class="fab-card">
-            <div class="fab-icon">🏢</div>
-            <h3>{% if language == "es" %}Negocios + Actualizaciones{% elif language == "pt" %}Empresas + Atualizações{% else %}Biz Listings + Updates{% endif %}</h3>
-            <p>{% if language == "es" %}Destaca tu negocio, atrae clientes y comparte tus novedades.{% elif language == "pt" %}Destaque sua empresa, atraia clientes e compartilhe suas novidades.{% else %}Showcase your business, attract customers and share your latest updates.{% endif %}</p>
-                    <a class="fab-button" href="{% url 'public_profile_root' username='Business' %}">
-                {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
-            </a>
-        <a class="fab-button"
-    href="{% url 'public_profile_root' username='Addons' %}">
-    {% if language == "es" %}Tienda de Complementos{% elif language == "pt" %}Loja de Complementos{% else %}Addons Store{% endif %}
-</a>
-</article>
+
 <article class="fab-card">
             <div class="fab-icon">🔓</div>
             <h3>{% if language == "es" %}Monetiza tu Creatividad{% elif language == "pt" %}Monetize sua Criatividade{% else %}Monetize Your Creativity{% endif %}</h3>

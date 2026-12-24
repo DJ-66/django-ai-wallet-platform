@@ -9,7 +9,7 @@
             {% if ai_service.status == "free" %}
                 <strong class="fanz-service-free">100% GRATIS</strong>
             {% elif ai_service.status == "soon" or ai_service.status == "available" %}
-                <div class="fanz-service-price">{% if language == "es" %}5 CR por publicación{% elif language == "pt" %}5 CR por publicação{% else %}5 CR per post{% endif %}</div>
+                <div class="fanz-service-price">{% if language == "es" %}5 CR por publicación — Estándar{% elif language == "pt" %}5 CR por publicação — Padrão{% else %}5 CR per post — Standard{% endif %}</div>
                 <div class="fanz-service-price">{% if language == "es" %}3 CR por publicación — cuentas Founder{% elif language == "pt" %}3 CR por publicação — contas Founder{% else %}3 CR per post — Founder accounts{% endif %}</div>
                 {% if ai_service.status == "available" %}
                     <strong class="fanz-service-free">{% if language == "es" %}Sin pago inicial{% elif language == "pt" %}Sem pagamento inicial{% else %}No upfront payment{% endif %}</strong>
@@ -51,7 +51,7 @@
             {% endif %}
         </article>
     </div>
-    <a class="fanz-service-back" href="{% url 'public_profile_root' username='ai' %}">← {% if language == "es" %}Todos los servicios FANZ AI{% elif language == "pt" %}Todos os serviços FANZ AI{% else %}All FANZ AI services{% endif %}</a>
+    <a class="fanz-service-back" href="{% url 'public_profile_root' username='ai' %}">{% if language == "es" %}Servicios FANZ AI{% elif language == "pt" %}Serviços FANZ AI{% else %}FANZ AI Services{% endif %}</a>
 </section>
 <style>
 .fanz-service-panel {

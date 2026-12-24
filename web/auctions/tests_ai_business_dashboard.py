@@ -31,11 +31,67 @@ class AIBusinessDashboardTests(TestCase):
             "100% GRATIS",
             "fanz-ai-business",
             "AutoPost Pro",
-            "5 CR per post",
+            "5 CR per post — Standard",
             "3 CR per post — Founder accounts",
             "#allTags",
         ):
             self.assertContains(response, marker)
+
+    def test_localized_autopost_status_and_service_cards(self):
+        import re
+        from unittest.mock import patch
+
+        for lang, standard, founder, activation, soon in (
+            ("en", "5 CR per post — Standard",
+             "3 CR per post — Founder accounts",
+             "Activation Coming Soon", "Coming Soon"),
+            ("es", "5 CR por publicación — Estándar",
+             "3 CR por publicación — cuentas Founder",
+             "Activación próximamente", "Próximamente"),
+            ("pt", "5 CR por publicação — Padrão",
+             "3 CR por publicação — contas Founder",
+             "Ativação em breve", "Em breve"),
+        ):
+            for enabled in (False, True):
+                with self.subTest(language=lang, enabled=enabled):
+                    with patch.dict("os.environ", {
+                        "FANZ_AUTOPOST_PUBLIC_ENROLLMENT_ENABLED":
+                            "true" if enabled else "false",
+                    }):
+                        response = self.client.get("/ai/", {"lang": lang})
+
+                    self.assertContains(response, standard)
+                    self.assertContains(response, founder)
+
+                    marker = f'<span class="fab-status">{activation}</span>'
+
+                    if enabled:
+                        self.assertNotContains(response, marker)
+                    else:
+                        self.assertContains(response, marker)
+
+                    html = response.content.decode()
+                    top = html.split('id="fab-free-services">', 1)[1]
+                    top, paid = top.split('id="fab-paid-services">', 1)
+                    paid = paid.split("</section>", 1)[0]
+
+                    cards = re.findall(
+                        r'<article class="fab-card">.*?</article>',
+                        top, re.S,
+                    )
+                    self.assertEqual(len(cards), 4)
+
+                    business = [c for c in cards if 'href="/Business/"' in c]
+                    addons = [c for c in cards if 'href="/Addons/"' in c]
+
+                    self.assertEqual(len(business), 1)
+                    self.assertEqual(len(addons), 1)
+                    self.assertIn("100% GRATIS", business[0])
+                    self.assertNotIn("100% GRATIS", addons[0])
+                    self.assertIn(soon, addons[0])
+                    self.assertNotIn('href="/Business/"', paid)
+                    self.assertNotIn('href="/Addons/"', paid)
+                    self.assertIn('href="/AutoPost/"', paid)
 
     def test_localized_equalizer(self):
         for lang, heading in (

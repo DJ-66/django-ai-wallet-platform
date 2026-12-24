@@ -39,7 +39,7 @@ class AIServiceMarketingTests(SimpleTestCase):
 
     def test_autopost_has_no_activation_or_purchase_action(self):
         html = self.render_marketing("AutoPost")
-        self.assertIn("5 CR per post", html)
+        self.assertIn("5 CR per post — Standard", html)
         self.assertIn("3 CR per post — Founder accounts", html)
         self.assertNotIn("150 Credits / 30 days", html)
         self.assertIn("Activation Coming Soon", html)
@@ -173,6 +173,23 @@ class PublicAutoPosterMarketingTests(SimpleTestCase):
                 self.assertIn("5 CR", html)
                 self.assertIn("3 CR", html)
                 self.assertNotIn("Activation Coming Soon", html)
+
+    def test_localized_price_and_back_link(self):
+        for language, standard, label in (
+            ("en", "5 CR per post — Standard", "FANZ AI Services"),
+            ("es", "5 CR por publicación — Estándar", "Servicios FANZ AI"),
+            ("pt", "5 CR por publicação — Padrão", "Serviços FANZ AI"),
+        ):
+            with self.subTest(language=language):
+                html = self.render_page(language, True, True)
+                self.assertIn(standard, html)
+                url = reverse(
+                    "public_profile_root", kwargs={"username": "ai"}
+                )
+                self.assertIn(
+                    f'class="fanz-service-back" href="{url}">{label}</a>',
+                    html,
+                )
 
     def test_guest_can_signup_or_open_existing_account(self):
         html = self.render_page("en", False, True)
