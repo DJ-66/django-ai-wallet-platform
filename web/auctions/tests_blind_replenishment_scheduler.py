@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
+from django.test import override_settings
 from django.utils import timezone
 
 from auctions.management.commands.replenish_founder_tienda import (
@@ -135,6 +136,7 @@ class BlindRecoveryCommandTests(TestCase):
         )
 
 
+    @override_settings(AUCTION_RELIST_DAYS=3)
     def test_reserved_asset_does_not_block_ordinary_relist(self):
         from auctions.models import Auction, DigitalItem
 
