@@ -4549,3 +4549,24 @@ msgstr "No pudimos enviar tu correo de activación. Inténtalo de nuevo."
 
 msgid "Opening hours"
 msgstr "Horario de atención"
+
+msgid "Founder accounts — 10% / sale"
+msgstr "Cuentas Founder — 10% / venta"
+
+msgid "FANZ Credits — 10% / sale"
+msgstr "Créditos FANZ — 10% / venta"
+
+msgid "AutoPoster — 1 CR / referred post"
+msgstr "AutoPoster — 1 CR / publicación referida"
+
+msgid "Rewards apply to eligible referrals."
+msgstr "Recompensas por referidos elegibles."
+
+msgid "Rewards apply to eligible referrals. Payouts are not yet enabled."
+msgstr "Recompensas por referidos elegibles. Los pagos aún no están habilitados."
+
+msgid "Upload a maximum of 10 images at once."
+msgstr "Sube un máximo de 10 imágenes a la vez."
+
+msgid "Upload up to 10 images / batch. Maximum 10 MB / image and 60 MB / batch."
+msgstr "Sube hasta 10 imágenes / lote. Máximo 10 MB / imagen y 60 MB / lote."

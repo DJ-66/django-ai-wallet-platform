@@ -257,16 +257,115 @@ class PublicDashboardTests(TestCase):
         self.assert_no_charge()
 
     def test_batch_count_limit(self):
-        response = self.upload(
-            images=[
-                self.image(f"image-{i}.png")
-                for i in range(31)
-            ],
-        )
+        for count in (11, 31):
+            response = self.upload(
+                images=[self.image(f"image-{i}.png") for i in range(count)]
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("images", response.context["media_form"].errors)
+            self.assertEqual(PlatformMediaAsset.objects.count(), 0)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context["media_form"].errors)
-        self.assertEqual(PlatformMediaAsset.objects.count(), 0)
+        self.assert_no_charge()
+
+    def test_successive_ten_image_batches(self):
+        for offset in (0, 10):
+            images = []
+
+            for index in range(offset, offset + 10):
+                buffer = io.BytesIO()
+                Image.new(
+                    "RGB", (96, 96), (index, 120, 90)
+                ).save(buffer, format="PNG")
+
+                images.append(SimpleUploadedFile(
+                    f"image-{index}.png",
+                    buffer.getvalue(),
+                    content_type="image/png",
+                ))
+
+            self.assertEqual(self.upload(images=images).status_code, 302)
+
+        self.assertEqual(
+            PlatformMediaAsset.objects.filter(account=self.account).count(),
+            20,
+        )
+        self.assert_no_charge()
+
+    def test_public_media_size_limits_preserved(self):
+        from django.utils.datastructures import MultiValueDict
+        from auctions.forms_autopost_public import PublicAutoPostMediaForm
+
+        for count, size, expected in (
+            (7, 9 * 1024 * 1024, "60 MB"),
+            (1, 10 * 1024 * 1024 + 1, "10 MB"),
+        ):
+            images = [self.image() for _ in range(count)]
+
+            for image in images:
+                image.size = size
+
+            form = PublicAutoPostMediaForm(
+                {},
+                MultiValueDict({"images": images}),
+            )
+
+            self.assertFalse(form.is_valid())
+            self.assertIn(expected, str(form.errors["images"]))
+
+    @override_settings(
+        FANZ_AFFILIATE_ACCRUAL_ENABLED=True,
+        FANZ_AFFILIATE_PRESENTATION_ENABLED=True,
+        FANZ_AFFILIATE_SETTLEMENT_ENABLED=False,
+    )
+    def test_affiliate_campaign_labels(self):
+        from django.utils.translation import override
+        from auctions.forms_autopost_public import PublicAutoPostForm
+
+        for language in ("en", "es", "pt", "pt-br"):
+            with override(language):
+                form = PublicAutoPostForm(
+                    self.enrollment_data(
+                        enabled_campaigns=["founder", "credits", "autopost"],
+                    )
+                )
+
+                choices = dict(form.fields["enabled_campaigns"].choices)
+
+                self.assertIn("10%", str(choices["founder"]))
+                self.assertIn("10%", str(choices["credits"]))
+                self.assertIn("1 CR", str(choices["autopost"]))
+                self.assertTrue(form.fields["enabled_campaigns"].help_text)
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertEqual(
+                    form.cleaned_data["enabled_campaigns"],
+                    ["founder", "credits", "autopost"],
+                )
+
+    @override_settings(FANZ_AFFILIATE_ACCRUAL_ENABLED=False)
+    def test_disabled_affiliate_accrual_hides_reward_claims(self):
+        from auctions.forms_autopost_public import PublicAutoPostForm
+
+        form = PublicAutoPostForm()
+        choices = dict(form.fields["enabled_campaigns"].choices)
+
+        self.assertNotIn("10%", str(choices["founder"]))
+        self.assertNotIn("1 CR", str(choices["autopost"]))
+
+    def test_billing_checkbox_precedes_label(self):
+        response = self.client.get(self.url)
+        content = response.content.decode(response.charset)
+
+        section = content.split(
+            'id="ap-billing-authorization"', 1
+        )[1].split("</section>", 1)[0]
+
+        self.assertLess(
+            section.index('name="confirmed"'),
+            section.index('for="id_confirmed"'),
+        )
+        self.assertIn('class="ap-billing-consent"', section)
+        self.assertIn('form="ap-publishing-form"', section)
+        self.assert_no_charge()
 
     def test_upload_account_override_ignored(self):
         response = self.upload(account_id=self.other.pk)

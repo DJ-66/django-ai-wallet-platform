@@ -1,6 +1,7 @@
 """Public pay-per-post AutoPoster settings."""
 
 from django import forms
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from auctions.ai_services.autopost_suffixes import CAMPAIGN_ORDER
@@ -44,7 +45,9 @@ class PublicAutoPostForm(forms.Form):
             ("autopost", _("AutoPoster")),
             ("custom", _("Custom link")),
         ],
-        widget=forms.CheckboxSelectMultiple,
+        widget=forms.CheckboxSelectMultiple(
+            attrs={"class": "ap-campaign-options"},
+        ),
         required=False,
     )
 
@@ -71,6 +74,36 @@ class PublicAutoPostForm(forms.Form):
             "form": "ap-publishing-form",
         }),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if (
+            getattr(settings, "FANZ_AFFILIATE_ACCRUAL_ENABLED", False)
+            and getattr(
+                settings, "FANZ_AFFILIATE_PRESENTATION_ENABLED", False
+            )
+        ):
+            campaigns = self.fields["enabled_campaigns"]
+
+            campaigns.choices = [
+                ("founder", _("Founder accounts — 10% / sale")),
+                ("credits", _("FANZ Credits — 10% / sale")),
+                ("autopost", _("AutoPoster — 1 CR / referred post")),
+                ("custom", _("Custom link")),
+            ]
+
+            if getattr(
+                settings, "FANZ_AFFILIATE_SETTLEMENT_ENABLED", False
+            ):
+                campaigns.help_text = _(
+                    "Rewards apply to eligible referrals."
+                )
+            else:
+                campaigns.help_text = _(
+                    "Rewards apply to eligible referrals. "
+                    "Payouts are not yet enabled."
+                )
 
     def as_p_without_consent(self):
         context = self.get_context()
@@ -112,10 +145,38 @@ class PublicAutoPostForm(forms.Form):
 
 
 from PIL import Image
-from auctions.platform_media_forms import PlatformMediaUploadForm
+from auctions.forms import MultipleFileInput
+from auctions.platform_media_forms import (
+    PlatformMediaFileField,
+    PlatformMediaUploadForm,
+)
+
+
+class PublicAutoPostMediaFileField(PlatformMediaFileField):
+
+    def clean(self, data, initial=None):
+        if isinstance(data, (list, tuple)) and len(data) > 10:
+            raise forms.ValidationError(
+                _("Upload a maximum of 10 images at once.")
+            )
+
+        return super().clean(data, initial)
 
 
 class PublicAutoPostMediaForm(PlatformMediaUploadForm):
+
+    images = PublicAutoPostMediaFileField(
+        required=True,
+        widget=MultipleFileInput(
+            attrs={
+                "accept": (
+                    "image/jpeg,image/png,"
+                    "image/webp,image/avif"
+                ),
+            }
+        ),
+        label=_("Upload images"),
+    )
 
     def clean_images(self):
         uploads = self.cleaned_data["images"]

@@ -4524,3 +4524,24 @@ msgstr "Não foi possível enviar seu e-mail de ativação. Tente novamente."
 
 msgid "Opening hours"
 msgstr "Horário de funcionamento"
+
+msgid "Founder accounts — 10% / sale"
+msgstr "Contas Founder — 10% / venda"
+
+msgid "FANZ Credits — 10% / sale"
+msgstr "Créditos FANZ — 10% / venda"
+
+msgid "AutoPoster — 1 CR / referred post"
+msgstr "AutoPoster — 1 CR / publicação indicada"
+
+msgid "Rewards apply to eligible referrals."
+msgstr "Recompensas por indicações elegíveis."
+
+msgid "Rewards apply to eligible referrals. Payouts are not yet enabled."
+msgstr "Recompensas por indicações elegíveis. Os pagamentos ainda não estão habilitados."
+
+msgid "Upload a maximum of 10 images at once."
+msgstr "Envie no máximo 10 imagens de uma vez."
+
+msgid "Upload up to 10 images / batch. Maximum 10 MB / image and 60 MB / batch."
+msgstr "Envie até 10 imagens / lote. Máximo de 10 MB / imagem e 60 MB / lote."

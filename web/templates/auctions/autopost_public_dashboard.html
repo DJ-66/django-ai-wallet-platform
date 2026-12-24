@@ -108,7 +108,7 @@
             {{ media_form.as_p }}
 
             <p class="helptext">
-                {% trans "Upload up to 30 images per batch. Each image must be 10 MB or smaller, with a total batch limit of 60 MB." %}
+                {% trans "Upload up to 10 images / batch. Maximum 10 MB / image and 60 MB / batch." %}
             </p>
 
             <button type="submit">
@@ -223,9 +223,9 @@
 
             {{ form.confirmed.errors }}
 
-            <p>
-                {{ form.confirmed.label_tag }}
+            <p class="ap-billing-consent">
                 {{ form.confirmed }}
+                {{ form.confirmed.label_tag }}
             </p>
 
             <button id="ap-enable-autoposter"
@@ -539,6 +539,28 @@
     margin-top: 20px;
 }
 
+
+.public-ap .ap-campaign-options label {
+    font-size: 0.95em;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.public-ap .ap-billing-consent {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem;
+}
+
+.public-ap .ap-billing-consent input[type="checkbox"] {
+    margin: 0.2em 0 0;
+}
+
+.public-ap .ap-billing-consent label {
+    margin: 0;
+    line-height: 1.4;
+}
 </style>
 
 {% endblock %}
