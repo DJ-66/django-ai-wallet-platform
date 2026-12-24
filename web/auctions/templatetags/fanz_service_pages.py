@@ -301,9 +301,7 @@ PUBLIC_AUTOPOST_COPY = {
         ],
         "access": (
             "One automatic post every 24 hours. No upfront payment. "
-            "Pay only for successful publications. Choose Friendly, "
-            "Flirty, Snarky, Savage or Dominatrix, upload your images "
-            "and authorize AutoPoster in your account."
+            "Pay only for successful publications."
         ),
     },
     "es": {
@@ -317,8 +315,7 @@ PUBLIC_AUTOPOST_COPY = {
         ],
         "access": (
             "Una publicación automática cada 24 horas. Sin pago inicial. "
-            "Paga solo por publicaciones exitosas. Elige una personalidad, "
-            "sube tus imágenes y autoriza AutoPoster en tu cuenta."
+            "Paga solo por publicaciones exitosas."
         ),
     },
     "pt": {
@@ -332,8 +329,7 @@ PUBLIC_AUTOPOST_COPY = {
         ],
         "access": (
             "Uma publicação automática a cada 24 horas. Sem pagamento inicial. "
-            "Pague somente por publicações bem-sucedidas. Escolha uma personalidade, "
-            "envie suas imagens e autorize o AutoPoster na sua conta."
+            "Pague somente por publicações bem-sucedidas."
         ),
     },
 }

@@ -199,11 +199,17 @@ def public_autoposter_dashboard(request):
 
                     return redirect("autopost_subscription")
 
-                except (ValidationError, BillingConfigurationError):
-                    form.add_error(
-                        None,
-                        _("AutoPoster settings could not be saved. Check your settings and try again."),
-                    )
+                except (ValidationError, BillingConfigurationError) as exc:
+                    if getattr(exc, "code", None) == "public_media_required":
+                        form.add_error(
+                            None,
+                            _("Upload and activate at least one image before enabling AutoPoster."),
+                        )
+                    else:
+                        form.add_error(
+                            None,
+                            _("AutoPoster settings could not be saved. Check your settings and try again."),
+                        )
 
         else:
             return HttpResponseForbidden(_("AutoPoster action unavailable."))
@@ -221,7 +227,20 @@ def public_autoposter_dashboard(request):
         account=account,
     ).order_by("display_order", "pk")
 
-    media_count = owned_assets.filter(is_active=True).count()
+    media_count = (
+        owned_assets.filter(is_active=True)
+        .exclude(image="")
+        .count()
+    )
+
+    activation_needs_image = (
+        (
+            public_config is None
+            or not public_config.enabled
+            or public_config.pay_per_post_authorized_at is None
+        )
+        and media_count == 0
+    )
 
     media_page = Paginator(
         owned_assets,
@@ -250,6 +269,7 @@ def public_autoposter_dashboard(request):
             "balance": balance if balance is not None else 0,
             "fee": fee,
             "media_count": media_count,
+            "activation_needs_image": activation_needs_image,
             "media_form": media_form,
             "media_page": media_page,
             "total_media_count": media_page.paginator.count,

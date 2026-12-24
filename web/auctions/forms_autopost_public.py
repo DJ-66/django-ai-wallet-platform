@@ -23,7 +23,7 @@ class PublicAutoPostForm(forms.Form):
 
     approved_hashtags = forms.CharField(
         label=_("Approved hashtags"),
-        help_text=_("Enter 6 to 12 unique hashtags separated by spaces, commas or new lines."),
+        help_text=_("Enter exactly 6 unique hashtags separated by spaces, commas or new lines."),
         widget=forms.Textarea(attrs={"rows": 3}),
         max_length=1000,
     )
@@ -67,7 +67,22 @@ class PublicAutoPostForm(forms.Form):
             "for each successful AutoPoster publication."
         ),
         required=True,
+        widget=forms.CheckboxInput(attrs={
+            "form": "ap-publishing-form",
+        }),
     )
+
+    def as_p_without_consent(self):
+        context = self.get_context()
+        context["fields"] = [
+            (field, errors)
+            for field, errors in context["fields"]
+            if field.name != "confirmed"
+        ]
+        return self.render(
+            self.template_name_p,
+            context=context,
+        )
 
     def clean_approved_hashtags(self):
         import re
@@ -82,7 +97,7 @@ class PublicAutoPostForm(forms.Form):
         ]
 
         if (
-            not 6 <= len(tags) <= 12
+            len(tags) != 6
             or any(
                 re.fullmatch(r"[A-Za-z0-9_]{1,50}", tag) is None
                 for tag in tags
@@ -90,7 +105,7 @@ class PublicAutoPostForm(forms.Form):
             or len({tag.casefold() for tag in tags}) != len(tags)
         ):
             raise forms.ValidationError(
-                _("Provide 6 to 12 unique valid hashtags.")
+                _("Provide exactly 6 unique valid hashtags.")
             )
 
         return tags

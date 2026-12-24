@@ -186,3 +186,27 @@ class PublicAutoPosterMarketingTests(SimpleTestCase):
         self.assertIn("Activation Coming Soon", html)
         self.assertNotIn(reverse("autopost_subscription"), html)
         self.assertNotIn("Configure AutoPoster", html)
+
+
+    def test_public_getting_started_copy_is_concise(self):
+        for language, retained, removed in (
+            (
+                "en",
+                "One automatic post every 24 hours. No upfront payment. Pay only for successful publications.",
+                "Choose Friendly,",
+            ),
+            (
+                "es",
+                "Una publicación automática cada 24 horas. Sin pago inicial. Paga solo por publicaciones exitosas.",
+                "Elige una personalidad,",
+            ),
+            (
+                "pt",
+                "Uma publicação automática a cada 24 horas. Sem pagamento inicial. Pague somente por publicações bem-sucedidas.",
+                "Escolha uma personalidade,",
+            ),
+        ):
+            with self.subTest(language=language):
+                html = self.render_page(language, True, True)
+                self.assertIn(retained, html)
+                self.assertNotIn(removed, html)

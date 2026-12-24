@@ -146,6 +146,7 @@ class PublicDashboardTests(TestCase):
         self.assert_no_charge()
 
     def test_enrollment_explicit_consent(self):
+        self.assertEqual(self.upload().status_code, 302)
         response = self.client.post(
             self.url,
             self.enrollment_data(),
@@ -165,6 +166,7 @@ class PublicDashboardTests(TestCase):
         self.assert_no_charge()
 
     def test_missing_consent_rejected(self):
+        self.assertEqual(self.upload().status_code, 302)
         data = self.enrollment_data()
         data.pop("confirmed")
 
@@ -176,6 +178,7 @@ class PublicDashboardTests(TestCase):
         self.assert_no_charge()
 
     def test_submitted_account_and_interval_ignored(self):
+        self.assertEqual(self.upload().status_code, 302)
         response = self.client.post(
             self.url,
             self.enrollment_data(
@@ -377,6 +380,7 @@ class PublicDashboardTests(TestCase):
         self.assert_no_charge()
 
     def test_pause_remains_available_when_enrollment_closed(self):
+        self.assertEqual(self.upload().status_code, 302)
         self.client.post(self.url, self.enrollment_data())
 
         with patch.dict(os.environ, {
@@ -421,6 +425,7 @@ class PublicDashboardTests(TestCase):
 
 
     def test_flexible_hashtag_separators(self):
+        self.assertEqual(self.upload().status_code, 302)
         response = self.client.post(
             self.url,
             self.enrollment_data(
@@ -444,6 +449,7 @@ class PublicDashboardTests(TestCase):
         self.assert_no_charge()
 
     def test_duplicate_hashtags_remain_rejected(self):
+        self.assertEqual(self.upload().status_code, 302)
         response = self.client.post(
             self.url,
             self.enrollment_data(
@@ -462,6 +468,7 @@ class PublicDashboardTests(TestCase):
         self.assert_no_charge()
 
     def test_successful_save_clears_browser_draft_once(self):
+        self.assertEqual(self.upload().status_code, 302)
         response = self.client.post(
             self.url,
             self.enrollment_data(),
@@ -475,3 +482,106 @@ class PublicDashboardTests(TestCase):
         second = self.client.get(self.url)
         self.assertFalse(second.context["clear_draft"])
         self.assert_no_charge()
+
+
+    def test_authorization_follows_media_and_requires_image(self):
+        response = self.client.get(self.url)
+        content = response.content.decode()
+
+        self.assertTrue(response.context["activation_needs_image"])
+        self.assertLess(
+            content.index('id="ap-publishing-form"'),
+            content.index('id="ap-media-library"'),
+        )
+        self.assertLess(
+            content.index('id="ap-media-library"'),
+            content.index('id="ap-billing-authorization"'),
+        )
+
+        from html.parser import HTMLParser
+
+        class Controls(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.elements = []
+
+            def handle_starttag(self, tag, attrs):
+                self.elements.append((tag, dict(attrs)))
+
+        parser = Controls()
+        parser.feed(content)
+
+        consent = [
+            attrs for tag, attrs in parser.elements
+            if tag == "input" and attrs.get("name") == "confirmed"
+        ]
+
+        buttons = [
+            attrs for tag, attrs in parser.elements
+            if tag == "button"
+            and attrs.get("id") == "ap-enable-autoposter"
+        ]
+
+        self.assertEqual(len(consent), 1)
+        self.assertEqual(consent[0]["form"], "ap-publishing-form")
+        self.assertNotIn("checked", consent[0])
+
+        self.assertEqual(len(buttons), 1)
+        self.assertEqual(buttons[0]["form"], "ap-publishing-form")
+        self.assertIn("disabled", buttons[0])
+
+        rejected = self.client.post(self.url, self.enrollment_data())
+
+        self.assertEqual(rejected.status_code, 200)
+        self.assertTrue(rejected.context["form"].non_field_errors())
+        self.assertFalse(AutoPostConfiguration.objects.exists())
+        self.assert_no_charge()
+
+        self.assertEqual(self.upload().status_code, 302)
+
+        response = self.client.get(self.url)
+        self.assertFalse(response.context["activation_needs_image"])
+
+        accepted = self.client.post(self.url, self.enrollment_data())
+        self.assertEqual(accepted.status_code, 302)
+        self.assert_no_charge()
+
+    def test_seventh_approved_hashtag_rejected(self):
+        self.assertEqual(self.upload().status_code, 302)
+
+        response = self.client.post(
+            self.url,
+            self.enrollment_data(
+                approved_hashtags=(
+                    "Yoga Wellness Fitness Mindfulness "
+                    "Balance Inspiration Extra"
+                ),
+            ),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("approved_hashtags", response.context["form"].errors)
+        self.assertFalse(AutoPostConfiguration.objects.exists())
+        self.assert_no_charge()
+
+
+    def test_hashtag_separator_and_unicode_validation(self):
+        from auctions.forms_autopost_public import PublicAutoPostForm
+
+        for value, expected in (
+            ("one two,three four five six", True),
+            ("###One #two #three #four #five #six", True),
+            ("one two three four five\u0085six", True),
+            ("one two three four five \u212a", False),
+            ("one two three four five\ufeffsix", False),
+            ("one two three four five", False),
+            ("one two three four five six seven", False),
+            ("one ONE three four five six", False),
+            ("one two three four five #", False),
+            ("one two three four five a-b", False),
+        ):
+            with self.subTest(value=value):
+                form = PublicAutoPostForm(
+                    self.enrollment_data(approved_hashtags=value)
+                )
+                self.assertEqual(form.is_valid(), expected)

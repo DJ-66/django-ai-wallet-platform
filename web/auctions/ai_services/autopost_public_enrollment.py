@@ -10,6 +10,7 @@ from django.utils import timezone
 from auctions.models import (
     AutoPostConfiguration,
     BidWallet,
+    PlatformMediaAsset,
     ScheduledPublication,
 )
 from auctions.utils import SYSTEM_WALLET_USERNAME
@@ -115,14 +116,29 @@ def enroll_public_autopost(
 
     if (
         not isinstance(approved_hashtags, list)
-        or not 6 <= len(approved_hashtags) <= 12
+        or len(approved_hashtags) != 6
         or any(
             not isinstance(tag, str)
             or len(tag) > 50
             for tag in approved_hashtags
         )
     ):
-        raise ValidationError("Provide 6 to 12 approved hashtags.")
+        raise ValidationError("Provide exactly 6 approved hashtags.")
+
+    if not config.enabled or config.pay_per_post_authorized_at is None:
+        has_media = (
+            PlatformMediaAsset.objects
+            .select_for_update()
+            .filter(account=account, is_active=True)
+            .exclude(image="")
+            .exists()
+        )
+
+        if not has_media:
+            raise ValidationError(
+                "Upload and activate at least one image before enabling AutoPoster.",
+                code="public_media_required",
+            )
 
     now = timezone.now()
 

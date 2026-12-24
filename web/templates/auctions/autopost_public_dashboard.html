@@ -75,15 +75,13 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="enroll">
 
-            {{ form.as_p }}
+            {{ form.as_p_without_consent }}
 
-            <button type="submit">
-                {% if config.enabled %}
-                    {% trans "Save Publishing Settings" %}
-                {% else %}
-                    {% trans "Enable AutoPoster" %}
-                {% endif %}
-            </button>
+            <p id="ap-hashtag-progress" class="helptext"
+               aria-live="polite" hidden>
+                {% trans "Unique hashtags" %}:
+                <strong id="ap-hashtag-count">0 / 6</strong>
+            </p>
         </form>
     {% else %}
         <p>{% trans "AutoPoster enrollment is currently unavailable for this account." %}</p>
@@ -214,6 +212,38 @@
 
     {% endif %}
 
+    {% if eligible %}
+        <section id="ap-billing-authorization">
+
+            {% if activation_needs_image %}
+                <p class="ap-requirement" id="ap-media-required" role="status">
+                    {% trans "Upload and activate at least one image before enabling AutoPoster." %}
+                </p>
+            {% endif %}
+
+            {{ form.confirmed.errors }}
+
+            <p>
+                {{ form.confirmed.label_tag }}
+                {{ form.confirmed }}
+            </p>
+
+            <button id="ap-enable-autoposter"
+                    type="submit"
+                    form="ap-publishing-form"
+                    {% if activation_needs_image %}
+                    disabled aria-describedby="ap-media-required"
+                    {% endif %}>
+                {% if config.enabled %}
+                    {% trans "Save Publishing Settings" %}
+                {% else %}
+                    {% trans "Enable AutoPoster" %}
+                {% endif %}
+            </button>
+
+        </section>
+    {% endif %}
+
     <p><a href="/AI/">← FANZ AI</a></p>
 
 </section>
@@ -315,6 +345,45 @@
         saveDraft();
     }
 
+    const tagField = form.elements.namedItem("approved_hashtags");
+    const tagProgress = document.getElementById("ap-hashtag-progress");
+    const tagCount = document.getElementById("ap-hashtag-count");
+
+    if (tagField && tagProgress && tagCount) {
+        const parent = tagField.closest("p");
+
+        if (parent) {
+            parent.after(tagProgress);
+        }
+
+        tagProgress.hidden = false;
+
+        function updateHashtagCount() {
+            const tags = tagField.value
+                .split(/[,\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/)
+                .filter(Boolean)
+                .map(tag => tag.replace(/^#+/, ""));
+
+            const valid = tags.filter(
+                tag => /^[A-Za-z0-9_]{1,50}$/.test(tag)
+            );
+
+            const count = new Set(valid.map(tag => tag.toLowerCase())).size;
+
+            tagCount.textContent = count + " / 6";
+
+            tagProgress.classList.toggle(
+                "ap-hashtag-invalid",
+                tags.length > 6
+                || valid.length !== tags.length
+                || count !== tags.length
+            );
+        }
+
+        tagField.addEventListener("input", updateHashtagCount);
+        updateHashtagCount();
+    }
+
     form.addEventListener("input", saveDraft);
     form.addEventListener("change", saveDraft);
     form.addEventListener("submit", saveDraft);
@@ -401,6 +470,14 @@
     background: #6941c6;
     font-weight: 700;
     cursor: pointer;
+}
+.public-ap button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+.public-ap .ap-requirement,
+.public-ap .ap-hashtag-invalid {
+    color: #fca5a5;
 }
 .public-ap button.ap-pause {
     background: #9b3048;

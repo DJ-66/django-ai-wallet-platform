@@ -17,6 +17,7 @@ from auctions.models import (
     AutoPostPublication,
     AutoPostPublicationBillingReceipt,
     BidWallet,
+    PlatformMediaAsset,
     ScheduledPublication,
     WalletTransaction,
 )
@@ -50,6 +51,18 @@ class PublicEnrollmentTests(TestCase):
 
         self.wallet.credits = 50
         self.wallet.save(update_fields=["credits"])
+
+        self.asset = PlatformMediaAsset.objects.create(
+            account=self.account,
+            image="test/enrollment.webp",
+            sha256="a" * 64,
+            is_active=True,
+        )
+
+        self.other = get_user_model().objects.create_user(
+            username="other_enrollment_test",
+            is_active=True,
+        )
 
         self.transaction_count = WalletTransaction.objects.count()
 
@@ -204,9 +217,17 @@ class PublicEnrollmentTests(TestCase):
     def test_invalid_hashtags_rejected(self):
         for tags in (
             [],
+            self.tags[:5],
+            self.tags + ["Extra"],
+            self.tags + [f"Extra{i}" for i in range(6)],
             ["Yoga"] * 6,
             ["x" * 51] + self.tags[:5],
             ["Two Words"] + self.tags[:5],
+            [""] + self.tags[:5],
+            ["\u212a"] + self.tags[:5],
+            ["#Yoga"] + self.tags[:5],
+            [" Yoga"] + self.tags[1:],
+            ["Yoga", "YOGA"] + self.tags[2:],
             "Yoga,Fitness",
         ):
             with self.subTest(tags=tags):
@@ -276,4 +297,97 @@ class PublicEnrollmentTests(TestCase):
 
         self.wallet.refresh_from_db()
         self.assertEqual(self.wallet.credits, 0)
+        self.assert_no_charges()
+
+
+    def test_no_active_owned_image_rejected(self):
+        self.asset.is_active = False
+        self.asset.save(update_fields=["is_active"])
+
+        PlatformMediaAsset.objects.create(
+            account=self.other,
+            image="test/other.webp",
+            sha256="b" * 64,
+            is_active=True,
+        )
+
+        with self.assertRaises(ValidationError) as error:
+            self.enroll()
+
+        self.assertEqual(error.exception.code, "public_media_required")
+        self.assertFalse(AutoPostConfiguration.objects.exists())
+        self.assert_no_charges()
+
+    def test_resume_requires_active_image(self):
+        config = self.enroll()
+        pause_public_autopost(account_id=self.account.pk)
+
+        self.asset.is_active = False
+        self.asset.save(update_fields=["is_active"])
+
+        with self.assertRaises(ValidationError):
+            self.enroll()
+
+        config.refresh_from_db()
+        self.assertFalse(config.enabled)
+        self.assertIsNone(config.pay_per_post_authorized_at)
+        self.assert_no_charges()
+
+    def test_enabled_customer_can_save_without_active_media(self):
+        config = self.enroll()
+        authorization = config.pay_per_post_authorized_at
+
+        self.asset.is_active = False
+        self.asset.save(update_fields=["is_active"])
+
+        updated = self.enroll()
+        self.assertTrue(updated.enabled)
+        self.assertEqual(updated.pay_per_post_authorized_at, authorization)
+        self.assert_no_charges()
+
+    def test_existing_larger_pool_is_not_silently_truncated(self):
+        config = self.enroll()
+        original = self.tags + ["Extra"]
+
+        config.approved_hashtags = original
+        config.save(update_fields=["approved_hashtags"])
+
+        with self.assertRaises(ValidationError):
+            self.enroll(approved_hashtags=original)
+
+        config.refresh_from_db()
+        self.assertTrue(config.enabled)
+        self.assertEqual(config.approved_hashtags, original)
+        self.assert_no_charges()
+
+
+    def test_active_asset_with_empty_image_rejected(self):
+        self.asset.image = ""
+        self.asset.save(update_fields=["image"])
+
+        with self.assertRaises(ValidationError) as error:
+            self.enroll()
+
+        self.assertEqual(error.exception.code, "public_media_required")
+        self.assertFalse(AutoPostConfiguration.objects.exists())
+        self.assert_no_charges()
+
+    def test_missing_authorization_requires_active_media(self):
+        config = self.enroll()
+        config.pay_per_post_authorized_at = None
+        config.save(update_fields=["pay_per_post_authorized_at"])
+
+        self.asset.is_active = False
+        self.asset.save(update_fields=["is_active"])
+
+        next_check = config.public_next_check_at
+
+        with self.assertRaises(ValidationError):
+            self.enroll()
+
+        config.refresh_from_db()
+        self.assertTrue(config.enabled)
+        self.assertIsNone(config.pay_per_post_authorized_at)
+        self.assertEqual(config.public_next_check_at, next_check)
+        self.assertEqual(AutoPostPublication.objects.count(), 0)
         self.assert_no_charges()
