@@ -7801,6 +7801,51 @@ class FounderSuiVerifyViewTests(TestCase):
         self._r5_01_fresh_quote()
         return "/sui/"
 
+    def test_r51_uppercase_official_sui_preserves_bookmarks(self):
+        from django.contrib.auth import get_user_model
+        from urllib.parse import urlencode
+
+        self._r51_official_profile()
+
+        updated = get_user_model().objects.filter(
+            username="sui"
+        ).update(username="SUI")
+        self.assertEqual(updated, 1)
+
+        for alias in ("/sui/", "/SuI/"):
+            for value in (str(self.intent.pk), "", "invalid"):
+                with self.subTest(alias=alias, value=value):
+                    params = {
+                        "vending_item": self.item.pk,
+                        "sui_payment_intent": value,
+                        "lang": "en",
+                    }
+
+                    response = self.client.get(alias, params)
+
+                    self.assertEqual(response.status_code, 301)
+                    self.assertEqual(
+                        response["Location"],
+                        "/SUI/?" + urlencode(params),
+                    )
+
+                    page = self.client.get(response["Location"])
+                    self.assertEqual(page.status_code, 200)
+
+                    if value == str(self.intent.pk):
+                        self.assertContains(
+                            page, 'id="founder-sui-wallet-pay"'
+                        )
+                    else:
+                        self.assertNotContains(
+                            page, 'id="founder-sui-wallet-pay"'
+                        )
+                        self.assertNotContains(
+                            page, 'id="founder-sui-recovery-form"'
+                        )
+
+            self.assertEqual(self.client.post(alias).status_code, 405)
+
     def test_r51_profile_active_quote_and_single_wallet_bridge(self):
         route = self._r51_official_profile()
         page = self.client.get(route, {
