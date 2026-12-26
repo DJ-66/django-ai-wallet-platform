@@ -5533,6 +5533,30 @@ def public_profile(request, username):
 
             return HttpResponsePermanentRedirect(target)
 
+    elif (
+        profile_user.username.lower() == "sui"
+        and UserProfile.objects.filter(
+            user=profile_user, is_platform_account=True
+        ).exists()
+    ):
+        from django.http import (
+            HttpResponseNotAllowed,
+            HttpResponsePermanentRedirect,
+        )
+
+        if request.method not in ("GET", "HEAD"):
+            return HttpResponseNotAllowed(["GET", "HEAD"])
+
+        target = reverse(
+            "public_profile_root",
+            kwargs={"username": profile_user.username},
+        )
+        if request.path != target:
+            query_string = request.META.get("QUERY_STRING", "")
+            if query_string:
+                target += "?" + query_string
+            return HttpResponsePermanentRedirect(target)
+
     elif request.resolver_match and request.resolver_match.url_name == "public_profile":
         return redirect(
             "public_profile_root",
