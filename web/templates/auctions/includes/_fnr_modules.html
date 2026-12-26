@@ -1,0 +1,65 @@
+{% load i18n %}
+{% if fnr_modules %}
+<section id="fnr-modules" aria-labelledby="fnr-modules-title">
+    <h2 id="fnr-modules-title">💵🏭 FANZ Node Runner (FNR)</h2>
+    <div class="fab-grid">
+    {% for module in fnr_modules %}
+        <article class="fab-card">
+            {% if module == "coin" %}
+                <div class="fab-icon">🧁</div>
+                <h3>{% if language == "es" %}$20 Altcoin/Meme Coin SUI personalizada{% elif language == "pt" %}$20 Altcoin/Meme Coin SUI personalizada{% else %}$20 Custom SUI Alt/Meme Coin{% endif %}</h3>
+                
+            {% elif module == "autopost" %}
+                <div class="fab-icon">🤖</div>
+                <h3>AutoPoster</h3>
+            {% elif module == "addons" %}
+                <div class="fab-icon">🧩</div>
+                <h3>{% if language == "es" %}Tienda de Complementos{% elif language == "pt" %}Loja de Complementos{% else %}Addons Store{% endif %}</h3>
+            {% elif module == "hosts" %}
+                <div class="fab-icon">💬</div>
+                <h3>@hosts</h3>
+            {% endif %}
+
+            <span class="fab-status">
+                {% if module == "autopost" %}
+                    {% if language == "es" %}Integración FNR prevista{% elif language == "pt" %}Integração FNR planejada{% else %}FNR integration planned{% endif %}
+                {% else %}
+                    {% if language == "es" %}Próximamente{% elif language == "pt" %}Em breve{% else %}Coming Soon{% endif %}
+                {% endif %}
+            </span>
+
+            <div class="fab-node-split">
+                <div>
+                    <small>{% if language == "es" %}Operador del nodo{% elif language == "pt" %}Operador do nó{% else %}Node Operator{% endif %}</small>
+                    <strong>{% if module == "coin" %}$10{% else %}50%{% endif %}</strong>
+                </div>
+                <div>
+                    <small>FANZ</small>
+                    <strong>{% if module == "coin" %}$10{% else %}50%{% endif %}</strong>
+                </div>
+            </div>
+
+            {% if language == "es" %}
+                <p>Reparto 50/50 previsto en ventas iniciales elegibles verificadas atribuidas a un nodo inscrito, antes de costos y ajustes, no a monedas gratuitas. Las comisiones y los pagos FNR aún no están habilitados.</p>
+            {% elif language == "pt" %}
+                <p>Divisão 50/50 planejada em vendas iniciais elegíveis verificadas atribuídas a um nó inscrito, antes de custos e ajustes, não para moedas gratuitas. As comissões e os pagamentos FNR ainda não estão habilitados.</p>
+            {% else %}
+                <p>Planned 50/50 split on verified eligible initial sales attributed to an enrolled node, before costs and adjustments, not free matching coins. FNR commissions and payouts are not yet enabled.</p>
+            {% endif %}
+
+            {% if module == "autopost" %}
+                <small>{% if language == "es" %}No modifica las recompensas por referidos existentes.{% elif language == "pt" %}Não altera as recompensas por indicações existentes.{% else %}Existing referral rewards are unchanged.{% endif %}</small>
+            {% endif %}
+
+            {% if fnr_url %}
+                <a class="fab-button" href="{{ fnr_url }}?lang={{ language|urlencode }}#fnr-program">{% if language == "es" %}Programa FNR{% elif language == "pt" %}Programa FNR{% else %}FNR Program{% endif %}</a>
+            {% endif %}
+
+            {% if module == "coin" %}
+                <a class="fab-secondary" href="{% url 'public_profile_root' username='sui' %}#coin-rebrands">{% trans "Coin Bakery" %} · {% trans "Coin Rebrands" %}</a>
+            {% endif %}
+        </article>
+    {% endfor %}
+    </div>
+</section>
+{% endif %}

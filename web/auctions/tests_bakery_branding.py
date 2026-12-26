@@ -103,11 +103,19 @@ class BakeryStorefrontBrandingTests(TestCase):
                     reverse("public_profile_root", kwargs={"username": account.username}),
                     {"lang": lang},
                 )
-                self.assertContains(response, reverse("sui_coin_bakery"))
                 self.assertTemplateUsed(response, "auctions/public_profile.html")
-                self.assertContains(response, "FANZ Node Runner (FNR)")
-                self.assertContains(response, "50/50")
-                self.assertContains(response, copy)
+                self.assertContains(response, 'id="coin-rebrands"')
+                self.assertContains(response, 'id="vending-mode"')
+                self.assertNotContains(response, "FANZ Node Runner (FNR)")
+                ai, _ = User.objects.get_or_create(username="ai")
+                ai_profile, _ = UserProfile.objects.get_or_create(user=ai)
+                ai_profile.is_platform_account = True
+                ai_profile.save(update_fields=["is_platform_account"])
+                dashboard = self.client.get(reverse("ai_home"), {"lang": lang})
+                self.assertContains(dashboard, "FANZ Node Runner (FNR)")
+                self.assertContains(dashboard, "50/50")
+                self.assertContains(dashboard, copy)
+                self.assertContains(dashboard, "/sui/#coin-rebrands")
 
     def test_coin_intent_routes_to_sui_bakery(self):
         for query in ("coin bakery", "coin rebrands", "sui coin bakery"):
@@ -217,7 +225,7 @@ class BakeryMarketingPresentationTests(SimpleTestCase):
         from django.template.loader import get_template
 
         source = get_template(
-            "auctions/founder_tienda.html"
+            "auctions/includes/_founder_bakery_styles.html"
         ).template.source
 
         for suffix in (

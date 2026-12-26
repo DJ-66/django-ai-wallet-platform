@@ -1,0 +1,13 @@
+{% load i18n %}
+  {% if request.user.is_authenticated %}
+    {% include "auctions/includes/_founder_vending_checkout.html" %}
+    {% include "auctions/includes/_sui_coin_rebrands.html" %}
+    {% include "auctions/includes/_founder_vending_scripts.html" %}
+  {% else %}
+    {% url 'account_login' as login_url %}
+    <section class="founder-bakery-card" id="coin-rebrands">
+      <h2>{% trans "Coin Rebrands" %}</h2>
+      <p>{% trans "Give your Founder coin a new look. Genesis branding is included with vending; every later on-chain image change is a $5 rebrand." %}</p>
+      <a class="founder-bakery-button" href="{{ login_url }}?next={{ bakery_login_next|urlencode }}">{% trans "Login" %}</a>
+    </section>
+  {% endif %}

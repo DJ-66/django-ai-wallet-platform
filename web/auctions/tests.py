@@ -7788,6 +7788,123 @@ class FounderSuiVerifyViewTests(TestCase):
             data,
         )
 
+    def _r51_official_profile(self):
+        from django.contrib.auth import get_user_model
+        from .models import UserProfile
+
+        account, _ = get_user_model().objects.get_or_create(username="sui")
+        profile, _ = UserProfile.objects.get_or_create(user=account)
+        profile.is_platform_account = True
+        profile.save(update_fields=["is_platform_account"])
+        self.item.checkout_origin = "sui"
+        self.item.save(update_fields=["checkout_origin"])
+        self._r5_01_fresh_quote()
+        return "/sui/"
+
+    def test_r51_profile_active_quote_and_single_wallet_bridge(self):
+        route = self._r51_official_profile()
+        page = self.client.get(route, {
+            "vending_item": self.item.pk,
+            "sui_payment_intent": self.intent.pk,
+        })
+        self.assertContains(page, 'id="founder-sui-wallet-pay"', count=1)
+        self.assertContains(page, 'id="coin-rebrands"', count=1)
+        self.assertContains(page, "js/fanz-sui-wallet.js?v=8", count=1)
+        self.assertContains(page, self.recipient)
+        self.assertEqual(self._r5_final_preflight().status_code, 200)
+
+    def test_r51_profile_invalid_and_empty_bookmarks(self):
+        route = self._r51_official_profile()
+        for value in ("", "invalid"):
+            page = self.client.get(route, {
+                "vending_item": self.item.pk,
+                "sui_payment_intent": value,
+            })
+            self.assertEqual(page.status_code, 200)
+            self.assertIsNone(page.context["sui_checkout"])
+            self.assertFalse(page.context["vending_buy_allowed"])
+            self.assertNotContains(page, 'id="founder-sui-wallet-pay"')
+            self.assertNotContains(page, 'id="founder-sui-recovery-form"')
+            self.assertNotContains(page, self.recipient)
+
+    def test_r51_profile_mismatched_bookmark(self):
+        route = self._r51_official_profile()
+        other = self._r5_final_unlinked_sui_item()
+        other.checkout_origin = "sui"
+        other.save(update_fields=["checkout_origin"])
+        page = self.client.get(route, {
+            "vending_item": other.pk,
+            "sui_payment_intent": self.intent.pk,
+        })
+        self.assertIsNone(page.context["sui_checkout"])
+        self.assertFalse(page.context["vending_buy_allowed"])
+        self.assertNotContains(page, 'id="founder-sui-wallet-pay"')
+        self.assertNotContains(page, 'id="founder-sui-recovery-form"')
+        self.assertNotContains(page, self.recipient)
+
+    def test_r51_profile_expired_quote_recovery_only(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        route = self._r51_official_profile()
+        metadata = dict(self.intent.metadata)
+        metadata["sui_quote_expires_at"] = (
+            timezone.now() - timedelta(minutes=1)
+        ).isoformat()
+        self.intent.metadata = metadata
+        self.intent.save(update_fields=["metadata"])
+        page = self.client.get(route, {
+            "vending_item": self.item.pk,
+            "sui_payment_intent": self.intent.pk,
+        })
+        self._r5_01_assert_recovery(page)
+
+    def test_r51_profile_tienda_redirect_preserves_empty_bookmark(self):
+        from urllib.parse import parse_qs, urlsplit
+        from django.urls import reverse
+
+        route = self._r51_official_profile()
+        self.item.checkout_origin = "tienda"
+        self.item.save(update_fields=["checkout_origin"])
+        page = self.client.get(route, {
+            "vending_item": self.item.pk,
+            "sui_payment_intent": "",
+        }, follow=True)
+        self.assertTrue(page.redirect_chain)
+        url = urlsplit(page.redirect_chain[0][0])
+        self.assertEqual(url.path, reverse("founder_tienda"))
+        self.assertEqual(parse_qs(url.query, keep_blank_values=True)
+                         ["sui_payment_intent"], [""])
+        self.assertNotContains(page, 'id="founder-sui-wallet-pay"')
+
+    def test_r51_profile_guest_privacy_and_read_only(self):
+        route = self._r51_official_profile()
+        self.client.logout()
+        page = self.client.get(route, {
+            "vending_item": self.item.pk,
+            "sui_payment_intent": self.intent.pk,
+        })
+        self.assertContains(page, 'id="coin-rebrands"')
+        self.assertNotContains(page, self.recipient)
+        self.assertNotContains(page, 'id="founder-sui-wallet-pay"')
+        self.assertNotContains(page, 'name="sui_recipient_address"')
+        self.assertEqual(self.client.post(route).status_code, 405)
+
+    def test_r51_profile_foreign_payment_hidden(self):
+        from django.contrib.auth import get_user_model
+
+        route = self._r51_official_profile()
+        other = get_user_model().objects.create_user(username="r51-foreign")
+        self.client.force_login(other)
+        page = self.client.get(route, {
+            "vending_item": self.item.pk,
+            "sui_payment_intent": self.intent.pk,
+        })
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, self.recipient)
+        self.assertNotContains(page, 'id="founder-sui-wallet-pay"')
+        self.assertNotContains(page, 'id="founder-sui-recovery-form"')
+
     def test_r5_final_preflight_active_quote(self):
         self._r5_01_fresh_quote()
 
