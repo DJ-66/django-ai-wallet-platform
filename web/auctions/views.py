@@ -4173,13 +4173,7 @@ def _founder_checkout_url(request, item=None, *, coin=False, **params):
     return url
 
 
-def sui_coin_bakery(request):
-    # This is a separate product page under the @SUI profile namespace.
-    # Do not reveal personal checkout state to unauthenticated visitors.
-    from django.http import HttpResponseNotAllowed
-
-    if request.method not in ("GET", "HEAD"):
-        return HttpResponseNotAllowed(["GET", "HEAD"])
+def _sui_coin_bakery_context(request, *, profile_url=None):
     context = {"coin_checkout": True}
     if request.user.is_authenticated:
         checkout = _founder_vending_context(request)
@@ -4190,13 +4184,13 @@ def sui_coin_bakery(request):
                 params["sui_payment_intent"] = request.GET["sui_payment_intent"]
             elif checkout["sui_checkout"]:
                 params["sui_payment_intent"] = checkout["sui_checkout"]["payment_intent_id"]
-            return redirect(_founder_checkout_url(request, item, **params))
+            return None, redirect(_founder_checkout_url(request, item, **params))
         context.update(checkout)
         context.update(_founder_rebrand_context(request))
     else:
         from urllib.parse import urlencode
 
-        checkout_url = reverse("sui_coin_bakery")
+        checkout_url = profile_url or reverse("sui_coin_bakery")
         for key in (
             "rebrand_sui_payment_intent", "rebrand_payment_intent"
         ):
@@ -4209,6 +4203,17 @@ def sui_coin_bakery(request):
 
         context["bakery_login_next"] = checkout_url
 
+    return context, None
+
+
+def sui_coin_bakery(request):
+    from django.http import HttpResponseNotAllowed
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+    context, redirect_response = _sui_coin_bakery_context(request)
+    if redirect_response is not None:
+        return redirect_response
     return render(request, "auctions/sui_coin_bakery.html", context)
 
 
@@ -5469,9 +5474,48 @@ def sunsetcam_status(request):
     )
 
 
+def _fnr_program_url():
+    accounts = list(
+        User.objects.filter(username__iexact="fnr")
+        .values_list("username", flat=True)[:2]
+    )
+    if accounts:
+        if len(accounts) == 1 and UserProfile.objects.filter(
+            user__username=accounts[0], is_platform_account=True
+        ).exists():
+            return reverse("public_profile_root", kwargs={"username": accounts[0]})
+        return None
+    if FounderAccount.objects.filter(handle__iexact="fnr").exists():
+        return None
+    return reverse("public_profile_root", kwargs={"username": "FNR"})
+
+
 def public_profile(request, username):
     from .models import PaymentIntent, VendingProduct
     from .profile_feed import build_profile_feed
+    if username.lower() == "fnr" and not User.objects.filter(
+        username__iexact="fnr"
+    ).exists():
+        program_url = _fnr_program_url()
+        if program_url:
+            from django.http import HttpResponseNotAllowed
+            if request.method not in ("GET", "HEAD"):
+                return HttpResponseNotAllowed(["GET", "HEAD"])
+            if request.path != program_url:
+                query = request.META.get("QUERY_STRING", "")
+                return redirect(
+                    program_url + ("?" + query if query else ""),
+                    permanent=True,
+                )
+            language = str(request.GET.get(
+                "lang", getattr(request, "LANGUAGE_CODE", "en")
+            )).lower().split("-")[0]
+            if language not in ("en", "es", "pt"):
+                language = "en"
+            return render(request, "auctions/fnr_program.html", {
+                "language": language,
+            })
+
     profile_user = get_object_or_404(
         User,
         username__iexact=username
@@ -5507,6 +5551,34 @@ def public_profile(request, username):
     )
 
     profile, _ = UserProfile.objects.get_or_create(user=profile_user)
+
+    fnr_context = {}
+    if profile.is_platform_account:
+        if profile_user.username.lower() == "ai":
+            fnr_context = {
+                "fnr_modules": ("coin", "autopost", "addons", "hosts"),
+                "fnr_url": _fnr_program_url(),
+            }
+        elif profile_user.username.lower() == "fnr":
+            fnr_context["fnr_program"] = True
+
+    bakery_context = {}
+    if profile_user.username.lower() == "sui" and profile.is_platform_account:
+        from django.http import HttpResponseNotAllowed
+
+        if request.method not in ("GET", "HEAD"):
+            return HttpResponseNotAllowed(["GET", "HEAD"])
+
+        bakery_context, bakery_redirect = _sui_coin_bakery_context(
+            request,
+            profile_url=reverse(
+                "public_profile_root",
+                kwargs={"username": profile_user.username},
+            ),
+        )
+        if bakery_redirect is not None:
+            return bakery_redirect
+        bakery_context["bakery_profile"] = True
 
     official_account_roles = {
         "tos": "informational",
@@ -6108,6 +6180,8 @@ def public_profile(request, username):
                 credit_storefront_packages,
             "credit_sui_checkout":
                 credit_sui_checkout,
+            **bakery_context,
+            **fnr_context,
         }
     )
 

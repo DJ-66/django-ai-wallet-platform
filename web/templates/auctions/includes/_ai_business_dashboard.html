@@ -106,7 +106,10 @@
     {% endif %}</p>
     <span class="fab-status">{% if language == "es" %}Próximamente{% elif language == "pt" %}Em Breve{% else %}Coming Soon{% endif %}</span>
 </article>
+
+
 </div>
+{% include "auctions/includes/_fnr_modules.html" %}
 </section>
 
 <style>
@@ -163,6 +166,23 @@
 #fanz-ai-business .fab-secondary {
     color: #d4baff;
     font-weight: 600;
+}
+#fanz-ai-business .fab-node-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+#fanz-ai-business .fab-node-split > div {
+    display: flex;
+    flex-direction: column;
+    background: #282044;
+    padding: 10px;
+    border-radius: 9px;
+}
+#fanz-ai-business .fab-node-split strong {
+    color: #86efac;
+    font-size: 1.25rem;
 }
 #fanz-ai-business .fab-free {
     color: #86efac;

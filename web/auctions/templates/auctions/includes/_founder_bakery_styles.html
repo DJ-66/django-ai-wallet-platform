@@ -1,0 +1,982 @@
+<style>
+  .founder-tienda {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 28px 14px 72px;
+  }
+
+  .founder-hero {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 22px;
+    padding: 34px 38px;
+    margin-bottom: 38px;
+    background:
+      radial-gradient(circle at 78% 35%, rgba(168, 85, 247, 0.18), transparent 24%),
+      radial-gradient(circle at 92% 75%, rgba(124, 58, 237, 0.14), transparent 28%),
+      linear-gradient(135deg, #0b1120 0%, #111827 55%, #0a0f1d 100%);
+    box-shadow:
+      0 22px 60px rgba(0, 0, 0, 0.20),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  .founder-hero h1 {
+    margin: 0 0 12px;
+    font-size: clamp(2.25rem, 4.6vw, 3.6rem);
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    color: #f8fafc;
+  }
+
+  .founder-hero h1::first-line {
+    color: #f8fafc;
+  }
+
+
+  #coin-rebrands .founder-rebrand-step strong {
+    color: #f8fafc;
+  }
+
+  #coin-rebrands .founder-rebrand-step .founder-vending-note {
+    color: #cbd5e1;
+  }
+
+
+  .founder-bakery-card {
+    background: #ffffff;
+    border: 1px solid rgba(124, 58, 237, 0.18);
+    border-radius: 20px;
+    padding: 22px 24px;
+    box-shadow:
+      0 12px 32px rgba(76, 29, 149, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    color: #111827;
+  }
+
+  .founder-bakery-card h2,
+  .founder-bakery-card h3,
+  .founder-bakery-card strong {
+    color: #111827;
+  }
+
+  .founder-bakery-card p,
+  .founder-bakery-card .founder-vending-note {
+    color: #64748b;
+  }
+
+  .founder-bakery-eyebrow {
+    color: #7c3aed;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    margin-bottom: 4px;
+  }
+
+  .founder-bakery-title {
+    margin: 0;
+    color: #111827;
+    font-size: clamp(1.55rem, 3vw, 2.1rem);
+    line-height: 1.05;
+  }
+
+  .founder-bakery-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .founder-bakery-copy {
+    margin: 8px 0 0;
+    max-width: 720px;
+    line-height: 1.55;
+  }
+
+  .founder-bakery-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(124, 58, 237, 0.22);
+    background: #7c3aed;
+    color: #ffffff !important;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .founder-bakery-button:hover {
+    filter: brightness(1.05);
+  }
+
+  @media (max-width: 640px) {
+    .founder-bakery-card {
+      padding: 20px 18px;
+    }
+
+    .founder-bakery-button {
+      width: 100%;
+    }
+  }
+
+  .founder-hero p {
+    max-width: 720px;
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 1.05rem;
+    line-height: 1.6;
+  }
+
+  /* WP04.5: FANZ Bakery marketing presentation. */
+  .founder-marketing {
+    max-width: 720px;
+    overflow-wrap: anywhere;
+  }
+
+  .founder-hero .founder-marketing-premium {
+    color: #fbbf24;
+    font-size: clamp(1.2rem, 2.6vw, 1.65rem);
+    font-weight: 800;
+  }
+
+  .founder-hero .founder-marketing-properties {
+    color: #f8fafc;
+    font-weight: 600;
+  }
+
+  .founder-hero .founder-marketing-price {
+    color: #fbbf24;
+    font-weight: 800;
+  }
+
+  .founder-hero .founder-marketing-action {
+    margin-top: 12px;
+    color: #4ade80;
+    font-weight: 800;
+  }
+
+  .founder-hero .founder-marketing-deed {
+    margin-top: 4px;
+    color: #cbd5e1;
+    font-weight: 600;
+  }
+
+  .founder-wallet {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+    padding: 10px 15px;
+    border-radius: 999px;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.26);
+  }
+
+  .founder-wallet strong {
+    color: #fbbf24;
+  }
+
+  .founder-district {
+    margin-bottom: 48px;
+  }
+
+  .founder-district-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+
+  .founder-district-header h2 {
+    margin: 0 0 6px;
+    font-size: 1.75rem;
+    line-height: 1.1;
+    color: #f8fafc;
+  }
+
+  .founder-district-header p {
+    margin: 0;
+    max-width: 760px;
+    color: #cbd5e1;
+    line-height: 1.5;
+  }
+
+  .founder-district-count {
+    flex: 0 0 auto;
+    font-weight: 800;
+    font-size: 0.95rem;
+  }
+
+  .founder-district:nth-of-type(1) .founder-district-count {
+    color: #fbbf24;
+  }
+
+  .founder-district:nth-of-type(2) .founder-district-count {
+    color: #a855f7;
+  }
+
+  .founder-district:nth-of-type(3) .founder-district-count {
+    color: #84cc16;
+  }
+
+  .founder-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .founder-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 250px;
+    padding: 18px;
+    border-radius: 14px;
+    background:
+      linear-gradient(180deg, rgba(17, 24, 39, 0.98), rgba(9, 14, 25, 0.98));
+    border: 1px solid rgba(148, 163, 184, 0.30);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.025),
+      0 12px 28px rgba(0, 0, 0, 0.12);
+    transition:
+      transform 160ms ease,
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .founder-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 38px rgba(0, 0, 0, 0.18);
+  }
+
+  .founder-card--premium {
+    border-top: 3px solid #f59e0b;
+  }
+
+  .founder-card--premium:hover {
+    border-color: rgba(245, 158, 11, 0.75);
+  }
+
+  .founder-card--blind {
+    border-top: 3px solid #9333ea;
+  }
+
+  .founder-card--blind:hover {
+    border-color: rgba(147, 51, 234, 0.78);
+  }
+
+  .founder-card--wasteland {
+    border-top: 3px solid #65a30d;
+  }
+
+  .founder-card--wasteland:hover {
+    border-color: rgba(101, 163, 13, 0.78);
+  }
+
+  .founder-badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 5px 10px;
+    margin-bottom: 17px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .founder-card--premium .founder-badge {
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.30);
+    background: rgba(245, 158, 11, 0.11);
+  }
+
+  .founder-card--blind .founder-badge {
+    color: #c084fc;
+    border: 1px solid rgba(168, 85, 247, 0.30);
+    background: rgba(147, 51, 234, 0.13);
+  }
+
+  .founder-card--wasteland .founder-badge {
+    color: #84cc16;
+    border: 1px solid rgba(101, 163, 13, 0.34);
+    background: rgba(101, 163, 13, 0.13);
+  }
+
+  .founder-handle {
+    margin: 0;
+    color: #f8fafc;
+    font-size: 1.85rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  .founder-property-meta {
+    margin-top: 9px;
+    color: #94a3b8;
+    font-size: 0.82rem;
+  }
+
+  .founder-price {
+    margin: 22px 0 5px;
+    font-size: 1.2rem;
+    font-weight: 900;
+  }
+
+  .founder-card--premium .founder-price {
+    color: #fbbf24;
+  }
+
+  .founder-card--blind .founder-price {
+    color: #c084fc;
+  }
+
+  .founder-card--wasteland .founder-price {
+    color: #84cc16;
+  }
+
+  .founder-subtext {
+    margin: 0 0 17px;
+    color: #aeb8c7;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+
+  .wasteland-tagline {
+    font-style: italic;
+  }
+
+  .founder-actions {
+    margin-top: auto;
+  }
+
+  .founder-button {
+    width: 100%;
+    min-height: 42px;
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 13px;
+    font-size: 0.92rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition:
+      transform 130ms ease,
+      filter 130ms ease;
+  }
+
+  .founder-button:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
+  .founder-button--premium {
+    color: #111827;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  }
+
+  .founder-button--blind {
+    color: #ffffff;
+    background: linear-gradient(135deg, #a855f7, #7c3aed);
+  }
+
+  .founder-button--wasteland {
+    color: #f8fafc;
+    background: linear-gradient(135deg, #65a30d, #4d7c0f);
+  }
+
+  .founder-bid-form label {
+    display: block;
+    margin-bottom: 7px;
+    color: #cbd5e1;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .founder-bid-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .founder-bid-row input {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: #f8fafc;
+    background: #0b1220;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+  }
+
+  .founder-bid-row input:focus {
+    outline: none;
+    border-color: #a855f7;
+    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.13);
+  }
+
+  .founder-empty {
+    grid-column: 1 / -1;
+    padding: 28px;
+    color: #94a3b8;
+    text-align: center;
+    border-radius: 14px;
+    border: 1px dashed rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.40);
+  }
+
+
+  @media (max-width: 1100px) {
+    .founder-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 820px) {
+    .founder-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .founder-hero {
+      padding: 28px 24px;
+    }
+  }
+
+  @media (max-width: 620px) {
+    .founder-tienda {
+      padding: 20px 2px 64px;
+    }
+
+    .founder-hero {
+      padding: 24px 18px;
+    }
+
+    .founder-district-header {
+      display: block;
+    }
+
+    .founder-district-count {
+      display: block;
+      margin-top: 8px;
+    }
+
+    .founder-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+.founder-district-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+
+  margin-bottom: 18px;
+  padding: 18px 20px;
+
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(15, 23, 42, 0.98),
+      rgba(10, 15, 29, 0.96)
+    );
+
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.founder-district-header h2 {
+  margin: 0 0 6px;
+  color: #f8fafc;
+}
+
+.founder-district-header p {
+  margin: 0;
+  color: #cbd5e1;
+}
+
+.founder-district-count {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.05);
+}
+.founder-district--premium .founder-district-header {
+  border-top: 3px solid #f59e0b;
+}
+
+.founder-district--premium .founder-district-count {
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.09);
+}
+
+
+.founder-district--blind .founder-district-header {
+  border-top: 3px solid #9333ea;
+}
+
+.founder-district--blind .founder-district-count {
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.28);
+  background: rgba(147, 51, 234, 0.10);
+}
+
+
+.founder-district--wasteland .founder-district-header {
+  border-top: 3px solid #65a30d;
+}
+
+.founder-district--wasteland .founder-district-count {
+  color: #84cc16;
+  border: 1px solid rgba(101, 163, 13, 0.30);
+  background: rgba(101, 163, 13, 0.10);
+}
+
+@media (max-width: 620px) {
+  .founder-district-header {
+    display: block;
+    padding: 16px;
+  }
+
+  .founder-district-count {
+    display: inline-flex;
+    margin-top: 10px;
+  }
+}
+
+.founder-high-bidder {
+  margin: 10px 0 12px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.10);
+  border: 1px solid rgba(245, 158, 11, 0.30);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.founder-high-bidder span {
+  display: block;
+  margin-top: 3px;
+  color: #cbd5e1;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.founder-card--premium .founder-actions,
+.founder-card--wasteland .founder-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.founder-button--premium,
+.founder-button--wasteland {
+  width: auto;
+  min-width: 150px;
+  padding-left: 22px;
+  padding-right: 22px;
+}
+
+.founder-card--premium .founder-actions,
+.founder-card--wasteland .founder-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.founder-button--premium,
+.founder-button--wasteland {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+
+  width: auto !important;
+  min-width: 150px;
+  min-height: 0;
+
+  padding: 9px 22px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.founder-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 10px;
+  font-size: 0.85rem;
+}
+
+.founder-card-links a {
+  text-decoration: none;
+  font-weight: 700;
+}
+.founder-card .founder-handle a,
+.founder-card .founder-handle a:visited,
+.founder-card .founder-handle a:hover,
+.founder-card .founder-card-links a,
+.founder-card .founder-card-links a:visited,
+.founder-card .founder-card-links a:hover {
+  color: #ffffff;
+}
+
+.founder-card--p2p {
+  background: rgba(30, 41, 59, .96);
+  border: 1px solid rgba(34, 211, 238, .38);
+}
+
+.founder-card--p2p .founder-price {
+  color: #22d3ee;
+}
+
+/* P2P owner badge */
+.founder-card--p2p .founder-badge {
+  color: #22d3ee;
+  background: rgba(34, 211, 238, .08);
+  border: 1px solid rgba(34, 211, 238, .35);
+}
+
+/* P2P action */
+.founder-button--p2p {
+  width: auto;
+  min-height: 36px;
+  padding: 8px 14px;
+
+  display: inline-block !important;
+
+  background: rgba(8, 145, 178, .10);
+  border: 1px solid #22d3ee;
+
+  color: #67e8f9 !important;
+
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.founder-button--p2p:hover {
+  background: rgba(34, 211, 238, .18);
+  color: #ffffff !important;
+  border-color: #67e8f9;
+}
+
+.founder-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+
+.founder-pagination a {
+  text-decoration: none;
+  font-weight: 800;
+}
+
+.founder-pagination span {
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.founder-handle a,
+.founder-handle a:visited,
+.founder-handle a:hover,
+.founder-handle a:active {
+  color: #ffffff;
+  text-decoration: none !important;
+}
+.founder-handle a:hover {
+  opacity: 0.82;
+}
+
+
+  .founder-vending {
+    margin: 0 0 42px;
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid rgba(34, 211, 238, 0.30);
+    background:
+      linear-gradient(
+        135deg,
+        rgba(8, 47, 73, 0.42),
+        rgba(15, 23, 42, 0.96)
+      );
+    box-shadow:
+      0 18px 46px rgba(0, 0, 0, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  .founder-vending h2 {
+    margin: 0 0 8px;
+    color: #f8fafc;
+    font-size: 1.75rem;
+  }
+
+  .founder-vending-intro {
+    margin: 0 0 22px;
+    max-width: 820px;
+    color: #cbd5e1;
+    line-height: 1.55;
+  }
+
+  .founder-vending-grid {
+    display: grid;
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .founder-vending-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .founder-vending-field--wide {
+    grid-column: 1 / -1;
+  }
+
+  .founder-vending-field label {
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    font-weight: 800;
+  }
+
+  .founder-vending-field input,
+  .founder-vending-field select,
+  .founder-vending-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.34);
+    padding: 11px 12px;
+    color: #f8fafc;
+    background: #0b1220;
+  }
+
+  .founder-vending-field textarea {
+    min-height: 90px;
+    resize: vertical;
+  }
+
+  .founder-vending-field input:focus,
+  .founder-vending-field select:focus,
+  .founder-vending-field textarea:focus {
+    outline: none;
+    border-color: #22d3ee;
+    box-shadow:
+      0 0 0 2px rgba(34, 211, 238, 0.12);
+  }
+
+  .founder-vending-note {
+    color: #94a3b8;
+    font-size: 0.76rem;
+    line-height: 1.45;
+  }
+
+  .founder-vending-submit {
+    margin-top: 20px;
+  }
+
+  .founder-vending-submit button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 9px;
+    padding: 11px 22px;
+    color: #082f49;
+    background:
+      linear-gradient(135deg, #67e8f9, #22d3ee);
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .founder-vending-quote {
+    margin-top: 24px;
+    padding: 20px;
+    border-radius: 14px;
+    border: 1px solid rgba(34, 197, 94, 0.28);
+    background: rgba(20, 83, 45, 0.16);
+  }
+
+  .founder-vending-quote h3 {
+    margin: 0 0 14px;
+    color: #f8fafc;
+    font-size: 1.4rem;
+  }
+
+  .founder-vending-quote-grid {
+    display: grid;
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 10px 18px;
+  }
+
+  .founder-vending-quote-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    color: #cbd5e1;
+  }
+
+  .founder-vending-quote-row strong {
+    color: #f8fafc;
+  }
+
+  .founder-vending-gift {
+    grid-column: 1 / -1;
+    padding-top: 4px;
+  }
+
+  @media (max-width: 720px) {
+    .founder-vending-grid,
+    .founder-vending-quote-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+
+.founder-p2p-coin {
+  margin: 14px 0;
+  padding: 13px 14px;
+
+  border: 1px solid rgba(99, 102, 241, .22);
+  border-radius: 12px;
+
+  background: rgba(99, 102, 241, .06);
+}
+
+.founder-p2p-coin-label {
+  margin-bottom: 5px;
+
+  font-size: .76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+
+  color: #4f46e5;
+}
+
+.founder-p2p-coin-name {
+  font-weight: 700;
+  color: #111827;
+}
+
+.founder-p2p-coin-name span {
+  margin-left: 5px;
+
+  font-size: .78rem;
+  font-weight: 500;
+
+  color: #6b7280;
+}
+
+.founder-p2p-coin-meta {
+  margin-top: 4px;
+  font-size: .82rem;
+  color: #4b5563;
+}
+
+.founder-p2p-coin-included {
+  margin-top: 9px;
+
+  font-weight: 700;
+  color: #166534;
+}
+
+.founder-p2p-coin-note {
+  margin-top: 7px;
+
+  font-size: .78rem;
+  line-height: 1.45;
+
+  color: #6b7280;
+}
+
+
+/* P2P custom meme coin contrast on dark Tienda cards */
+.founder-card--p2p .founder-p2p-coin,
+.founder-card--p2p .founder-p2p-coin-label,
+.founder-card--p2p .founder-p2p-coin-name,
+.founder-card--p2p .founder-p2p-coin-name span,
+.founder-card--p2p .founder-p2p-coin-meta,
+.founder-card--p2p .founder-p2p-coin-included,
+.founder-card--p2p .founder-p2p-coin-note {
+    color: #ffffff;
+}
+
+.founder-card--p2p .founder-p2p-coin {
+    border-color: rgba(255, 255, 255, .22);
+    background: rgba(255, 255, 255, .08);
+}
+
+
+  .founder-bundle-card {
+    margin:18px 0 22px;
+    padding:20px;
+    border:1px solid rgba(124,58,237,.42);
+    border-radius:18px;
+    background:rgba(124,58,237,.08);
+    box-shadow:0 14px 36px rgba(15,23,42,.08);
+  }
+
+  .founder-bundle-eyebrow {
+    margin-bottom:14px;
+    font-size:.84rem;
+    font-weight:900;
+    letter-spacing:.08em;
+  }
+
+  .founder-bundle-grid {
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:12px;
+  }
+
+  .founder-bundle-item {
+    padding:14px;
+    border-radius:14px;
+    background:rgba(255,255,255,.48);
+  }
+
+  .founder-bundle-item strong,
+  .founder-bundle-item span {
+    display:block;
+  }
+
+  .founder-bundle-item strong {
+    margin-bottom:5px;
+  }
+
+  .founder-bundle-item span {
+    font-size:.9rem;
+    opacity:.76;
+  }
+
+  .founder-bundle-free {
+    margin:15px 0 0;
+    font-weight:800;
+  }
+
+  @media (max-width:720px) {
+    .founder-bundle-grid {
+      grid-template-columns:1fr;
+    }
+  }
+
+</style>

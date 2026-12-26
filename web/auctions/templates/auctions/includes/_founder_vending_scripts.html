@@ -463,7 +463,9 @@ document.addEventListener(
 </script>
 
 {% endif %}
+{% if not bakery_profile %}
 <script
   type="module"
   src="{% static 'js/fanz-sui-wallet.js' %}?v=8"
 ></script>
+{% endif %}
