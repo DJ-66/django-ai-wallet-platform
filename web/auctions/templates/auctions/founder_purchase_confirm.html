@@ -134,6 +134,10 @@
       @{{ listing.founder_account.handle }}
     </h1>
 
+    {% if protected_founder_checkout %}
+      <p class="founder-confirm-warning" role="alert">{{ protected_founder_notice }}</p>
+      <a href="{% url 'founder_tienda' %}" class="founder-confirm-cancel">{% trans "Cancel" %}</a>
+    {% else %}
     <p class="founder-confirm-copy">
       {% trans "You are about to purchase this Founder property from FANZ Treasury." %}
     </p>
@@ -300,9 +304,10 @@
     </div>
 
 
+    {% endif %}
     {% if is_p2p_checkout and sui_checkout %}
       <div class="founder-confirm-summary">
-
+        {% if not protected_founder_checkout %}
         <div class="founder-confirm-row">
           <span>{% trans "Network" %}</span>
           <strong>Sui Mainnet</strong>
@@ -367,6 +372,7 @@
           {% trans "Send the exact quoted amount to the FANZ Sui mainnet wallet, then paste the transaction digest below." %}
         </p>
 
+        {% endif %}
         <form
           method="post"
           action="{% url 'verify_founder_p2p_sui_payment' listing.id %}"
@@ -413,12 +419,14 @@
     {% endif %}
 
 
+    {% if not protected_founder_checkout %}
     <p class="founder-confirm-warning">
 
     {% blocktrans trimmed %}
     No credits are deducted until you press Confirm Purchase. Final price, ownership, listing status and wallet balance are validated again atomically before title transfers.
     {% endblocktrans %}
     </p>
+    {% endif %}
 
   </div>
 

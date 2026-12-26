@@ -119,6 +119,11 @@ urlpatterns = [
         name="founder_tienda",
     ),
     path(
+        "founder/tienda/sui/preflight/",
+        views.founder_sui_payment_preflight,
+        name="founder_sui_payment_preflight",
+    ),
+    path(
         "founder/tienda/sui/verify/",
         views.verify_founder_sui_payment,
         name="verify_founder_sui_payment",

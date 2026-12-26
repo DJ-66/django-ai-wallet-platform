@@ -329,17 +329,15 @@ def _search_destinations(query, limit):
         },
         {
             "id": "founder_tienda",
-            "title": "FANZ Bakery",
+            "title": "FANZ Tienda",
             "aliases": [
                 # FANZ / Founder terminology
                 "tienda",
                 "founder tienda",
                 "fanz bakery",
-                "coin bakery",
                 "bakery",
                 "find your name",
                 "find your @name",
-                "coin rebrands",
                 "founder store",
                 "founder shop",
                 "founder market",
@@ -395,6 +393,13 @@ def _search_destinations(query, limit):
                 "contas à venda",
 ],
             "url_name": "founder_tienda",
+            "subtitle_code": "founder_marketplace",
+        },
+        {
+            "id": "sui_coin_bakery",
+            "title": "Coin Bakery · @SUI",
+            "aliases": ["coin bakery", "coin rebrands", "sui coin bakery"],
+            "url_name": "sui_coin_bakery",
             "subtitle_code": "founder_marketplace",
         },
     ]
@@ -1245,7 +1250,7 @@ def search_fanz(
         groups["destinations"] = [
             row for row in groups["destinations"]
             if row["id"] in {
-                "events", "discovery", "founder_tienda", "ai",
+                "events", "discovery", "founder_tienda", "ai", "sui_coin_bakery",
             }
         ]
         groups["founder_accounts"] = []

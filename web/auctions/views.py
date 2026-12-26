@@ -33,8 +33,8 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.html import strip_tags
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from django.views.decorators.http import require_POST, require_http_methods
 from .fanz_search import search_fanz
 from businesses.services import (
     process_business_referral_activation,
@@ -122,6 +122,8 @@ from .founder_services import (
     cancel_founder_listing,
     create_founder_listing,
     get_authoritative_root,
+    is_protected_founder,
+    is_protected_founder_handle,
 )
 from .founder_cart_services import (
     FounderCartError,
@@ -1797,6 +1799,14 @@ def pay_user(request, wallet_code):
         
     })
 
+def _protected_founder_notice(request):
+    language = (getattr(request, "LANGUAGE_CODE", None) or "en").split("-")[0]
+    return {
+        "es": "Esta propiedad FANZ está protegida y no está a la venta. No envíes otro pago. Los pagos existentes requieren revisión por el equipo de soporte.",
+        "pt": "Esta propriedade FANZ está protegida e não está à venda. Não envie outro pagamento. Pagamentos existentes precisam de revisão pela equipe de suporte.",
+    }.get(language, "This FANZ property is protected and is not for sale. Do not send another payment. Existing payments require support review.")
+
+
 @login_required
 def confirm_founder_tienda_purchase(request, listing_id):
     listing = get_object_or_404(
@@ -1824,6 +1834,8 @@ def confirm_founder_tienda_purchase(request, listing_id):
         "auctions/founder_purchase_confirm.html",
         {
             "listing": listing,
+            "protected_founder_checkout": is_protected_founder(listing.founder_account),
+            "protected_founder_notice": _protected_founder_notice(request),
             "wallet": wallet,
             "price": price,
             "balance_after": balance_after,
@@ -1851,9 +1863,13 @@ def confirm_founder_p2p_purchase(
         ),
         pk=listing_id,
         listing_source=FounderListing.SOURCE_P2P,
-        status=FounderListing.STATUS_ACTIVE,
         sale_type=FounderListing.SALE_FIXED,
     )
+    if (
+        listing.status != FounderListing.STATUS_ACTIVE
+        and not is_protected_founder(listing.founder_account)
+    ):
+        raise Http404
 
     wallet, _ = BidWallet.objects.get_or_create(
         user=request.user
@@ -1953,6 +1969,8 @@ def confirm_founder_p2p_purchase(
         "auctions/founder_purchase_confirm.html",
         {
             "listing": listing,
+            "protected_founder_checkout": is_protected_founder(listing.founder_account),
+            "protected_founder_notice": _protected_founder_notice(request),
             "wallet": wallet,
             "price": price,
             "balance_after": balance_after,
@@ -2072,9 +2090,13 @@ def verify_founder_p2p_sui_payment(
         FounderListing,
         pk=listing_id,
         listing_source=FounderListing.SOURCE_P2P,
-        status=FounderListing.STATUS_ACTIVE,
         sale_type=FounderListing.SALE_FIXED,
     )
+    if (
+        listing.status != FounderListing.STATUS_ACTIVE
+        and not is_protected_founder(listing.founder_account)
+    ):
+        raise Http404
 
     payment_intent_id = (
         request.POST.get(
@@ -2141,7 +2163,9 @@ def verify_founder_p2p_sui_payment(
             )
         )
 
-    if settled_now:
+    if is_protected_founder(listing.founder_account):
+        messages.warning(request, _protected_founder_notice(request))
+    elif settled_now:
         messages.success(
             request,
             "SUI payment verified. "
@@ -2488,6 +2512,10 @@ def quote_founder_vending(request):
         or ""
     ).strip()
 
+    checkout_origin = (
+        request.POST.get("checkout_surface") or ""
+    ).strip().lower() or None
+
     try:
         budget_credits = int(budget_raw)
 
@@ -2497,6 +2525,7 @@ def quote_founder_vending(request):
             budget_credits=budget_credits,
             payment_method=payment_method,
             purchase_mode=purchase_mode,
+            checkout_origin=checkout_origin,
             sui_recipient_address=sui_recipient_address,
             gift_recipient_name=gift_recipient_name,
             gift_recipient_email=gift_recipient_email,
@@ -2509,7 +2538,7 @@ def quote_founder_vending(request):
             "Budget must be a whole number of FANZ credits.",
         )
 
-        return redirect("founder_tienda")
+        return redirect(_founder_checkout_url(request, coin=bool(sui_recipient_address)))
 
     except FounderCartError as exc:
         messages.error(
@@ -2517,7 +2546,7 @@ def quote_founder_vending(request):
             str(exc),
         )
 
-        return redirect("founder_tienda")
+        return redirect(_founder_checkout_url(request, coin=bool(sui_recipient_address)))
 
     item = result["item"]
 
@@ -2530,10 +2559,7 @@ def quote_founder_vending(request):
         ),
     )
 
-    return redirect(
-        f"{reverse('founder_tienda')}"
-        f"?vending_item={item.pk}"
-    )
+    return redirect(_founder_checkout_url(request, item, vending_item=item.pk))
 
 
 @login_required
@@ -2602,21 +2628,30 @@ def buy_founder_vending(request, item_id):
             from .founder_cart_services import (
                 create_external_founder_payment_intent,
             )
+            from .sui_quote_services import (
+                SuiPaymentQuoteError,
+                founder_vending_reservation_is_active,
+                freeze_founder_vending_sui_quote,
+            )
 
-            intent, _ = (
-                create_external_founder_payment_intent(
+            if item.payment_intent_id:
+                # Never create a replacement obligation.
+                intent = item.payment_intent
+            else:
+                if not founder_vending_reservation_is_active(item):
+                    raise FounderCartError(
+                        "Founder reservation is not awaiting payment."
+                    )
+
+                intent, _ = create_external_founder_payment_intent(
                     purchaser=request.user,
                     cart_item_id=item.pk,
                 )
-            )
-
-            from .sui_quote_services import (
-                SuiPaymentQuoteError,
-                freeze_founder_sui_quote,
-            )
 
             try:
-                intent, _ = freeze_founder_sui_quote(
+                intent, _ = freeze_founder_vending_sui_quote(
+                    purchaser=request.user,
+                    cart_item_id=item.pk,
                     payment_intent_id=intent.pk,
                 )
             except SuiPaymentQuoteError as exc:
@@ -2624,11 +2659,10 @@ def buy_founder_vending(request, item_id):
                     "Unable to prepare SUI checkout."
                 ) from exc
 
-            return redirect(
-                f"{reverse('founder_tienda')}"
-                f"?vending_item={item.pk}"
-                f"&sui_payment_intent={intent.pk}"
-            )
+            return redirect(_founder_checkout_url(
+                request, item, vending_item=item.pk,
+                sui_payment_intent=intent.pk,
+            ))
 
         else:
             raise FounderCartError(
@@ -2681,7 +2715,7 @@ def buy_founder_vending(request, item_id):
             str(exc),
         )
 
-    return redirect("founder_tienda")
+    return redirect(_founder_checkout_url(request, item))
 
 
 @login_required
@@ -2716,7 +2750,51 @@ def cancel_founder_vending(request, item_id):
             str(exc),
         )
 
-    return redirect("founder_tienda")
+    return redirect(_founder_checkout_url(request, item))
+
+
+@login_required
+@require_POST
+@csrf_protect
+def founder_sui_payment_preflight(request):
+    from .models import FounderCartItem, PaymentIntent
+    from .sui_quote_services import founder_vending_sui_checkout_state
+
+    def response(data, status=200):
+        result = JsonResponse(data, status=status)
+        result["Cache-Control"] = "no-store"
+        return result
+
+    try:
+        intent = PaymentIntent.objects.get(
+            pk=request.POST.get("payment_intent_id"),
+            user=request.user,
+            purpose="founder_purchase",
+            settlement_source=PaymentIntent.SETTLEMENT_SUI,
+        )
+        item = FounderCartItem.objects.select_related("cart").get(
+            pk=request.POST.get("vending_item"),
+            payment_intent=intent,
+            cart__purchaser=request.user,
+        )
+    except (
+        PaymentIntent.DoesNotExist,
+        FounderCartItem.DoesNotExist,
+        TypeError, ValueError, OverflowError,
+    ):
+        return response({"can_pay": False}, status=409)
+
+    state, details = founder_vending_sui_checkout_state(
+        item=item, intent=intent,
+    )
+    if state != "pay":
+        return response({"can_pay": False}, status=409)
+
+    return response({
+        "can_pay": True,
+        "recipient_address": details["recipient_address"],
+        "required_mist": str(details["required_mist"]),
+    })
 
 
 @login_required
@@ -2765,10 +2843,11 @@ def verify_founder_sui_payment(request):
             "SUI payment checkout was not found.",
         )
 
-        return redirect(
-            "founder_tienda"
-        )
+        return redirect(_founder_checkout_url(request))
 
+    item = FounderCartItem.objects.filter(
+        payment_intent=intent, cart__purchaser=request.user
+    ).first()
     metadata = intent.metadata or {}
 
     recipient_address = str(
@@ -2801,12 +2880,9 @@ def verify_founder_sui_payment(request):
             "or invalid.",
         )
 
-        return redirect(
-            (
-                f"{reverse('founder_tienda')}"
-                f"?sui_payment_intent={intent.pk}"
-            )
-        )
+        return redirect(_founder_checkout_url(
+            request, item, sui_payment_intent=intent.pk
+        ))
 
     try:
         intent, settled_now = (
@@ -2823,14 +2899,13 @@ def verify_founder_sui_payment(request):
             str(exc),
         )
 
-        return redirect(
-            (
-                f"{reverse('founder_tienda')}"
-                f"?sui_payment_intent={intent.pk}"
-            )
-        )
+        return redirect(_founder_checkout_url(
+            request, item, sui_payment_intent=intent.pk
+        ))
 
-    if settled_now:
+    if item is not None and is_protected_founder_handle(item.wanted_handle):
+        messages.warning(request, _protected_founder_notice(request))
+    elif settled_now:
         messages.success(
             request,
             "SUI payment verified. "
@@ -2842,9 +2917,7 @@ def verify_founder_sui_payment(request):
             "This SUI payment was already verified.",
         )
 
-    return redirect(
-        "founder_tienda"
-    )
+    return redirect(_founder_checkout_url(request, item))
 
 
 def _bakery_asset_for_user(
@@ -2914,7 +2987,7 @@ def start_founder_coin_rebrand_checkout(request):
             "Unsupported Coin Rebrand payment method.",
         )
         return redirect(
-            f"{reverse('founder_tienda')}#coin-rebrands"
+            f"{reverse('sui_coin_bakery')}#coin-rebrands"
         )
 
     try:
@@ -2985,7 +3058,7 @@ def start_founder_coin_rebrand_checkout(request):
             str(exc),
         )
         return redirect(
-            f"{reverse('founder_tienda')}#coin-rebrands"
+            f"{reverse('sui_coin_bakery')}#coin-rebrands"
         )
 
     if payment_method in {
@@ -2998,7 +3071,7 @@ def start_founder_coin_rebrand_checkout(request):
                 "BTCPay checkout link was not returned.",
             )
             return redirect(
-                f"{reverse('founder_tienda')}#coin-rebrands"
+                f"{reverse('sui_coin_bakery')}#coin-rebrands"
             )
 
         request.session[
@@ -3011,7 +3084,7 @@ def start_founder_coin_rebrand_checkout(request):
 
     return redirect(
         (
-            f"{reverse('founder_tienda')}"
+            f"{reverse('sui_coin_bakery')}"
             f"?rebrand_sui_payment_intent={intent.pk}"
             "#coin-rebrands"
         )
@@ -3023,6 +3096,11 @@ def start_founder_coin_rebrand_checkout(request):
 def verify_founder_coin_rebrand_sui_payment(
     request,
 ):
+    from django.db import transaction
+    from .coin_rebrand_services import (
+        CoinRebrandPaymentError,
+        record_coin_rebrand_sui_recovery_claim,
+    )
     from .models import PaymentIntent
     from .payment_services import (
         PaymentFulfillmentError,
@@ -3033,8 +3111,8 @@ def verify_founder_coin_rebrand_sui_payment(
         settle_sui_payment,
     )
 
-    payment_intent_id = request.POST.get(
-        "payment_intent_id"
+    payment_intent_id = _safe_rebrand_payment_id(
+        request.POST.get("payment_intent_id", "")
     )
 
     tx_digest = str(
@@ -3076,7 +3154,36 @@ def verify_founder_coin_rebrand_sui_payment(
             "SUI Coin Rebrand checkout was not found.",
         )
         return redirect(
-            f"{reverse('founder_tienda')}#coin-rebrands"
+            f"{reverse('sui_coin_bakery')}#coin-rebrands"
+        )
+
+    if request.POST.get("recovery_mode") == "manual":
+        try:
+            intent, created = record_coin_rebrand_sui_recovery_claim(
+                user=request.user,
+                payment_intent_id=intent.pk,
+                tx_digest=tx_digest,
+            )
+        except CoinRebrandPaymentError as exc:
+            messages.error(request, str(exc))
+        else:
+            if created:
+                messages.success(
+                    request,
+                    "Recovery claim recorded for manual review. "
+                    "Payment has not been verified.",
+                )
+            else:
+                messages.info(
+                    request,
+                    "This recovery claim is already recorded. "
+                    "Payment has not been verified.",
+                )
+
+        return redirect(
+            f"{reverse('sui_coin_bakery')}"
+            f"?rebrand_sui_payment_intent={intent.pk}"
+            "#coin-rebrands"
         )
 
     metadata = intent.metadata or {}
@@ -3112,7 +3219,7 @@ def verify_founder_coin_rebrand_sui_payment(
         )
         return redirect(
             (
-                f"{reverse('founder_tienda')}"
+                f"{reverse('sui_coin_bakery')}"
                 f"?rebrand_sui_payment_intent="
                 f"{intent.pk}"
                 "#coin-rebrands"
@@ -3120,14 +3227,28 @@ def verify_founder_coin_rebrand_sui_payment(
         )
 
     try:
-        intent, _ = settle_sui_payment(
-            payment_intent_id=intent.pk,
-            tx_digest=tx_digest,
-            recipient_address=recipient_address,
-            minimum_amount_mist=(
-                minimum_amount_mist
-            ),
-        )
+        with transaction.atomic():
+            locked = (
+                PaymentIntent.objects
+                .select_for_update()
+                .get(pk=intent.pk, user=request.user)
+            )
+
+            # Pending/expired historical checkouts must not reopen
+            # automatic settlement through the old wallet POST.
+            if locked.status not in {
+                "created", "invoice_created", "settled", "fulfilled"
+            }:
+                raise SuiPaymentSettlementError(
+                    "Use historical payment recovery for this checkout."
+                )
+
+            intent, _ = settle_sui_payment(
+                payment_intent_id=locked.pk,
+                tx_digest=tx_digest,
+                recipient_address=recipient_address,
+                minimum_amount_mist=minimum_amount_mist,
+            )
 
         intent, _ = fulfill_payment_intent(
             intent.pk
@@ -3136,6 +3257,7 @@ def verify_founder_coin_rebrand_sui_payment(
     except (
         SuiPaymentSettlementError,
         PaymentFulfillmentError,
+        PaymentIntent.DoesNotExist,
     ) as exc:
         messages.error(
             request,
@@ -3143,7 +3265,7 @@ def verify_founder_coin_rebrand_sui_payment(
         )
         return redirect(
             (
-                f"{reverse('founder_tienda')}"
+                f"{reverse('sui_coin_bakery')}"
                 f"?rebrand_sui_payment_intent="
                 f"{intent.pk}"
                 "#coin-rebrands"
@@ -3157,15 +3279,60 @@ def verify_founder_coin_rebrand_sui_payment(
 
 
 @login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
+@csrf_protect
 def resume_founder_coin_rebrand(
     request,
     payment_intent_id,
 ):
     from .coin_rebrand_services import (
         CoinRebrandPaymentError,
+        PENDING_REBRAND_KEY,
         get_paid_coin_rebrand_entitlement,
-        prepare_coin_rebrand_transaction,
+        prepare_authorized_coin_rebrand,
+        recoverable_coin_rebrand_payments,
+        historical_coin_rebrand_sui_recovery_queryset,
     )
+
+    # Historical bookmarks and prefetches only select an existing order.
+    # They must never prepare an image or change a payment.
+    if request.method in ("GET", "HEAD"):
+        if recoverable_coin_rebrand_payments(
+            user=request.user, payment_intent_id=payment_intent_id
+        ) or historical_coin_rebrand_sui_recovery_queryset(
+            request.user
+        ).filter(pk=payment_intent_id).exists():
+            return redirect(
+                f"{reverse('sui_coin_bakery')}"
+                f"?rebrand_payment_intent={payment_intent_id}#coin-rebrands"
+            )
+        return redirect(f"{reverse('sui_coin_bakery')}#coin-rebrands")
+
+    # Legacy completion POSTs remain completion-only, including retries.
+    action = request.POST.get("action", "complete")
+    if action == "complete":
+        from .payment_services import PaymentFulfillmentError, fulfill_payment_intent
+
+        try:
+            payments = recoverable_coin_rebrand_payments(
+                user=request.user, payment_intent_id=payment_intent_id
+            )
+            if not payments:
+                raise CoinRebrandPaymentError("Coin Rebrand payment was not found.")
+            intent = payments[0]["intent"]
+            if intent.status == "settled":
+                intent, _ = fulfill_payment_intent(intent.pk)
+            if intent.status != "fulfilled":
+                raise CoinRebrandPaymentError("Coin Rebrand payment is not fulfilled.")
+        except (CoinRebrandPaymentError, PaymentFulfillmentError) as exc:
+            messages.error(request, str(exc))
+            return redirect(f"{reverse('sui_coin_bakery')}#coin-rebrands")
+
+        return redirect("resume_founder_coin_rebrand", payment_intent_id=intent.pk)
+
+    if action != "prepare":
+        return redirect(f"{reverse('sui_coin_bakery')}#coin-rebrands")
+
     from .sui_adapter import (
         SuiAdapterError,
         get_creator_coin_image_status,
@@ -3182,50 +3349,64 @@ def resume_founder_coin_rebrand(
             payment_intent_id=payment_intent_id,
         )
 
-        status_response = (
-            get_creator_coin_image_status(
-                publication_key
+        if PENDING_REBRAND_KEY in (asset.metadata or {}):
+            prepared = prepare_authorized_coin_rebrand(
+                user=request.user,
+                asset_id=asset.pk,
+                publication_key=publication_key,
+                icon_url=icon_url,
+                expected_image_action="rebrand",
+                payment_intent_id=intent.pk,
             )
-        )
-
-        coin_image = status_response.get(
-            "coin_image"
-        )
-
-        if not isinstance(
-            coin_image,
-            dict,
-        ):
-            raise SuiAdapterError(
-                "Sui service returned no Coin Image status."
-            )
-
-        image_action = str(
-            coin_image.get(
-                "next_image_action",
-                "",
-            )
-        ).strip().lower()
-
-        price_usd = str(
-            coin_image.get(
-                "next_image_price_usd",
-                "",
-            )
-        ).strip()
-
-        if image_action != "rebrand":
-            raise SuiAdapterError(
-                "This paid entitlement cannot be "
-                "resumed because Sui no longer reports "
-                "a paid rebrand as the next image action."
+            price_usd = str(prepared.get("price_usd", ""))
+        else:
+            status_response = (
+                get_creator_coin_image_status(
+                    publication_key
+                )
             )
 
-        prepared = prepare_coin_rebrand_transaction(
-            publication_key=publication_key,
-            icon_url=icon_url,
-            expected_image_action="rebrand",
-        )
+            coin_image = status_response.get(
+                "coin_image"
+            )
+
+            if not isinstance(
+                coin_image,
+                dict,
+            ):
+                raise SuiAdapterError(
+                    "Sui service returned no Coin Image status."
+                )
+
+            image_action = str(
+                coin_image.get(
+                    "next_image_action",
+                    "",
+                )
+            ).strip().lower()
+
+            price_usd = str(
+                coin_image.get(
+                    "next_image_price_usd",
+                    "",
+                )
+            ).strip()
+
+            if image_action != "rebrand":
+                raise SuiAdapterError(
+                    "This paid entitlement cannot be "
+                    "resumed because Sui no longer reports "
+                    "a paid rebrand as the next image action."
+                )
+
+            prepared = prepare_authorized_coin_rebrand(
+                user=request.user,
+                asset_id=asset.pk,
+                publication_key=publication_key,
+                icon_url=icon_url,
+                expected_image_action="rebrand",
+                payment_intent_id=intent.pk,
+            )
 
         prepared_action = str(
             prepared.get(
@@ -3244,7 +3425,7 @@ def resume_founder_coin_rebrand(
             str(exc),
         )
         return redirect(
-            f"{reverse('founder_tienda')}#coin-rebrands"
+            f"{reverse('sui_coin_bakery')}#coin-rebrands"
         )
 
     request.session[
@@ -3304,7 +3485,7 @@ def resume_founder_coin_rebrand(
     )
 
     return redirect(
-        f"{reverse('founder_tienda')}#coin-rebrands"
+        f"{reverse('sui_coin_bakery')}#coin-rebrands"
     )
 
 
@@ -3328,7 +3509,7 @@ def prepare_founder_coin_rebrand(request):
             "Coin image URL is required.",
         )
         return redirect(
-            f"{reverse('founder_tienda')}#coin-rebrands"
+            f"{reverse('sui_coin_bakery')}#coin-rebrands"
         )
 
     try:
@@ -3341,7 +3522,8 @@ def prepare_founder_coin_rebrand(request):
 
         from .coin_rebrand_services import (
             CoinRebrandPaymentError,
-            prepare_coin_rebrand_transaction,
+            PENDING_REBRAND_KEY,
+            prepare_authorized_coin_rebrand,
             purchase_coin_rebrand_with_credits,
         )
 
@@ -3354,78 +3536,111 @@ def prepare_founder_coin_rebrand(request):
         # Sui is authoritative for whether the next
         # image operation is genesis or paid rebrand.
         #
-        status_response = (
-            get_creator_coin_image_status(
-                publication_key
+        if PENDING_REBRAND_KEY in (asset.metadata or {}):
+            pending = asset.metadata.get(PENDING_REBRAND_KEY)
+
+            if (
+                not isinstance(pending, dict)
+                or pending.get("owner_root_id") != request.user.pk
+                or pending.get("icon_url") != icon_url
+            ):
+                raise CoinRebrandPaymentError(
+                    "An existing Coin Image transaction requires reconciliation."
+                )
+
+            image_action = pending.get("image_action")
+            payment_intent_id = pending.get("payment_intent_id")
+
+            prepared = prepare_authorized_coin_rebrand(
+                user=request.user,
+                asset_id=asset.pk,
+                publication_key=publication_key,
+                icon_url=icon_url,
+                expected_image_action=image_action,
+                payment_intent_id=payment_intent_id,
             )
-        )
+            price_usd = str(prepared.get("price_usd", ""))
 
-        coin_image = status_response.get(
-            "coin_image"
-        )
-
-        if not isinstance(
-            coin_image,
-            dict,
-        ):
-            raise SuiAdapterError(
-                "Sui service returned no Coin Image status."
-            )
-
-        image_action = str(
-            coin_image.get(
-                "next_image_action",
-                "",
-            )
-        ).strip().lower()
-
-        price_usd = str(
-            coin_image.get(
-                "next_image_price_usd",
-                "",
-            )
-        ).strip()
-
-        if image_action not in {
-            "genesis",
-            "rebrand",
-        }:
-            raise SuiAdapterError(
-                "Sui service returned an invalid "
-                "Coin Image action."
-            )
-
-        payment_intent = None
-        payment_created = False
-
-        #
-        # Genesis branding is included.
-        #
-        # Every later image operation requires
-        # one exact $5 / 100-credit entitlement.
-        #
-        if image_action == "rebrand":
-            (
-                payment_intent,
-                payment_created,
-            ) = (
-                purchase_coin_rebrand_with_credits(
-                    user=request.user,
-                    asset_id=asset.pk,
-                    publication_key=publication_key,
-                    icon_url=icon_url,
+        else:
+            status_response = (
+                get_creator_coin_image_status(
+                    publication_key
                 )
             )
 
-        #
-        # Never ask Sui to prepare a paid rebrand
-        # until the entitlement above succeeded.
-        #
-        prepared = prepare_coin_rebrand_transaction(
-            publication_key=publication_key,
-            icon_url=icon_url,
-            expected_image_action=image_action,
-        )
+            coin_image = status_response.get(
+                "coin_image"
+            )
+
+            if not isinstance(
+                coin_image,
+                dict,
+            ):
+                raise SuiAdapterError(
+                    "Sui service returned no Coin Image status."
+                )
+
+            image_action = str(
+                coin_image.get(
+                    "next_image_action",
+                    "",
+                )
+            ).strip().lower()
+
+            price_usd = str(
+                coin_image.get(
+                    "next_image_price_usd",
+                    "",
+                )
+            ).strip()
+
+            if image_action not in {
+                "genesis",
+                "rebrand",
+            }:
+                raise SuiAdapterError(
+                    "Sui service returned an invalid "
+                    "Coin Image action."
+                )
+
+            payment_intent = None
+
+            #
+            # Genesis branding is included.
+            #
+            # Previously paid credit entitlements remain resumable.
+            # New paid rebrands use external crypto checkout.
+            #
+            if image_action == "rebrand":
+                (
+                    payment_intent,
+                    _,
+                ) = (
+                    purchase_coin_rebrand_with_credits(
+                        user=request.user,
+                        asset_id=asset.pk,
+                        publication_key=publication_key,
+                        icon_url=icon_url,
+                        allow_new_purchase=False,
+                    )
+                )
+
+            #
+            # Never ask Sui to prepare a paid rebrand
+            # until the entitlement above succeeded.
+            #
+            prepared = prepare_authorized_coin_rebrand(
+                user=request.user,
+                asset_id=asset.pk,
+                publication_key=publication_key,
+                icon_url=icon_url,
+                expected_image_action=image_action,
+                payment_intent_id=payment_intent.pk if payment_intent else None,
+            )
+
+            payment_intent_id = (
+                payment_intent.pk if payment_intent else None
+            )
 
         prepared_action = str(
             prepared.get(
@@ -3444,7 +3659,7 @@ def prepare_founder_coin_rebrand(request):
             str(exc),
         )
         return redirect(
-            f"{reverse('founder_tienda')}#coin-rebrands"
+            f"{reverse('sui_coin_bakery')}#coin-rebrands"
         )
 
     request.session[
@@ -3488,11 +3703,7 @@ def prepare_founder_coin_rebrand(request):
                 price_usd,
             ),
         "payment_intent_id":
-            (
-                payment_intent.pk
-                if payment_intent
-                else None
-            ),
+            payment_intent_id,
     }
 
     if image_action == "genesis":
@@ -3500,14 +3711,6 @@ def prepare_founder_coin_rebrand(request):
             request,
             "Genesis coin image prepared. "
             "This image is included with vending. "
-            "Approve the Sui transaction with the "
-            "current owner wallet.",
-        )
-    elif payment_created:
-        messages.success(
-            request,
-            "100 FANZ Credits charged for the "
-            "$5.00 Coin Rebrand. "
             "Approve the Sui transaction with the "
             "current owner wallet.",
         )
@@ -3520,7 +3723,7 @@ def prepare_founder_coin_rebrand(request):
         )
 
     return redirect(
-        f"{reverse('founder_tienda')}#coin-rebrands"
+        f"{reverse('sui_coin_bakery')}#coin-rebrands"
     )
 
 
@@ -3537,70 +3740,514 @@ def verify_founder_coin_rebrand(request):
         )
     ).strip()
 
+    from .coin_rebrand_services import (
+        CoinRebrandPaymentError,
+        verify_authorized_coin_rebrand,
+        reconcile_pending_coin_image,
+    )
+    from .sui_adapter import SuiAdapterError
+
+    recovery_mode = request.POST.get("recovery_mode") == "reconcile_image"
+
     try:
-        asset, publication_key = (
-            _bakery_asset_for_user(
+        if recovery_mode:
+            asset, receipt = reconcile_pending_coin_image(
                 user=request.user,
                 asset_id=asset_id,
-            )
-        )
-
-        from .sui_adapter import (
-            SuiAdapterError,
-            verify_creator_coin_image_rebrand,
-        )
-
-        response = (
-            verify_creator_coin_image_rebrand(
-                publication_key,
                 tx_digest=tx_digest,
             )
-        )
-
-        verification = response.get(
-            "verification"
-        )
-
-        if not isinstance(
-            verification,
-            dict,
-        ):
-            raise SuiAdapterError(
-                "Sui service returned no rebrand verification."
+        else:
+            asset, receipt = verify_authorized_coin_rebrand(
+                user=request.user,
+                asset_id=asset_id,
+                payment_intent_id=request.POST.get("payment_intent_id"),
+                tx_digest=tx_digest,
             )
+    except (CoinRebrandPaymentError, SuiAdapterError, ValueError) as exc:
+        messages.error(request, str(exc))
+        return redirect(f"{reverse('sui_coin_bakery')}#coin-rebrands")
 
-    except (
-        SuiAdapterError,
-        ValueError,
-    ) as exc:
-        messages.error(
+    current = request.session.get("founder_coin_rebrand")
+    if isinstance(current, dict) and (
+        current.get("asset_id") == asset.pk
+        and current.get("payment_intent_id") == receipt["payment_intent_id"]
+    ):
+        request.session.pop("founder_coin_rebrand", None)
+
+    if recovery_mode:
+        messages.success(
             request,
-            str(exc),
+            "Existing Coin Image publication reconciled.",
         )
-        return redirect(
-            f"{reverse('founder_tienda')}#coin-rebrands"
+    else:
+        messages.success(
+            request,
+            (
+                f"{asset.symbol} coin rebrand verified "
+                f"on Sui. Transaction: {tx_digest}"
+            ),
         )
-
-    request.session.pop(
-        "founder_coin_rebrand",
-        None,
-    )
-
-    messages.success(
-        request,
-        (
-            f"{asset.symbol} coin rebrand verified "
-            f"on Sui. Transaction: {tx_digest}"
-        ),
-    )
 
     return redirect(
-        f"{reverse('founder_tienda')}#coin-rebrands"
+        f"{reverse('sui_coin_bakery')}#coin-rebrands"
     )
+
+
+def _founder_vending_context(request):
+    from .models import PaymentIntent
+
+    wallet = BidWallet.objects.filter(
+        user=request.user
+    ).first()
+
+    vending_item = None
+
+    vending_item_id = request.GET.get(
+        "vending_item"
+    )
+
+    if vending_item_id:
+        try:
+            vending_item = (
+                FounderCartItem.objects
+                .select_related("cart")
+                .filter(pk=vending_item_id, cart__purchaser=request.user)
+                .first()
+            )
+        except (TypeError, ValueError):
+            vending_item = None
+
+    from .sui_quote_services import (
+        founder_vending_reservation_is_active,
+        founder_vending_sui_checkout_state,
+    )
+
+    sui_checkout = None
+    sui_checkout_state = "blocked"
+
+    sui_payment_intent_id = request.GET.get("sui_payment_intent")
+
+    resolved_intent_id = sui_payment_intent_id
+
+    # The item-only bookmark must also preserve the linked
+    # historical obligation rather than offer a new purchase.
+    if (
+        sui_payment_intent_id is None
+        and vending_item is not None
+        and vending_item.payment_method == FounderCartItem.PAYMENT_SUI
+        and vending_item.payment_intent_id
+    ):
+        resolved_intent_id = vending_item.payment_intent_id
+
+    if resolved_intent_id:
+        try:
+            sui_intent = (
+                PaymentIntent.objects
+                .select_related("user")
+                .get(
+                    pk=resolved_intent_id,
+                    user=request.user,
+                    purpose="founder_purchase",
+                    settlement_source=PaymentIntent.SETTLEMENT_SUI,
+                )
+            )
+
+            payment_item = (
+                FounderCartItem.objects
+                .select_related("cart")
+                .filter(
+                    payment_intent=sui_intent,
+                    cart__purchaser=request.user,
+                )
+                .first()
+            )
+
+            if payment_item is None or (
+                vending_item_id
+                and (
+                    vending_item is None
+                    or vending_item.pk != payment_item.pk
+                )
+            ):
+                raise ValueError("SUI checkout does not match reservation.")
+
+            vending_item = payment_item
+
+            sui_checkout_state, payment_details = (
+                founder_vending_sui_checkout_state(
+                    item=payment_item,
+                    intent=sui_intent,
+                )
+            )
+
+            if sui_checkout_state in {"pay", "recover"}:
+                sui_checkout = {
+                    "payment_intent_id": sui_intent.pk,
+                    "can_pay": sui_checkout_state == "pay",
+                }
+
+                # Never place payment instructions into the
+                # context of a verification-only historical page.
+                if sui_checkout_state == "pay":
+                    sui_checkout.update(payment_details)
+
+        except (
+            PaymentIntent.DoesNotExist,
+            TypeError,
+            ValueError,
+        ):
+            sui_checkout = None
+            sui_checkout_state = "blocked"
+
+    vending_coin_identity = None
+
+    if vending_item is not None:
+        from .founder_vending import (
+            founder_coin_identity,
+        )
+
+        vending_coin_identity = (
+            founder_coin_identity(
+                vending_item.wanted_handle
+            )
+        )
+
+    protected = bool(
+        vending_item and is_protected_founder_handle(vending_item.wanted_handle)
+    )
+
+    vending_buy_allowed = bool(vending_item and not protected)
+
+    if (
+        vending_item is not None
+        and vending_item.payment_method == FounderCartItem.PAYMENT_SUI
+    ):
+        vending_buy_allowed = bool(
+            not protected
+            and founder_vending_reservation_is_active(vending_item)
+            and (
+                (
+                    vending_item.payment_intent_id is None
+                    and sui_payment_intent_id is None
+                )
+                or sui_checkout_state == "prepare"
+            )
+        )
+
+    return {
+        "vending_buy_allowed": vending_buy_allowed,
+        "protected_founder_checkout": protected,
+        "protected_founder_notice": _protected_founder_notice(request),
+        "protected_hold_cancel_allowed": bool(
+            protected and vending_item.payment_method == FounderCartItem.PAYMENT_CREDITS
+            and vending_item.payment_intent_id is None
+        ),
+        "wallet": wallet,
+        "vending_item": vending_item,
+        "sui_checkout": sui_checkout,
+        "vending_coin_identity": vending_coin_identity,
+    }
+
+
+def _safe_rebrand_payment_id(value):
+    value = str(value or "")
+    if not (
+        1 <= len(value) <= 19
+        and value.isascii()
+        and value.isdecimal()
+    ):
+        return None
+    number = int(value)
+    if not 0 < number <= 9223372036854775807:
+        return None
+    return number
+
+
+def _founder_rebrand_context(request):
+    from django.utils.dateparse import parse_datetime
+    from .coin_rebrand_services import (
+        recoverable_coin_rebrand_payments,
+        historical_coin_rebrand_sui_recovery_queryset,
+        SUI_RECOVERY_CLAIM_STATUSES,
+        PENDING_REBRAND_KEY,
+    )
+
+    recoveries = recoverable_coin_rebrand_payments(user=request.user)
+    rebrand_sui_checkout = None
+    historical_sui_recoveries = list(
+        historical_coin_rebrand_sui_recovery_queryset(request.user)
+        .exclude(pk__in=[row["intent"].pk for row in recoveries])
+        .order_by("-pk")
+    )
+    selected_sui = None
+    selected_id = (
+        request.GET.get("rebrand_sui_payment_intent")
+        or request.GET.get("rebrand_payment_intent")
+    )
+
+    selected_id = _safe_rebrand_payment_id(selected_id)
+
+    for recovery in recoveries:
+        intent = recovery["intent"]
+        recovery["selected"] = intent.pk == selected_id
+
+        if (
+            recovery["selected"]
+            and recovery["method"] == "sui"
+            and intent.status in SUI_RECOVERY_CLAIM_STATUSES
+        ):
+            selected_sui = intent
+
+    # Only the ordinary current-owner recovery path may expose a quote.
+    ordinary_sui_checkout = selected_sui is not None
+    if selected_sui is None:
+        selected_sui = next(
+            (
+                intent for intent in historical_sui_recoveries
+                if intent.pk == selected_id
+            ),
+            None,
+        )
+
+    if selected_sui is not None:
+        intent = selected_sui
+        metadata = intent.metadata or {}
+        quote_metadata = metadata if ordinary_sui_checkout else {}
+        try:
+            expires = parse_datetime(quote_metadata.get("sui_quote_expires_at", ""))
+        except (TypeError, ValueError):
+            expires = None
+        try:
+            valid_amount = int(quote_metadata.get("sui_required_mist", 0)) > 0
+        except (ValueError, TypeError, OverflowError):
+            valid_amount = False
+
+        rebrand_sui_checkout = {
+            "payment_intent_id": intent.pk,
+            "can_recover": (
+                metadata.get("service") == "founder_coin_rebrand"
+                and str(metadata.get("owner_root_id"))
+                == str(request.user.pk)
+            ),
+            "recovery_claims": (
+                metadata.get("sui_recovery_claims", [])
+                if isinstance(metadata.get("sui_recovery_claims", []), list)
+                else []
+            ),
+            "amount_sui": quote_metadata.get("sui_amount", ""),
+            "required_mist": quote_metadata.get("sui_required_mist", ""),
+            "recipient_address": quote_metadata.get("sui_recipient_address", ""),
+            "sui_usd_price": quote_metadata.get("sui_usd_price", ""),
+            "quote_expires_at": quote_metadata.get("sui_quote_expires_at", ""),
+            "can_pay": bool(
+                ordinary_sui_checkout
+                and intent.status in ("created", "invoice_created")
+                and expires and timezone.is_aware(expires)
+                and expires > timezone.now() and valid_amount
+                and quote_metadata.get("sui_recipient_address")
+            ),
+        }
+
+    # Put the requested historical invoice first without hiding other orders.
+    recoveries.sort(key=lambda row: not row["selected"])
+
+    bakery_assets = (
+        EconomyAsset.objects
+        .filter(
+            founder_account__owner_root=request.user,
+            status=EconomyAsset.STATUS_ACTIVE,
+            chain="sui",
+            coin_type__isnull=False,
+        )
+        .select_related("founder_account")
+        .order_by(
+            "founder_account__handle_length",
+            "founder_account__handle",
+        )
+    )
+
+    bakery_assets = [
+        asset
+        for asset in bakery_assets
+        if (asset.metadata or {}).get(
+            "publication_key"
+        )
+    ]
+
+    image_recoveries = []
+
+    for asset in bakery_assets:
+        pending = (asset.metadata or {}).get(PENDING_REBRAND_KEY)
+
+        if not isinstance(pending, dict):
+            continue
+
+        own_preparation = pending.get("owner_root_id") == request.user.pk
+
+        image_recoveries.append({
+            "asset_id": asset.pk,
+            "handle": asset.founder_account.handle,
+            "own_preparation": own_preparation,
+            "tx_digest": (
+                pending.get("tx_digest", "") if own_preparation else ""
+            ),
+        })
+
+    bakery_rebrand = request.session.get("founder_coin_rebrand")
+
+    # Never expose an earlier owner's stale signing session.
+    if isinstance(bakery_rebrand, dict):
+        session_asset = next(
+            (
+                asset for asset in bakery_assets
+                if asset.pk == bakery_rebrand.get("asset_id")
+            ),
+            None,
+        )
+        pending = (
+            (session_asset.metadata or {}).get(PENDING_REBRAND_KEY)
+            if session_asset is not None else None
+        )
+        prepared = pending.get("prepared") if isinstance(pending, dict) else None
+
+        if not (
+            isinstance(pending, dict)
+            and pending.get("owner_root_id") == request.user.pk
+            and isinstance(prepared, dict)
+            and pending.get("payment_intent_id")
+                == bakery_rebrand.get("payment_intent_id")
+            and all(
+                bakery_rebrand.get(key) == prepared.get(key)
+                for key in (
+                    "publication_key", "icon_url", "owner_address",
+                    "image_action", "transaction_bytes_b64",
+                )
+            )
+        ):
+            bakery_rebrand = None
+    else:
+        bakery_rebrand = None
+
+    return {
+        "rebrand_sui_checkout": rebrand_sui_checkout,
+        "rebrand_recoveries": recoveries,
+        "historical_sui_recoveries": historical_sui_recoveries,
+        "bakery_assets": bakery_assets,
+        "bakery_rebrand": bakery_rebrand,
+        "image_recoveries": image_recoveries,
+    }
+
+
+def _founder_item_checkout_origin(item):
+    if item is None:
+        return None
+
+    if item.checkout_origin in (
+        FounderCartItem.CHECKOUT_TIENDA,
+        FounderCartItem.CHECKOUT_SUI,
+    ):
+        return item.checkout_origin
+
+    # Historical records have no stored origin. Retain the old address
+    # fallback, but do not guess the origin of address-free records.
+    if item.sui_recipient_address:
+        return FounderCartItem.CHECKOUT_SUI
+
+    return None
+
+
+def _founder_checkout_url(request, item=None, *, coin=False, **params):
+    from urllib.parse import urlencode
+
+    origin = _founder_item_checkout_origin(item)
+    if origin is not None:
+        coin = origin == FounderCartItem.CHECKOUT_SUI
+    else:
+        coin = coin or (
+            (request.POST.get("checkout_surface") or "").strip().lower()
+            == FounderCartItem.CHECKOUT_SUI
+        )
+    url = reverse("sui_coin_bakery" if coin else "founder_tienda")
+    if params:
+        url += "?" + urlencode(params)
+    return url
+
+
+def sui_coin_bakery(request):
+    # This is a separate product page under the @SUI profile namespace.
+    # Do not reveal personal checkout state to unauthenticated visitors.
+    from django.http import HttpResponseNotAllowed
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+    context = {"coin_checkout": True}
+    if request.user.is_authenticated:
+        checkout = _founder_vending_context(request)
+        item = checkout["vending_item"]
+        if _founder_item_checkout_origin(item) == FounderCartItem.CHECKOUT_TIENDA:
+            params = {"vending_item": item.pk}
+            if "sui_payment_intent" in request.GET:
+                params["sui_payment_intent"] = request.GET["sui_payment_intent"]
+            elif checkout["sui_checkout"]:
+                params["sui_payment_intent"] = checkout["sui_checkout"]["payment_intent_id"]
+            return redirect(_founder_checkout_url(request, item, **params))
+        context.update(checkout)
+        context.update(_founder_rebrand_context(request))
+    else:
+        from urllib.parse import urlencode
+
+        checkout_url = reverse("sui_coin_bakery")
+        for key in (
+            "rebrand_sui_payment_intent", "rebrand_payment_intent"
+        ):
+            selected_id = _safe_rebrand_payment_id(request.GET.get(key))
+            if selected_id is not None:
+                checkout_url += (
+                    "?" + urlencode({key: selected_id}) + "#coin-rebrands"
+                )
+                break
+
+        context["bakery_login_next"] = checkout_url
+
+    return render(request, "auctions/sui_coin_bakery.html", context)
 
 
 def founder_tienda(request):
+    # Honor legacy rebrand bookmarks; no payment action happens on return.
+    from urllib.parse import urlencode
+    from .coin_rebrand_services import (
+        recoverable_coin_rebrand_payments,
+        historical_coin_rebrand_sui_recovery_queryset,
+    )
+
+    if request.method in ("GET", "HEAD"):
+        for key in ("rebrand_sui_payment_intent", "rebrand_payment_intent"):
+            if request.GET.get(key):
+                return redirect(
+                    reverse("sui_coin_bakery")
+                    + "?" + urlencode({key: request.GET[key]})
+                    + "#coin-rebrands"
+                )
+
     is_guest = not request.user.is_authenticated
+    rebrand_recovery_available = False
+    if not is_guest:
+        recoveries = recoverable_coin_rebrand_payments(user=request.user)
+        rebrand_recovery_available = bool(recoveries) or (
+            historical_coin_rebrand_sui_recovery_queryset(request.user).exists()
+        )
+
+        # Old BTCPay sessions may return to the former Tienda storefront.
+        # Consume only the navigation marker, never the payment record.
+        pending_id = request.session.get("founder_coin_rebrand_payment_intent_id")
+        if request.method == "GET" and not request.GET and pending_id is not None:
+            if any(str(row["intent"].pk) == str(pending_id) for row in recoveries):
+                request.session.pop("founder_coin_rebrand_payment_intent_id", None)
+                return redirect(
+                    reverse("sui_coin_bakery")
+                    + "?" + urlencode({"rebrand_payment_intent": pending_id})
+                    + "#coin-rebrands"
+                )
     if is_guest and request.method not in ("GET", "HEAD"):
         from django.http import HttpResponseNotAllowed
 
@@ -3760,206 +4407,15 @@ def founder_tienda(request):
         )
 
 
-    wallet = BidWallet.objects.filter(
-        user=request.user
-    ).first()
-
-    vending_item = None
-
-    vending_item_id = request.GET.get(
-        "vending_item"
-    )
-
-    if vending_item_id:
-        vending_item = (
-            FounderCartItem.objects
-            .select_related(
-                "cart",
-            )
-            .filter(
-                pk=vending_item_id,
-                cart__purchaser=request.user,
-            )
-            .first()
-        )
-
-    sui_checkout = None
-
-    sui_payment_intent_id = (
-        request.GET.get(
-            "sui_payment_intent"
-        )
-    )
-
-    if sui_payment_intent_id:
-        try:
-            sui_intent = (
-                PaymentIntent.objects
-                .select_related("user")
-                .get(
-                    pk=sui_payment_intent_id,
-                    user=request.user,
-                    purpose="founder_purchase",
-                    settlement_source=(
-                        PaymentIntent.SETTLEMENT_SUI
-                    ),
-                )
-            )
-
-            sui_metadata = (
-                sui_intent.metadata or {}
-            )
-
-            sui_checkout = {
-                "payment_intent_id":
-                    sui_intent.pk,
-                "amount_sui":
-                    sui_metadata.get(
-                        "sui_amount",
-                        "",
-                    ),
-                "required_mist":
-                    sui_metadata.get(
-                        "sui_required_mist",
-                        "",
-                    ),
-                "recipient_address":
-                    sui_metadata.get(
-                        "sui_recipient_address",
-                        "",
-                    ),
-                "sui_usd_price":
-                    sui_metadata.get(
-                        "sui_usd_price",
-                        "",
-                    ),
-                "quote_expires_at":
-                    sui_metadata.get(
-                        "sui_quote_expires_at",
-                        "",
-                    ),
-            }
-
-        except (
-            PaymentIntent.DoesNotExist,
-            ValueError,
-        ):
-            sui_checkout = None
-
-    rebrand_sui_checkout = None
-
-    rebrand_sui_payment_intent_id = (
-        request.GET.get(
-            "rebrand_sui_payment_intent"
-        )
-    )
-
-    if rebrand_sui_payment_intent_id:
-        try:
-            rebrand_sui_intent = (
-                PaymentIntent.objects
-                .select_related(
-                    "vending_product",
-                )
-                .get(
-                    pk=(
-                        rebrand_sui_payment_intent_id
-                    ),
-                    user=request.user,
-                    purpose="platform_service",
-                    settlement_source=(
-                        PaymentIntent.SETTLEMENT_SUI
-                    ),
-                    vending_product__product_key=(
-                        "founder-coin-rebrand"
-                    ),
-                    vending_product__fulfillment_type=(
-                        "coin_rebrand"
-                    ),
-                    metadata__payment_method="sui",
-                )
-            )
-
-            rebrand_metadata = (
-                rebrand_sui_intent.metadata or {}
-            )
-
-            rebrand_sui_checkout = {
-                "payment_intent_id":
-                    rebrand_sui_intent.pk,
-                "amount_sui":
-                    rebrand_metadata.get(
-                        "sui_amount",
-                        "",
-                    ),
-                "required_mist":
-                    rebrand_metadata.get(
-                        "sui_required_mist",
-                        "",
-                    ),
-                "recipient_address":
-                    rebrand_metadata.get(
-                        "sui_recipient_address",
-                        "",
-                    ),
-                "sui_usd_price":
-                    rebrand_metadata.get(
-                        "sui_usd_price",
-                        "",
-                    ),
-                "quote_expires_at":
-                    rebrand_metadata.get(
-                        "sui_quote_expires_at",
-                        "",
-                    ),
-            }
-
-        except (
-            PaymentIntent.DoesNotExist,
-            TypeError,
-            ValueError,
-        ):
-            rebrand_sui_checkout = None
-
-    bakery_assets = (
-        EconomyAsset.objects
-        .filter(
-            founder_account__owner_root=request.user,
-            status=EconomyAsset.STATUS_ACTIVE,
-            chain="sui",
-            coin_type__isnull=False,
-        )
-        .select_related("founder_account")
-        .order_by(
-            "founder_account__handle_length",
-            "founder_account__handle",
-        )
-    )
-
-    bakery_assets = [
-        asset
-        for asset in bakery_assets
-        if (asset.metadata or {}).get(
-            "publication_key"
-        )
-    ]
-
-    bakery_rebrand = request.session.get(
-        "founder_coin_rebrand"
-    )
-
-    vending_coin_identity = None
-
-    if vending_item is not None:
-        from .founder_vending import (
-            founder_coin_identity,
-        )
-
-        vending_coin_identity = (
-            founder_coin_identity(
-                vending_item.wanted_handle
-            )
-        )
+    checkout = _founder_vending_context(request)
+    item = checkout["vending_item"]
+    if _founder_item_checkout_origin(item) == FounderCartItem.CHECKOUT_SUI:
+        params = {"vending_item": item.pk}
+        if "sui_payment_intent" in request.GET:
+            params["sui_payment_intent"] = request.GET["sui_payment_intent"]
+        elif checkout["sui_checkout"]:
+            params["sui_payment_intent"] = checkout["sui_checkout"]["payment_intent_id"]
+        return redirect(_founder_checkout_url(request, item, **params))
 
     return render(
         request,
@@ -3969,13 +4425,8 @@ def founder_tienda(request):
             "blind_listings": blind_listings,
             "wasteland_listings": wasteland_listings,
             "p2p_page": p2p_page,
-            "wallet": wallet,
-            "vending_item": vending_item,
-            "sui_checkout": sui_checkout,
-            "rebrand_sui_checkout":
-                rebrand_sui_checkout,
-            "bakery_assets": bakery_assets,
-            "bakery_rebrand": bakery_rebrand,
+            "rebrand_recovery_available": rebrand_recovery_available,
+            **checkout,
         },
     )
 

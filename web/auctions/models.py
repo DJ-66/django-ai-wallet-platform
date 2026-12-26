@@ -3070,6 +3070,14 @@ class FounderCartItem(models.Model):
         (PAYMENT_SUI, "SUI"),
     ]
 
+    CHECKOUT_TIENDA = "tienda"
+    CHECKOUT_SUI = "sui"
+
+    CHECKOUT_SURFACE_CHOICES = [
+        (CHECKOUT_TIENDA, "FANZ Tienda"),
+        (CHECKOUT_SUI, "Sui Coin Bakery"),
+    ]
+
     MODE_CHOICES = [
         (MODE_SELF, "For Me"),
         (MODE_GIFT, "Send as Gift"),
@@ -3135,6 +3143,16 @@ class FounderCartItem(models.Model):
         max_length=8,
         choices=MODE_CHOICES,
         default=MODE_SELF,
+    )
+
+    # Where the checkout originated: Tienda or SUI Coin Bakery.
+    # Nullable to avoid guessing historical origins; never null in
+    # the active checkout path once wired through.
+    checkout_origin = models.CharField(
+        max_length=8,
+        choices=CHECKOUT_SURFACE_CHOICES,
+        null=True,
+        blank=True,
     )
 
     # Optional. No address means Founder purchase is still allowed,

@@ -5,7 +5,7 @@
 {% url 'account_login' as login_url %}
 <div class="founder-tienda">
   <header class="founder-hero">
-    <h1>FANZ Bakery</h1>
+    <h1>FANZ Tienda</h1>
     <div class="founder-marketing">
       <p class="founder-marketing-premium">{% trans "Premium 1-4 Char @names." %}</p>
       <p>{% trans "Browse available Founder properties." %}</p>
@@ -168,16 +168,10 @@
       </nav>
     {% endif %}
   </section>
-  <section id="coin-rebrands" class="founder-bakery-card">
-    <div class="founder-bakery-header">
-      <div>
-        <div class="founder-bakery-eyebrow">🧁 {% trans "Coin Bakery" %}</div>
-        <h2 class="founder-bakery-title">{% trans "Coin Rebrands" %}</h2>
-        <p class="founder-bakery-copy">{% trans "Give your Founder coin a new look. Genesis branding is included with vending; every later on-chain image change is a rebrand." %}</p>
-      </div>
-      <a class="founder-bakery-button" href="{{ login_url }}?next={{ bakery_url|urlencode }}">{% trans "Login" %} · {% trans "Coin Rebrands" %}</a>
-    </div>
+  <section id="coin-rebrands" class="founder-bakery-card" style="margin-top:18px;">
+    <a class="founder-bakery-button" href="{% url 'sui_coin_bakery' %}#coin-rebrands">🧁 {% trans "Coin Rebrands" %} · @SUI</a>
   </section>
+  <style>#coin-rebrands:not(:target) { display: none; }</style>
 </div>
 
 <style>

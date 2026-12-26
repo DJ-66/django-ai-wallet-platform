@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from .founder_coin_services import create_founder_coin_draft
 from .founder_ledger import append_founder_ownership_ledger
-from .founder_services import normalize_owner_root
+from .founder_services import normalize_owner_root, is_protected_founder
 from .models import (
     FounderAccount,
     FounderGiftClaim,
@@ -236,6 +236,11 @@ def claim_founder_gift(
             pk=claim.founder_account_id
         )
     )
+
+    if is_protected_founder(founder):
+        raise FounderGiftError(
+            "Protected Founder gift requires operator reconciliation."
+        )
 
     if (
         founder.status

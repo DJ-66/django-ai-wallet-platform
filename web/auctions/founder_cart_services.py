@@ -28,7 +28,12 @@ from .models import (
     PaymentIntent,
     WalletTransaction,
 )
-from .founder_services import normalize_owner_root
+from .founder_services import (
+    PROTECTED_FOUNDER_HANDLES,
+    is_protected_founder_handle,
+    is_protected_founder,
+    normalize_owner_root,
+)
 from .founder_ledger import append_founder_ownership_ledger
 
 
@@ -38,6 +43,28 @@ from .utils import get_system_wallet
 
 class FounderCartError(RuntimeError):
     pass
+
+
+def _normalize_checkout_origin(origin, sui_recipient_address):
+    has_address = bool((sui_recipient_address or "").strip())
+
+    if origin in (None, ""):
+        # Compatible with existing callers that omitted a surface marker.
+        return (
+            FounderCartItem.CHECKOUT_SUI if has_address
+            else FounderCartItem.CHECKOUT_TIENDA
+        )
+
+    if origin not in (
+        FounderCartItem.CHECKOUT_TIENDA,
+        FounderCartItem.CHECKOUT_SUI,
+    ):
+        raise FounderCartError("Invalid Founder checkout origin.")
+
+    if origin == FounderCartItem.CHECKOUT_TIENDA and has_address:
+        raise FounderCartError("Use the Sui Coin Bakery for coin recipients.")
+
+    return origin
 
 
 FOUNDER_GIFT_CLAIM_TTL = timedelta(days=30)
@@ -205,11 +232,15 @@ def create_founder_vending_reservation(
     budget_credits,
     payment_method=FounderCartItem.PAYMENT_CREDITS,
     purchase_mode=FounderCartItem.MODE_SELF,
+    checkout_origin=None,
     sui_recipient_address="",
     gift_recipient_name="",
     gift_recipient_email="",
     gift_message="",
 ):
+    checkout_origin = _normalize_checkout_origin(
+        checkout_origin, sui_recipient_address
+    )
     buyer_root = normalize_owner_root(purchaser)
 
     if not payment_method_allowed(
@@ -224,6 +255,11 @@ def create_founder_vending_reservation(
     identity = founder_coin_identity(
         wanted_handle
     )
+
+    if identity.handle in PROTECTED_FOUNDER_HANDLES:
+        raise FounderCartError(
+            f"@{identity.handle} is a protected FANZ identity."
+        )
 
     # Dynamic budget vending owns only the 3-4 character
     # Founder namespace. 1-2 character Founder properties
@@ -407,6 +443,7 @@ def create_founder_vending_reservation(
         list_price_credits=effective_list_price,
         payment_method=payment_method,
         purchase_mode=purchase_mode,
+        checkout_origin=checkout_origin,
         sui_recipient_address=(
             sui_recipient_address or ""
         ).strip(),
@@ -508,7 +545,7 @@ def create_external_founder_payment_intent(
 
     item = (
         FounderCartItem.objects
-        .select_for_update()
+        .select_for_update(of=("self",))
         .select_related(
             "cart__purchaser",
             "payment_intent",
@@ -524,6 +561,12 @@ def create_external_founder_payment_intent(
         raise FounderCartError(
             "Founder reservation does not belong "
             "to this buyer."
+        )
+
+    if is_protected_founder_handle(item.wanted_handle):
+        raise FounderCartError(
+            "Protected Founder property cannot be purchased; "
+            "existing payments require operator reconciliation."
         )
 
     if item.status != FounderCartItem.STATUS_QUOTED:
@@ -609,7 +652,19 @@ def create_external_founder_payment_intent(
     return intent, True
 
 
+def _protected_external_obligation(item):
+    return is_protected_founder_handle(item.wanted_handle) and (
+        item.payment_intent_id is not None
+        or item.payment_method != FounderCartItem.PAYMENT_CREDITS
+    )
+
+
 def _release_vending_hold(*, item, final_status):
+    if _protected_external_obligation(item):
+        raise FounderCartError(
+            "Protected Founder payment requires operator reconciliation."
+        )
+
     hold = (
         FounderVendingHold.objects
         .select_for_update()
@@ -681,7 +736,7 @@ def _release_vending_hold(*, item, final_status):
         .first()
     )
 
-    if founder is not None:
+    if founder is not None and not is_protected_founder(founder):
         founder.status = FounderAccount.STATUS_AVAILABLE
         founder.save(
             update_fields=[
@@ -787,6 +842,17 @@ def expire_founder_vending_reservations(
         ):
             continue
 
+        # Never expire or release a linked protected payment obligation.
+        if _protected_external_obligation(item):
+            continue
+
+        if is_protected_founder_handle(item.wanted_handle) and not (
+            FounderVendingHold.objects.filter(
+                cart_item=item, status=FounderVendingHold.STATUS_HELD,
+            ).exists()
+        ):
+            continue
+
         if credits_only:
             if (
                 item.payment_method != FounderCartItem.PAYMENT_CREDITS
@@ -830,14 +896,23 @@ def add_founder_cart_item(
     wanted_handle,
     budget_credits,
     purchase_mode=FounderCartItem.MODE_SELF,
+    checkout_origin=None,
     sui_recipient_address="",
     gift_recipient_name="",
     gift_recipient_email="",
     gift_message="",
 ):
+    checkout_origin = _normalize_checkout_origin(
+        checkout_origin, sui_recipient_address
+    )
     identity = founder_coin_identity(
         wanted_handle
     )
+
+    if identity.handle in PROTECTED_FOUNDER_HANDLES:
+        raise FounderCartError(
+            f"@{identity.handle} is a protected FANZ identity."
+        )
 
     quote = founder_budget_quote(
         budget_credits
@@ -880,6 +955,7 @@ def add_founder_cart_item(
         budget_credits=quote.budget_credits,
         list_price_credits=list_price,
         purchase_mode=purchase_mode,
+        checkout_origin=checkout_origin,
         sui_recipient_address=(
             sui_recipient_address or ""
         ).strip(),
@@ -942,7 +1018,7 @@ def fulfill_external_founder_vending_purchase(
     try:
         item = (
             FounderCartItem.objects
-            .select_for_update()
+            .select_for_update(of=("self",))
             .select_related(
                 "cart__purchaser",
                 "payment_intent",
@@ -955,6 +1031,12 @@ def fulfill_external_founder_vending_purchase(
         raise FounderCartError(
             "Founder PaymentIntent has no cart item."
         ) from exc
+
+    if is_protected_founder_handle(item.wanted_handle):
+        raise FounderCartError(
+            "Protected Founder property cannot be purchased; "
+            "existing payments require operator reconciliation."
+        )
 
     if item.status == FounderCartItem.STATUS_PURCHASED:
         return {
@@ -1058,6 +1140,9 @@ def fulfill_external_founder_vending_purchase(
         .select_for_update()
         .get(handle=item.wanted_handle)
     )
+
+    if is_protected_founder(founder):
+        raise FounderCartError("Protected Founder property cannot transfer.")
 
     if (
         founder.status
@@ -1244,6 +1329,12 @@ def purchase_founder_vending_reservation(
             "item": item,
         }
 
+    if is_protected_founder_handle(item.wanted_handle):
+        raise FounderCartError(
+            "Protected Founder property cannot be purchased; "
+            "existing payments require operator reconciliation."
+        )
+
     if item.status != FounderCartItem.STATUS_QUOTED:
         raise FounderCartError(
             "Founder reservation is not purchasable."
@@ -1296,6 +1387,9 @@ def purchase_founder_vending_reservation(
         .select_for_update()
         .get(handle=item.wanted_handle)
     )
+
+    if is_protected_founder(founder):
+        raise FounderCartError("Protected Founder property cannot transfer.")
 
     if founder.status != FounderAccount.STATUS_RESERVED:
         raise FounderCartError(

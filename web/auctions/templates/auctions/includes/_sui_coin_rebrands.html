@@ -1,0 +1,653 @@
+{% load i18n %}
+<section
+  id="coin-rebrands"
+  class="founder-section"
+  style="
+    scroll-margin-top:24px;
+    margin-top:42px;
+  "
+>
+  <div
+    class="founder-bakery-card"
+    style="margin-bottom:18px;"
+  >
+    <div class="founder-bakery-header">
+      <div>
+        <div class="founder-bakery-eyebrow">
+          🧁 {% trans "Coin Bakery" %}
+        </div>
+
+        <h2 class="founder-bakery-title">
+          {% trans "Coin Rebrands" %}
+        </h2>
+
+        <p class="founder-bakery-copy">
+          {% trans "Give your Founder coin a new look. Genesis branding is included with vending; every later on-chain image change is a $5 rebrand." %}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="founder-card"
+    style="
+      padding:24px;
+      margin-top:0;
+    "
+  >
+    <div
+      class="founder-vending-quote-grid"
+      style="margin-bottom:20px;"
+    >
+      <div class="founder-vending-quote-row">
+        <span>{% trans "Genesis image" %}</span>
+        <strong>{% trans "Included with vending" %}</strong>
+      </div>
+
+      <div class="founder-vending-quote-row">
+        <span>{% trans "Rebrand fee" %}</span>
+        <strong>$5.00</strong>
+      </div>
+
+      <div class="founder-vending-quote-row">
+        <span>{% trans "Network" %}</span>
+        <strong>{% trans "Sui Mainnet" %}</strong>
+      </div>
+
+      <div class="founder-vending-quote-row">
+        <span>{% trans "Network gas" %}</span>
+        <strong>{% trans "Paid by current owner wallet" %}</strong>
+      </div>
+    </div>
+
+    <p class="founder-vending-note">
+      {% trans "Changing your FANZ profile avatar does not automatically change your coin. A coin image changes only when the current owner deliberately starts a rebrand here in the FANZ Bakery." %}
+    </p>
+
+    {% if rebrand_recoveries %}
+      <section class="founder-rebrand-step" style="margin:20px 0;">
+        <h3>{% trans "Existing rebrand payments" %}</h3>
+        <p>{% trans "Resume an existing payment or paid rebrand without creating another invoice." %}</p>
+        {% for row in rebrand_recoveries %}
+          <div class="founder-vending-quote-row" id="rebrand-payment-{{ row.intent.pk }}">
+            <span>{{ row.asset.symbol }} · {{ row.method|upper }} · #{{ row.intent.pk }}
+              — {{ row.intent.get_status_display }}</span>
+            {% if row.verified %}
+              <span>{% trans "Verified" %}</span>
+            {% elif row.intent.status == "fulfilled" %}
+              <form method="post" action="{% url 'resume_founder_coin_rebrand' row.intent.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="prepare">
+                <button type="submit" class="founder-button">{% trans "Resume paid rebrand" %}</button>
+              </form>
+            {% elif row.intent.status == "settled" %}
+              <form method="post" action="{% url 'resume_founder_coin_rebrand' row.intent.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="complete">
+                <button type="submit" class="founder-button">{% trans "Complete paid order" %}</button>
+              </form>
+            {% elif row.method == "sui" %}
+              <a href="{% url 'sui_coin_bakery' %}?rebrand_sui_payment_intent={{ row.intent.pk }}#coin-rebrands">
+                {% trans "Recover existing SUI payment" %}
+              </a>
+            {% elif row.invoice_url %}
+              <a href="{{ row.invoice_url }}" rel="noopener noreferrer">
+                {% trans "View existing invoice" %}
+              </a>
+            {% else %}
+              <span>{% trans "Checkout unavailable" %}</span>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    <div
+      style="
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+        gap:16px;
+        margin-top:22px;
+      "
+    >
+      <div
+        class="founder-rebrand-step"
+        style="
+          border:1px solid rgba(148,163,184,.24);
+          border-radius:16px;
+          padding:18px;
+        "
+      >
+        <strong>
+          1. {% trans "Prepare Rebrand" %}
+        </strong>
+
+        <p class="founder-vending-note">
+          {% trans "Choose an owned Founder coin and the new HTTPS image URL. FANZ prepares and validates the intended on-chain image change." %}
+        </p>
+      </div>
+
+      <div
+        class="founder-rebrand-step"
+        style="
+          border:1px solid rgba(148,163,184,.24);
+          border-radius:16px;
+          padding:18px;
+        "
+      >
+        <strong>
+          2. {% trans "Verify Transaction" %}
+        </strong>
+
+        <p class="founder-vending-note">
+          {% trans "After your wallet performs the rebrand, submit the Sui transaction digest. FANZ independently verifies the exact on-chain change." %}
+        </p>
+      </div>
+    </div>
+
+    <div
+      style="
+        margin-top:24px;
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+        gap:18px;
+      "
+    >
+      <form
+        method="post"
+        action="{% url 'prepare_founder_coin_rebrand' %}"
+        class="founder-rebrand-step"
+        style="
+          border:1px solid rgba(148,163,184,.24);
+          border-radius:16px;
+          padding:18px;
+        "
+      >
+        {% csrf_token %}
+
+        <strong>
+          🧁 {% trans "Prepare Coin Rebrand" %}
+        </strong>
+
+        {% if bakery_assets %}
+          <div
+            class="founder-vending-field"
+            style="margin-top:16px;"
+          >
+            <label for="bakery-asset">
+              {% trans "Founder coin" %}
+            </label>
+
+            <select
+              id="bakery-asset"
+              name="asset_id"
+              required
+            >
+              <option value="">
+                {% trans "Choose your coin" %}
+              </option>
+
+              {% for asset in bakery_assets %}
+                <option value="{{ asset.pk }}">
+                  @{{ asset.founder_account.handle }}
+                  — {{ asset.symbol }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="founder-vending-field">
+            <label for="bakery-icon-url">
+              {% trans "New image URL" %}
+            </label>
+
+            <input
+              id="bakery-icon-url"
+              name="icon_url"
+              type="url"
+              required
+              autocomplete="off"
+              placeholder="https://..."
+            >
+          </div>
+
+          <p class="founder-vending-note">
+            {% trans "Genesis image" %}: {% trans "Included with vending" %}. {% trans "Rebrand fee" %}: $5.00. HTTPS.
+          </p>
+
+          <div
+            class="founder-vending-submit"
+            style="
+              display:grid;
+              grid-template-columns:
+                repeat(auto-fit,minmax(190px,1fr));
+              gap:10px;
+            "
+          >
+            <button
+              type="submit"
+              formaction="{% url 'prepare_founder_coin_rebrand' %}"
+              class="founder-button founder-button--premium"
+            >
+              🧁 {% trans "Prepare Rebrand" %}
+            </button>
+
+            <button
+              type="submit"
+              formaction="{% url 'start_founder_coin_rebrand_checkout' %}"
+              name="payment_method"
+              value="sui"
+              class="founder-button founder-button--premium"
+            >
+              💧 SUI ⚡ {% trans "Fastest" %}
+            </button>
+
+            <button
+              type="submit"
+              formaction="{% url 'start_founder_coin_rebrand_checkout' %}"
+              name="payment_method"
+              value="btc"
+              class="founder-button"
+            >
+              ₿ BTC · ~10+ min
+            </button>
+
+            <button
+              type="submit"
+              formaction="{% url 'start_founder_coin_rebrand_checkout' %}"
+              name="payment_method"
+              value="doge"
+              class="founder-button"
+            >
+              🐕 DOGE · {% trans "confirmation required" %}
+            </button>
+          </div>
+
+          <p
+            class="founder-vending-note"
+            style="margin-top:10px;"
+          >
+            {% trans "BTC and DOGE confirmation times are estimates and vary with network conditions." %}
+          </p>
+        {% else %}
+          <p
+            class="founder-vending-note"
+            style="margin-top:14px;"
+          >
+            {% trans "You do not currently own an active Founder coin available for rebranding." %}
+          </p>
+        {% endif %}
+      </form>
+
+      {% if historical_sui_recoveries %}
+        <section class="founder-rebrand-step" id="historical-sui-recoveries">
+          <strong>{% trans "Recover existing SUI payment" %}</strong>
+          {% for intent in historical_sui_recoveries %}
+            <p id="rebrand-historical-payment-{{ intent.pk }}">
+              <a href="{% url 'sui_coin_bakery' %}?rebrand_sui_payment_intent={{ intent.pk }}#coin-rebrands">
+                {% trans "Recover existing SUI payment" %} #{{ intent.pk }}
+              </a>
+              — {{ intent.get_status_display }}
+            </p>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if rebrand_sui_checkout %}
+        <div
+          class="founder-rebrand-step"
+          style="
+            border:1px solid rgba(56,189,248,.40);
+            border-radius:16px;
+            padding:18px;
+          "
+        >
+          {% if rebrand_sui_checkout.can_pay %}
+          <strong>
+            💧 {% trans "Pay Coin Rebrand with SUI" %}
+          </strong>
+
+          <div
+            class="founder-vending-quote-grid"
+            style="margin-top:16px;"
+          >
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Rebrand fee" %}</span>
+              <strong>$5.00</strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Amount" %}</span>
+              <strong>
+                {{ rebrand_sui_checkout.amount_sui }} SUI
+              </strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Network" %}</span>
+              <strong>{% trans "Sui Mainnet" %}</strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Send to" %}</span>
+              <strong
+                style="
+                  overflow-wrap:anywhere;
+                  word-break:break-all;
+                "
+              >
+                {{ rebrand_sui_checkout.recipient_address }}
+              </strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Quote expires" %}</span>
+              <strong>
+                {{ rebrand_sui_checkout.quote_expires_at }}
+              </strong>
+            </div>
+          </div>
+
+          <p
+            class="founder-vending-note"
+            style="margin-top:12px;"
+          >
+            {% trans "This payment purchases the Coin Rebrand entitlement. After payment, your current coin owner wallet will sign the separate on-chain rebrand transaction." %}
+          </p>
+
+          <form
+            method="post"
+            action="{% url 'verify_founder_coin_rebrand_sui_payment' %}"
+            id="rebrand-sui-payment-form"
+          >
+            {% csrf_token %}
+
+            <input
+              type="hidden"
+              name="payment_intent_id"
+              value="{{ rebrand_sui_checkout.payment_intent_id }}"
+            >
+
+            <input
+              id="rebrand-sui-tx-digest"
+              name="tx_digest"
+              type="hidden"
+              value=""
+            >
+
+            <p>{% trans "If you have already paid this quote, do not pay it again." %}</p>
+            <div class="founder-vending-submit">
+              <button
+                type="button"
+                id="rebrand-sui-wallet-pay"
+                class="founder-button founder-button--premium"
+                data-recipient-address="{{ rebrand_sui_checkout.recipient_address }}"
+                data-required-mist="{{ rebrand_sui_checkout.required_mist }}"
+              >
+                💧 {% trans "Pay $5 Rebrand with Sui Wallet" %}
+              </button>
+            </div>
+
+            <p
+              id="rebrand-sui-wallet-status"
+              class="founder-vending-note"
+              style="margin-top:10px;"
+            ></p>
+          </form>
+          {% else %}
+            <strong>{% trans "Recover existing SUI payment" %}</strong>
+            <p>{% trans "This quote cannot accept a new payment." %}</p>
+          {% endif %}
+
+          {% if rebrand_sui_checkout.can_recover %}
+          <hr>
+          <form
+            method="post"
+            action="{% url 'verify_founder_coin_rebrand_sui_payment' %}"
+            id="rebrand-sui-recovery-form"
+          >
+            {% csrf_token %}
+            <input type="hidden" name="payment_intent_id"
+                   value="{{ rebrand_sui_checkout.payment_intent_id }}">
+            <input type="hidden" name="recovery_mode" value="manual">
+
+            <p>
+              {% trans "Payment reference" %}:
+              #{{ rebrand_sui_checkout.payment_intent_id }}
+            </p>
+
+            <label for="rebrand-sui-manual-digest">
+              {% trans "Sui transaction digest" %}
+            </label>
+
+            <input
+              id="rebrand-sui-manual-digest"
+              name="tx_digest"
+              type="text"
+              maxlength="44"
+              required
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              style="width:100%;margin:10px 0;padding:12px;"
+            >
+
+            <p class="founder-vending-note">
+              {% trans "Already paid? Submit your existing transaction digest for manual review. This does not verify payment, create a charge, or grant an entitlement." %}
+            </p>
+
+            <button type="submit" class="founder-button">
+              {% trans "Submit payment recovery" %}
+            </button>
+          </form>
+
+          {% for claim in rebrand_sui_checkout.recovery_claims %}
+            <p class="founder-vending-note" style="overflow-wrap:anywhere;">
+              {% trans "Unverified recovery claim recorded for manual review" %}:
+              {{ claim.tx_digest }}
+            </p>
+          {% endfor %}
+
+          {% else %}
+            <p class="founder-vending-note">
+              {% trans "Contact FANZ support with your original payment reference." %}
+            </p>
+          {% endif %}
+        </div>
+      {% endif %}
+
+
+      {% for recovery in image_recoveries %}
+      <section class="founder-rebrand-step"
+               style="margin:14px 0;padding:18px;border:1px solid rgba(148,163,184,.24);border-radius:16px;">
+        <strong>
+          {% trans "Recover existing Coin Image publication" %}
+          · @{{ recovery.handle }}
+        </strong>
+
+        <form method="post"
+              id="bakery-image-recovery-form-{{ recovery.asset_id }}"
+              action="{% url 'verify_founder_coin_rebrand' %}">
+          {% csrf_token %}
+          <input type="hidden" name="asset_id" value="{{ recovery.asset_id }}">
+          <input type="hidden" name="recovery_mode" value="reconcile_image">
+
+          {% if recovery.own_preparation %}
+            <label for="bakery-recovery-digest-{{ recovery.asset_id }}">
+              {% trans "Image publication transaction digest" %}
+            </label>
+            <input type="text"
+                   id="bakery-recovery-digest-{{ recovery.asset_id }}"
+                   name="tx_digest"
+                   value="{{ recovery.tx_digest }}"
+                   autocomplete="off"
+                   autocapitalize="none"
+                   spellcheck="false"
+                   maxlength="44"
+                   required
+                   style="width:100%;margin:10px 0;padding:12px;">
+            <p class="founder-vending-note">
+              {% trans "Already signed and published? Verify the existing transaction instead of signing again." %}
+            </p>
+          {% else %}
+            <p class="founder-vending-note">
+              {% trans "A previous owner's image transaction remains pending. Only a confirmed outcome can reconcile it. No previous payment entitlement is transferred to you." %}
+            </p>
+          {% endif %}
+
+          <button class="founder-button" type="submit">
+            {% trans "Reconcile existing image publication" %}
+          </button>
+
+          <p class="founder-vending-note">
+            {% trans "This does not create a charge or submit a new blockchain transaction. Unresolved transactions remain pending." %}
+          </p>
+        </form>
+      </section>
+      {% endfor %}
+
+      <form
+        method="post"
+        action="{% url 'verify_founder_coin_rebrand' %}"
+        class="founder-rebrand-step"
+        style="
+          border:1px solid rgba(148,163,184,.24);
+          border-radius:16px;
+          padding:18px;
+        "
+      >
+        {% csrf_token %}
+
+        <strong>
+          🪙 {% trans "Sign & Publish Rebrand" %}
+        </strong>
+
+        {% if bakery_rebrand %}
+          <div
+            class="founder-vending-quote-grid"
+            style="margin-bottom:18px;"
+          >
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Image action" %}</span>
+              <strong>
+                {{ bakery_rebrand.image_action|default:"rebrand"|title }}
+              </strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "FANZ service fee" %}</span>
+              <strong>
+                ${{ bakery_rebrand.price_usd|default:"5.00" }}
+              </strong>
+            </div>
+
+            {% if bakery_rebrand.payment_intent_id %}
+              <div class="founder-vending-quote-row">
+                <span>{% trans "Payment entitlement" %}</span>
+                <strong>
+                  #{{ bakery_rebrand.payment_intent_id }}
+                  · {% trans "Paid" %}
+                </strong>
+              </div>
+            {% endif %}
+          </div>
+          <input
+            type="hidden"
+            name="asset_id"
+            value="{{ bakery_rebrand.asset_id }}"
+          >
+          <input
+            type="hidden"
+            name="payment_intent_id"
+            value="{{ bakery_rebrand.payment_intent_id|default:'' }}"
+          >
+
+          <div
+            class="founder-vending-quote-grid"
+            style="margin-top:16px;"
+          >
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Founder" %}</span>
+              <strong>
+                @{{ bakery_rebrand.handle }}
+              </strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Coin" %}</span>
+              <strong>
+                {{ bakery_rebrand.symbol }}
+              </strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "New image" %}</span>
+              <strong
+                style="
+                  overflow-wrap:anywhere;
+                  word-break:break-word;
+                "
+              >
+                {{ bakery_rebrand.icon_url }}
+              </strong>
+            </div>
+
+            <div class="founder-vending-quote-row">
+              <span>{% trans "Owner wallet" %}</span>
+              <strong
+                style="
+                  overflow-wrap:anywhere;
+                  word-break:break-all;
+                "
+              >
+                {{ bakery_rebrand.owner_address }}
+              </strong>
+            </div>
+          </div>
+
+          <p class="founder-vending-note">
+            {% trans "Approve the prepared image change with the current owner wallet. FANZ captures the transaction digest and verifies the on-chain rebrand automatically." %}
+          </p>
+
+          <div
+            class="founder-vending-submit"
+            style="margin:18px 0;"
+          >
+            <button
+              type="button"
+              id="bakery-wallet-publish"
+              class="founder-button founder-button--premium"
+              data-owner-address="{{ bakery_rebrand.owner_address }}"
+              data-transaction-bytes="{{ bakery_rebrand.transaction_bytes_b64 }}"
+              data-image-action="{{ bakery_rebrand.image_action }}"
+              data-payment-intent-id="{{ bakery_rebrand.payment_intent_id|default:'' }}"
+            >
+              🪙 {% trans "Sign & Publish with Sui Wallet" %}
+            </button>
+
+            <p
+              id="bakery-wallet-status"
+              class="founder-vending-note"
+              style="margin-top:10px;"
+            ></p>
+          </div>
+
+          <input
+            id="bakery-tx-digest"
+            name="tx_digest"
+            type="hidden"
+            value=""
+          >
+        {% else %}
+          <p
+            class="founder-vending-note"
+            style="margin-top:14px;"
+          >
+            {% trans "Prepare a coin rebrand first. FANZ will then connect the current owner wallet for signing and automatic verification." %}
+          </p>
+        {% endif %}
+      </form>
+    </div>
+
+  </div>
+</section>

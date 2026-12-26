@@ -297,6 +297,27 @@
         {% include "auctions/includes/_ai_business_dashboard.html" %}
     {% endif %}
 
+    {% if profile_user.username|lower == "sui" and profile.is_platform_account %}
+        <section class="profile-feed-section">
+            <div class="featured-post-card">
+                <h2>🧁 {% trans "Coin Bakery" %}</h2>
+                <p>{% trans "FREE matching custom meme coin — optional" %}</p>
+                <h3>FANZ Node Runner (FNR)</h3>
+                {% if language == "es" %}
+                    <p>Coin Factory (previsto): creación de moneda personalizada por 20 USD. Por cada venta inicial elegible atribuida a un nodo inscrito, 10 USD corresponden al operador del nodo y 10 USD a FANZ, antes de costos y ajustes.</p>
+                    <p>El reparto 50/50 se aplica a ventas iniciales elegibles verificadas, no a monedas gratuitas. Las comisiones y los pagos a operadores de nodos aún no están habilitados para este producto.</p>
+                {% elif language == "pt" %}
+                    <p>Coin Factory (planejado): criação de moeda personalizada por US$ 20. Em cada venda inicial elegível atribuída a um nó inscrito, US$ 10 cabem ao operador do nó e US$ 10 à FANZ, antes de custos e ajustes.</p>
+                    <p>A divisão 50/50 vale para vendas iniciais elegíveis verificadas, não para moedas gratuitas. As comissões e os pagamentos aos operadores ainda não estão habilitados para este produto.</p>
+                {% else %}
+                    <p>Planned Coin Factory: $20 custom coin creation. On an eligible initial sale attributed to an enrolled node, $10 goes to the node operator and $10 to FANZ before costs and adjustments.</p>
+                    <p>The 50/50 split applies to verified eligible initial sales, not free matching coins. Node commissions and payouts are not yet enabled for this product.</p>
+                {% endif %}
+                <a class="auth-primary-btn profile-edit-btn" href="{% url 'sui_coin_bakery' %}">{% trans "Coin Bakery" %} · {% trans "Coin Rebrands" %}</a>
+            </div>
+        </section>
+    {% endif %}
+
     {% if ai_service %}
         {% include "auctions/includes/_ai_service_marketing.html" %}
     {% endif %}
