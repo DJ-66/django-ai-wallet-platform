@@ -135,6 +135,13 @@ def create_payment_intent_invoice(payment_intent):
             .get(pk=payment_intent.pk)
         )
 
+        from .founder_services import is_protected_founder_purchase_intent
+
+        if is_protected_founder_purchase_intent(locked):
+            raise BTCPayError(
+                "Protected Founder payment requires operator reconciliation."
+            )
+
         if locked.btcpay_invoice_id:
             return locked
 

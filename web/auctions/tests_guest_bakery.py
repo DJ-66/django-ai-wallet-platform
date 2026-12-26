@@ -29,7 +29,7 @@ class GuestBakeryTests(TestCase):
         for lang in ("en", "es", "pt"):
             with self.subTest(lang=lang):
                 response = self.client.get(reverse("founder_tienda"), {"lang": lang}, HTTP_ACCEPT_LANGUAGE=lang)
-                self.assertContains(response, "FANZ Bakery")
+                self.assertContains(response, "FANZ Tienda")
                 self.assertContains(response, "@xo")
                 self.assertTemplateUsed(response, "auctions/founder_tienda_guest.html")
                 self.assertEqual([row.pk for row in response.context["fixed_listings"]], [self.listing.pk])
@@ -52,7 +52,6 @@ class GuestBakeryTests(TestCase):
         response = self.client.get(reverse("founder_tienda"), {
             "vending_item": "not-an-id",
             "sui_payment_intent": "not-an-id",
-            "rebrand_sui_payment_intent": "not-an-id",
         })
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "private-rebrand-marker")
@@ -60,6 +59,29 @@ class GuestBakeryTests(TestCase):
             with self.subTest(key=key):
                 with self.assertRaises(KeyError):
                     response.context[key]
+
+    def test_legacy_rebrand_url_redirects_without_revealing_checkout(self):
+        session = self.client.session
+        session["founder_coin_rebrand"] = {"marker": "private-rebrand-marker"}
+        session.save()
+        response = self.client.get(
+            reverse("founder_tienda"), {"rebrand_sui_payment_intent": "not-an-id"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("sui_coin_bakery") + "?rebrand_sui_payment_intent=not-an-id#coin-rebrands",
+        )
+        response = self.client.get(response["Location"].split("#")[0])
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "private-rebrand-marker")
+        self.assertNotContains(response, 'name="sui_recipient_address"')
+        for key in ("vending_item", "sui_checkout", "bakery_assets", "bakery_rebrand"):
+            with self.assertRaises(KeyError):
+                response.context[key]
+
+    def test_guest_coin_bakery_is_read_only(self):
+        self.assertEqual(self.client.post(reverse("sui_coin_bakery")).status_code, 405)
 
     def test_guest_storefront_is_read_only(self):
         response = self.client.post(reverse("founder_tienda"))

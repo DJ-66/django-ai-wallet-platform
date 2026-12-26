@@ -9,6 +9,8 @@ from .founder_ledger import (
 )
 from .founder_services import (
     get_authoritative_root,
+    is_protected_founder,
+    is_protected_founder_purchase_intent,
 )
 from .models import (
     FounderAccount,
@@ -69,6 +71,9 @@ def _validate_external_listing(
     buyer,
     payment_method,
 ):
+    if is_protected_founder(listing.founder_account):
+        raise P2PPaymentError("Protected Founder property cannot be purchased.")
+
     method = str(
         payment_method or ""
     ).strip().lower()
@@ -280,6 +285,11 @@ def freeze_p2p_sui_quote(
         .get(pk=payment_intent_id)
     )
 
+    if is_protected_founder_purchase_intent(intent):
+        raise P2PPaymentError(
+            "Protected Founder payment requires operator reconciliation."
+        )
+
     metadata = dict(
         intent.metadata or {}
     )
@@ -437,6 +447,11 @@ def refresh_p2p_sui_quote(
         .select_for_update()
         .get(pk=payment_intent_id)
     )
+
+    if is_protected_founder_purchase_intent(intent):
+        raise P2PPaymentError(
+            "Protected Founder payment requires operator reconciliation."
+        )
 
     metadata = dict(
         intent.metadata or {}
@@ -950,6 +965,11 @@ def fulfill_p2p_external_founder_purchase(
         .get(pk=listing_id)
     )
 
+    if is_protected_founder(locked_listing.founder_account):
+        raise P2PPaymentError(
+            "Protected Founder payment requires operator reconciliation."
+        )
+
     if (
         locked_listing.status
         != FounderListing.STATUS_ACTIVE
@@ -1007,6 +1027,9 @@ def fulfill_p2p_external_founder_purchase(
             pk=locked_listing.founder_account_id
         )
     )
+
+    if is_protected_founder(founder):
+        raise P2PPaymentError("Protected Founder property cannot transfer.")
 
     if (
         founder.owner_root_id

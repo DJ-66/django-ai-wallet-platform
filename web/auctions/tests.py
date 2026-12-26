@@ -4316,6 +4316,178 @@ class FounderVendingTiendaViewTests(TestCase):
             "Enjoy your Founder property!",
         )
 
+    def test_separate_coin_checkout_preserves_legacy_reservation(self):
+        from auctions.models import FounderCartItem
+        from django.urls import reverse
+
+        response = self.client.post(
+            reverse("quote_founder_vending"),
+            {
+                "wanted_handle": "q7xz",
+                "budget_credits": "50000",
+                "purchase_mode": "self",
+                "checkout_surface": "sui",
+                "sui_recipient_address": "0x" + "a" * 64,
+            },
+        )
+        item = FounderCartItem.objects.get(cart__purchaser=self.buyer)
+        location = reverse("sui_coin_bakery") + f"?vending_item={item.pk}"
+        self.assertEqual(response["Location"], location)
+        page = self.client.get(location)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context["vending_item"].pk, item.pk)
+        self.assertContains(page, 'name="sui_recipient_address"')
+        self.assertContains(page, 'name="checkout_surface" value="sui"')
+        self.assertEqual(
+            self.client.get(
+                reverse("founder_tienda"), {"vending_item": item.pk}
+            )["Location"],
+            location,
+        )
+        self.client.force_login(self.other)
+        self.assertIsNone(self.client.get(location).context["vending_item"])
+        self.client.force_login(self.buyer)
+        response = self.client.post(
+            reverse("cancel_founder_vending", args=[item.pk]),
+            {"checkout_surface": "sui"},
+        )
+        self.assertEqual(response["Location"], reverse("sui_coin_bakery"))
+
+    def _check_address_free_bakery_round_trip(self, mode):
+        from auctions.models import FounderCartItem
+        from django.urls import reverse
+
+        response = self.client.post(
+            reverse("quote_founder_vending"),
+            {
+                "wanted_handle": "q7xz",
+                "budget_credits": "50000",
+                "purchase_mode": mode,
+                "checkout_surface": "sui",
+                "gift_recipient_email": "gift@example.com" if mode == "gift" else "",
+            },
+        )
+        item = FounderCartItem.objects.get(cart__purchaser=self.buyer)
+        self.assertEqual(item.checkout_origin, FounderCartItem.CHECKOUT_SUI)
+        self.assertEqual(item.sui_recipient_address, "")
+        self.assertEqual(item.purchase_mode, mode)
+
+        location = reverse("sui_coin_bakery") + f"?vending_item={item.pk}"
+        self.assertRedirects(response, location, fetch_redirect_response=False)
+        page = self.client.get(location)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context["vending_item"].pk, item.pk)
+        self.assertContains(page, 'name="checkout_surface" value="sui"')
+        self.assertRedirects(
+            self.client.get(reverse("founder_tienda"), {"vending_item": item.pk}),
+            location,
+            fetch_redirect_response=False,
+        )
+
+        self.client.force_login(self.other)
+        for route in ("founder_tienda", "sui_coin_bakery"):
+            page = self.client.get(reverse(route), {"vending_item": item.pk})
+            self.assertEqual(page.status_code, 200)
+            self.assertIsNone(page.context["vending_item"])
+
+        self.client.force_login(self.buyer)
+        self.assertRedirects(
+            self.client.post(
+                reverse("cancel_founder_vending", args=[item.pk]),
+                {"checkout_surface": "tienda"},
+            ),
+            reverse("sui_coin_bakery"),
+            fetch_redirect_response=False,
+        )
+
+    def test_address_free_bakery_self_round_trip(self):
+        self._check_address_free_bakery_round_trip("self")
+
+    def test_address_free_bakery_gift_round_trip(self):
+        self._check_address_free_bakery_round_trip("gift")
+
+    def test_persisted_tienda_origin_cannot_be_overridden(self):
+        from auctions.models import FounderCartItem
+        from django.urls import reverse
+
+        response = self._quote()
+        item = FounderCartItem.objects.get(cart__purchaser=self.buyer)
+        self.assertEqual(item.checkout_origin, FounderCartItem.CHECKOUT_TIENDA)
+        location = reverse("founder_tienda") + f"?vending_item={item.pk}"
+        self.assertRedirects(response, location, fetch_redirect_response=False)
+        self.assertRedirects(
+            self.client.get(reverse("sui_coin_bakery"), {"vending_item": item.pk}),
+            location,
+            fetch_redirect_response=False,
+        )
+        self.assertRedirects(
+            self.client.post(
+                reverse("cancel_founder_vending", args=[item.pk]),
+                {"checkout_surface": "sui"},
+            ),
+            reverse("founder_tienda"),
+            fetch_redirect_response=False,
+        )
+
+    def test_legacy_address_checkout_still_reopens_bakery(self):
+        from auctions.models import FounderCartItem
+        from django.urls import reverse
+
+        self._quote(sui_address="0x" + "a" * 64)
+        item = FounderCartItem.objects.get(cart__purchaser=self.buyer)
+        self.assertEqual(item.checkout_origin, FounderCartItem.CHECKOUT_SUI)
+        FounderCartItem.objects.filter(pk=item.pk).update(checkout_origin=None)
+
+        location = reverse("sui_coin_bakery") + f"?vending_item={item.pk}"
+        self.assertRedirects(
+            self.client.get(reverse("founder_tienda"), {"vending_item": item.pk}),
+            location,
+            fetch_redirect_response=False,
+        )
+
+    def test_legacy_address_free_origin_remains_unknown(self):
+        from auctions.models import FounderCartItem
+        from django.urls import reverse
+
+        self._quote()
+        item = FounderCartItem.objects.get(cart__purchaser=self.buyer)
+        FounderCartItem.objects.filter(pk=item.pk).update(checkout_origin=None)
+
+        for route in ("founder_tienda", "sui_coin_bakery"):
+            page = self.client.get(reverse(route), {"vending_item": item.pk})
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page.context["vending_item"].pk, item.pk)
+        item.refresh_from_db()
+        self.assertIsNone(item.checkout_origin)
+
+    def test_invalid_checkout_origin_does_not_reserve_name(self):
+        from auctions.models import FounderCartItem
+        from django.urls import reverse
+
+        response = self.client.post(reverse("quote_founder_vending"), {
+            "wanted_handle": "q7xz",
+            "budget_credits": "50000",
+            "purchase_mode": "self",
+            "checkout_surface": "unexpected",
+        })
+        self.assertRedirects(
+            response, reverse("founder_tienda"), fetch_redirect_response=False
+        )
+        self.assertFalse(
+            FounderCartItem.objects.filter(cart__purchaser=self.buyer).exists()
+        )
+
+    def test_name_only_quote_has_no_coin_input_or_bundle(self):
+        from django.urls import reverse
+
+        response = self._quote()
+        self.assertTrue(response["Location"].startswith(reverse("founder_tienda")))
+        page = self.client.get(response["Location"])
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'name="sui_recipient_address"')
+        self.assertNotContains(page, 'class="founder-bundle-card"')
+        self.assertNotContains(page, 'name="checkout_surface"')
+
     def test_other_user_cannot_view_vending_item(self):
         from auctions.models import FounderCartItem
         from django.urls import reverse
@@ -7373,6 +7545,604 @@ class FounderSuiVerifyViewTests(TestCase):
 
         settle_mock.assert_not_called()
 
+    def _r5_01_fresh_quote(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        metadata = dict(self.intent.metadata)
+        metadata.update(
+            founder_cart_item_id=self.item.pk,
+            sui_network="mainnet",
+            sui_quote_expires_at=(
+                timezone.now() + timedelta(minutes=15)
+            ).isoformat(),
+        )
+
+        self.intent.metadata = metadata
+        self.intent.save(update_fields=["metadata"])
+
+    def _r5_01_page(self, surface, *, item_only=False, params=None):
+        from django.urls import reverse
+
+        self.item.checkout_origin = surface
+        self.item.save(update_fields=["checkout_origin"])
+
+        route = (
+            "sui_coin_bakery"
+            if surface == "sui" else "founder_tienda"
+        )
+
+        data = {"vending_item": self.item.pk}
+
+        if not item_only:
+            data["sui_payment_intent"] = self.intent.pk
+
+        if params is not None:
+            data.update(params)
+
+        page = self.client.get(reverse(route), data)
+
+        self.assertEqual(page.status_code, 200)
+        return page
+
+    def _r5_01_assert_recovery(self, page):
+        from django.urls import reverse
+
+        self.assertNotContains(
+            page, 'id="founder-sui-wallet-pay"'
+        )
+        self.assertNotContains(page, self.recipient)
+
+        self.assertNotContains(
+            page,
+            reverse("buy_founder_vending", args=[self.item.pk]),
+        )
+
+        self.assertContains(
+            page, 'id="founder-sui-recovery-form"'
+        )
+
+        self.assertContains(
+            page, 'id="historical-sui-digest"'
+        )
+
+        self.assertContains(
+            page, reverse("verify_founder_sui_payment")
+        )
+
+    def test_r5_final_cross_storefront_rejected_bookmark(self):
+        from django.urls import reverse
+
+        self._r5_01_fresh_quote()
+
+        for origin, wrong_route in (
+            ("tienda", "sui_coin_bakery"),
+            ("sui", "founder_tienda"),
+        ):
+            with self.subTest(origin=origin):
+                self.item.checkout_origin = origin
+                self.item.save(update_fields=["checkout_origin"])
+
+                page = self.client.get(
+                    reverse(wrong_route),
+                    {
+                        "vending_item": self.item.pk,
+                        "sui_payment_intent": "invalid-intent",
+                    },
+                    follow=True,
+                )
+
+                self.assertEqual(page.status_code, 200)
+                self.assertTrue(page.redirect_chain)
+                self.assertIn(
+                    "sui_payment_intent=invalid-intent",
+                    page.redirect_chain[0][0],
+                )
+                self.assertNotContains(
+                    page, 'id="founder-sui-wallet-pay"'
+                )
+                self.assertNotContains(
+                    page, 'id="founder-sui-recovery-form"'
+                )
+                self.assertNotContains(page, self.recipient)
+                self.assertNotContains(
+                    page,
+                    reverse("buy_founder_vending", args=[self.item.pk]),
+                )
+
+    def _r5_final_unlinked_sui_item(self):
+        from .models import FounderCartItem
+
+        return FounderCartItem.objects.create(
+            cart=self.cart,
+            wanted_handle="svfz",
+            budget_credits=215,
+            list_price_credits=200,
+            payment_method=FounderCartItem.PAYMENT_SUI,
+            status=FounderCartItem.STATUS_QUOTED,
+            quoted_at=self.item.quoted_at,
+            reservation_expires_at=self.item.reservation_expires_at,
+        )
+
+    def _r5_final_assert_blocked_bookmark(
+        self, item, origin, wrong_route, intent_value
+    ):
+        from urllib.parse import parse_qs, urlsplit
+        from django.urls import reverse
+
+        item.checkout_origin = origin
+        item.save(update_fields=["checkout_origin"])
+
+        right_route = (
+            "sui_coin_bakery"
+            if origin == "sui" else "founder_tienda"
+        )
+        data = {
+            "vending_item": item.pk,
+            "sui_payment_intent": intent_value,
+        }
+
+        crossed = self.client.get(
+            reverse(wrong_route), data, follow=True
+        )
+        self.assertTrue(crossed.redirect_chain)
+
+        redirect_url = urlsplit(crossed.redirect_chain[0][0])
+        self.assertEqual(redirect_url.path, reverse(right_route))
+
+        query = parse_qs(
+            redirect_url.query, keep_blank_values=True
+        )
+        self.assertEqual(query["vending_item"], [str(item.pk)])
+        self.assertEqual(
+            query["sui_payment_intent"], [str(intent_value)]
+        )
+
+        direct = self.client.get(reverse(right_route), data)
+
+        for page in (crossed, direct):
+            self.assertEqual(page.status_code, 200)
+            self.assertIsNone(page.context["sui_checkout"])
+            self.assertFalse(page.context["vending_buy_allowed"])
+            self.assertNotContains(
+                page, 'id="founder-sui-wallet-pay"'
+            )
+            self.assertNotContains(
+                page, 'id="founder-sui-recovery-form"'
+            )
+            self.assertNotContains(page, self.recipient)
+            self.assertNotContains(
+                page,
+                reverse("buy_founder_vending", args=[item.pk]),
+            )
+
+    def test_r5_final_empty_cross_storefront_bookmark(self):
+        self._r5_01_fresh_quote()
+        unlinked = self._r5_final_unlinked_sui_item()
+
+        for item in (self.item, unlinked):
+            for origin, wrong_route in (
+                ("tienda", "sui_coin_bakery"),
+                ("sui", "founder_tienda"),
+            ):
+                with self.subTest(item=item.pk, origin=origin):
+                    self._r5_final_assert_blocked_bookmark(
+                        item, origin, wrong_route, ""
+                    )
+
+    def test_r5_final_mismatched_cross_storefront_bookmark(self):
+        self._r5_01_fresh_quote()
+        other = self._r5_final_unlinked_sui_item()
+
+        self.assertEqual(self.item.payment_intent_id, self.intent.pk)
+        self.assertNotEqual(self.item.pk, other.pk)
+
+        for origin, wrong_route in (
+            ("tienda", "sui_coin_bakery"),
+            ("sui", "founder_tienda"),
+        ):
+            with self.subTest(origin=origin):
+                self._r5_final_assert_blocked_bookmark(
+                    other, origin, wrong_route, self.intent.pk
+                )
+
+    def test_r5_final_valid_cross_storefront_bookmark(self):
+        from django.urls import reverse
+
+        self._r5_01_fresh_quote()
+
+        for origin, wrong_route in (
+            ("tienda", "sui_coin_bakery"),
+            ("sui", "founder_tienda"),
+        ):
+            with self.subTest(origin=origin):
+                self.item.checkout_origin = origin
+                self.item.save(update_fields=["checkout_origin"])
+
+                page = self.client.get(
+                    reverse(wrong_route),
+                    {
+                        "vending_item": self.item.pk,
+                        "sui_payment_intent": self.intent.pk,
+                    },
+                    follow=True,
+                )
+
+                self.assertEqual(page.status_code, 200)
+                self.assertTrue(page.redirect_chain)
+                self.assertContains(
+                    page, 'id="founder-sui-wallet-pay"'
+                )
+
+    def _r5_final_preflight(self, **overrides):
+        from django.urls import reverse
+
+        data = {
+            "vending_item": self.item.pk,
+            "payment_intent_id": self.intent.pk,
+        }
+        data.update(overrides)
+
+        return self.client.post(
+            reverse("founder_sui_payment_preflight"),
+            data,
+        )
+
+    def test_r5_final_preflight_active_quote(self):
+        self._r5_01_fresh_quote()
+
+        response = self._r5_final_preflight()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "can_pay": True,
+            "recipient_address": self.recipient,
+            "required_mist": "13630143335",
+        })
+        self.assertEqual(
+            response["Cache-Control"], "no-store"
+        )
+
+    def test_r5_final_preflight_expired_reservation(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self._r5_01_fresh_quote()
+
+        self.item.reservation_expires_at = (
+            timezone.now() - timedelta(seconds=1)
+        )
+        self.item.save(
+            update_fields=["reservation_expires_at"]
+        )
+
+        response = self._r5_final_preflight()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {"can_pay": False})
+
+    def test_r5_final_preflight_expired_quote(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self._r5_01_fresh_quote()
+
+        self.intent.metadata["sui_quote_expires_at"] = (
+            timezone.now() - timedelta(seconds=1)
+        ).isoformat()
+        self.intent.save(update_fields=["metadata"])
+
+        response = self._r5_final_preflight()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {"can_pay": False})
+
+    def test_r5_final_preflight_paid_intent(self):
+        from django.utils import timezone
+
+        self._r5_01_fresh_quote()
+
+        self.intent.paid_at = timezone.now()
+        self.intent.save(update_fields=["paid_at"])
+
+        response = self._r5_final_preflight()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {"can_pay": False})
+
+    def test_r5_final_preflight_invalid_binding(self):
+        self._r5_01_fresh_quote()
+
+        for overrides in (
+            {"vending_item": "invalid-item"},
+            {"payment_intent_id": "invalid-intent"},
+            {"vending_item": ""},
+            {"payment_intent_id": ""},
+        ):
+            with self.subTest(overrides=overrides):
+                response = self._r5_final_preflight(**overrides)
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(
+                    response.json(), {"can_pay": False}
+                )
+
+    def test_r5_final_preflight_foreign_user(self):
+        from django.contrib.auth.models import User
+
+        self._r5_01_fresh_quote()
+
+        other = User.objects.create_user(
+            username="r5-final-foreign-user"
+        )
+        self.client.force_login(other)
+
+        response = self._r5_final_preflight()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {"can_pay": False})
+
+    def test_r5_final_preflight_requires_authentication(self):
+        self._r5_01_fresh_quote()
+        self.client.logout()
+
+        response = self._r5_final_preflight()
+        self.assertEqual(response.status_code, 302)
+
+    def test_r5_final_preflight_requires_post(self):
+        from django.urls import reverse
+
+        response = self.client.get(
+            reverse("founder_sui_payment_preflight")
+        )
+        self.assertEqual(response.status_code, 405)
+
+    def test_r5_final_preflight_requires_csrf(self):
+        from django.test import Client
+        from django.urls import reverse
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+
+        response = client.post(
+            reverse("founder_sui_payment_preflight"),
+            {
+                "vending_item": self.item.pk,
+                "payment_intent_id": self.intent.pk,
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_r5_01_active_frozen_quote_can_pay_on_both_surfaces(self):
+        self._r5_01_fresh_quote()
+
+        for surface in ("tienda", "sui"):
+            for item_only in (False, True):
+                with self.subTest(surface=surface, item_only=item_only):
+                    page = self._r5_01_page(
+                        surface, item_only=item_only,
+                    )
+
+                    self.assertContains(
+                        page, 'id="founder-sui-wallet-pay"'
+                    )
+                    self.assertContains(page, self.recipient)
+                    self.assertContains(
+                        page, 'data-required-mist="13630143335"'
+                    )
+
+                    self.assertNotContains(
+                        page, 'id="founder-sui-recovery-form"'
+                    )
+
+    def test_r5_01_terminal_and_processing_intents_cannot_pay_again(self):
+        from .models import PaymentIntent
+
+        self._r5_01_fresh_quote()
+
+        for state in (
+            "processing",
+            "settled",
+            "fulfilled",
+            "expired",
+            "invalid",
+            "invoice_created",
+        ):
+            self.intent.status = state
+            self.intent.save(update_fields=["status"])
+
+            original = PaymentIntent.objects.filter(
+                pk=self.intent.pk
+            ).values().get()
+
+            for surface in ("tienda", "sui"):
+                with self.subTest(status=state, surface=surface):
+                    self._r5_01_assert_recovery(
+                        self._r5_01_page(surface)
+                    )
+                    self._r5_01_assert_recovery(
+                        self._r5_01_page(surface, item_only=True)
+                    )
+
+            self.assertEqual(
+                PaymentIntent.objects.filter(
+                    pk=self.intent.pk
+                ).values().get(),
+                original,
+            )
+
+    def test_r5_01_inactive_reservations_never_solicit_payment(self):
+        from .models import FounderCartItem
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self._r5_01_fresh_quote()
+
+        future = timezone.now() + timedelta(hours=1)
+        past = timezone.now() - timedelta(seconds=1)
+
+        for state, expiry in (
+            (FounderCartItem.STATUS_EXPIRED, future),
+            (FounderCartItem.STATUS_CANCELLED, future),
+            (FounderCartItem.STATUS_PURCHASED, future),
+            (FounderCartItem.STATUS_QUOTED, past),
+            (FounderCartItem.STATUS_QUOTED, None),
+        ):
+            self.item.status = state
+            self.item.reservation_expires_at = expiry
+            self.item.save(update_fields=[
+                "status", "reservation_expires_at",
+            ])
+
+            for surface in ("tienda", "sui"):
+                with self.subTest(state=state, surface=surface):
+                    self._r5_01_assert_recovery(
+                        self._r5_01_page(surface)
+                    )
+
+    def test_r5_01_malformed_or_expired_quotes_are_verification_only(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self._r5_01_fresh_quote()
+
+        original = dict(self.intent.metadata)
+
+        for key, value in (
+            ("sui_quote_expires_at", (
+                timezone.now() - timedelta(seconds=1)
+            ).isoformat()),
+            ("sui_quote_expires_at", "malformed"),
+            ("sui_quote_expires_at", ""),
+            ("sui_recipient_address", ""),
+            ("sui_required_mist", "0"),
+            ("sui_required_mist", "1.5"),
+            ("sui_amount", "999"),
+            ("sui_network", "testnet"),
+            ("founder_cart_item_id", self.item.pk + 999),
+        ):
+            self.intent.metadata = {**original, key: value}
+            self.intent.save(update_fields=["metadata"])
+
+            for surface in ("tienda", "sui"):
+                with self.subTest(field=key, surface=surface):
+                    self._r5_01_assert_recovery(
+                        self._r5_01_page(surface)
+                    )
+
+    def test_r5_01_mismatched_bookmark_does_not_fall_back_to_purchase(self):
+        from django.urls import reverse
+
+        self._r5_01_fresh_quote()
+
+        for surface in ("tienda", "sui"):
+            page = self._r5_01_page(
+                surface,
+                params={
+                    "vending_item": self.item.pk + 999,
+                },
+            )
+
+            self.assertNotContains(
+                page, 'id="founder-sui-wallet-pay"'
+            )
+            self.assertNotContains(page, self.recipient)
+            self.assertNotContains(
+                page, 'id="founder-sui-recovery-form"'
+            )
+            self.assertNotContains(
+                page,
+                reverse("buy_founder_vending", args=[self.item.pk]),
+            )
+
+    def test_r5_01_foreign_bookmark_cannot_expose_instructions(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        self._r5_01_fresh_quote()
+
+        foreign = get_user_model().objects.create_user(
+            username="r5-vending-foreign"
+        )
+
+        self.client.force_login(foreign)
+
+        for route in ("founder_tienda", "sui_coin_bakery"):
+            page = self.client.get(reverse(route), {
+                "vending_item": self.item.pk,
+                "sui_payment_intent": self.intent.pk,
+            })
+
+            self.assertEqual(page.status_code, 200)
+            self.assertNotContains(page, self.recipient)
+            self.assertNotContains(
+                page, 'id="founder-sui-wallet-pay"'
+            )
+            self.assertNotContains(
+                page, 'id="founder-sui-recovery-form"'
+            )
+
+    def test_r5_01_unissued_quote_retains_safe_preparation_action(self):
+        from django.urls import reverse
+
+        self.intent.metadata = {
+            "payment_method": "sui",
+            "founder_cart_item_id": self.item.pk,
+        }
+        self.intent.save(update_fields=["metadata"])
+
+        for surface in ("tienda", "sui"):
+            page = self._r5_01_page(surface, item_only=True)
+
+            self.assertContains(
+                page,
+                reverse("buy_founder_vending", args=[self.item.pk]),
+            )
+            self.assertNotContains(
+                page, 'id="founder-sui-wallet-pay"'
+            )
+
+    def test_r5_01_stale_purchase_post_never_reprices_or_creates_intent(self):
+        from unittest.mock import patch
+        from django.urls import reverse
+        from .models import PaymentIntent, WalletTransaction
+
+        self._r5_01_fresh_quote()
+
+        url = reverse(
+            "buy_founder_vending",
+            args=[self.item.pk],
+        )
+
+        count = PaymentIntent.objects.count()
+        wallet_count = WalletTransaction.objects.count()
+
+        for state in (
+            "settled", "fulfilled", "processing", "expired"
+        ):
+            self.intent.status = state
+            self.intent.save(update_fields=["status"])
+
+            before = PaymentIntent.objects.filter(
+                pk=self.intent.pk
+            ).values().get()
+
+            with patch(
+                "auctions.sui_quote_services.quote_sui_payment",
+                side_effect=AssertionError("Unexpected provider request"),
+            ) as quote:
+                response = self.client.post(url)
+                self.assertEqual(response.status_code, 302)
+                quote.assert_not_called()
+
+            self.assertEqual(
+                PaymentIntent.objects.filter(
+                    pk=self.intent.pk
+                ).values().get(),
+                before,
+            )
+
+            self.assertEqual(PaymentIntent.objects.count(), count)
+            self.assertEqual(
+                WalletTransaction.objects.count(), wallet_count,
+            )
+
+
 
 class AuthorizedFanzSellerPolicyTests(TestCase):
     def _user(
@@ -9382,6 +10152,37 @@ class CoinRebrandCreditsPaymentTests(TestCase):
             PaymentIntent.objects.count(),
             intent_count,
         )
+
+    def test_disabled_new_credit_purchase_preserves_existing_entitlement(self):
+        from auctions.coin_rebrand_services import (
+            CoinRebrandPaymentError, purchase_coin_rebrand_with_credits,
+        )
+        from auctions.models import PaymentIntent, WalletTransaction
+
+        original, _ = self.purchase("https://example.test/paid.jpg")
+        self.wallet.refresh_from_db()
+        credits = self.wallet.credits
+        intents = PaymentIntent.objects.count()
+        transactions = WalletTransaction.objects.count()
+        params = {
+            "user": self.user,
+            "asset_id": self.asset.pk,
+            "publication_key": "founder-bake-v1",
+            "allow_new_purchase": False,
+        }
+        reused, created = purchase_coin_rebrand_with_credits(
+            **params, icon_url="https://example.test/paid.jpg"
+        )
+        self.assertEqual(reused.pk, original.pk)
+        self.assertFalse(created)
+        with self.assertRaises(CoinRebrandPaymentError):
+            purchase_coin_rebrand_with_credits(
+                **params, icon_url="https://example.test/new.jpg"
+            )
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.credits, credits)
+        self.assertEqual(PaymentIntent.objects.count(), intents)
+        self.assertEqual(WalletTransaction.objects.count(), transactions)
 
     def test_different_image_is_new_charge(self):
         from auctions.utils import get_system_wallet
@@ -12975,13 +13776,597 @@ class CoinRebrandHTTPFlowTests(TestCase):
             response.status_code,
             302,
         )
-        self.assertIn(
-            (
-                "rebrand_sui_payment_intent="
-                f"{intent.pk}"
-            ),
+        self.assertEqual(
             response["Location"],
+            self.reverse("sui_coin_bakery")
+            + f"?rebrand_sui_payment_intent={intent.pk}#coin-rebrands",
         )
+
+    def _historical_rebrand(self, method, status="invoice_created"):
+        metadata = {
+            "service": "founder_coin_rebrand",
+            "owner_root_id": self.owner.pk,
+            "asset_id": self.asset.pk,
+            "publication_key": "founder-rh01-v1",
+            "icon_url": "https://example.test/recovered.jpg",
+            "payment_method": method,
+        }
+        fields = {}
+        if method in ("btc", "doge"):
+            fields.update(
+                settlement_source=PaymentIntent.SETTLEMENT_BTCPAY,
+                btcpay_invoice_id=f"historical-{method}-{status}",
+                btcpay_checkout_link=f"https://pay.example.test/historical-{method}",
+            )
+        else:
+            fields.update(
+                settlement_source=PaymentIntent.SETTLEMENT_SUI,
+                settlement_reference="historical-sui-digest" if status == "settled" else "",
+            )
+            metadata.update(
+                sui_recipient_address="0x" + "2" * 64,
+                sui_required_mist="5000000000",
+                sui_amount="5.0",
+                sui_quote_expires_at="2020-01-01T00:00:00Z",
+            )
+        return PaymentIntent.objects.create(
+            user=self.owner, purpose="platform_service",
+            status=status, amount="5.00", currency="USD",
+            vending_product=self.product, metadata=metadata, **fields
+        )
+
+    def test_historical_btc_doge_invoices_recover_without_new_checkout(self):
+        btc = self._historical_rebrand("btc")
+        doge = self._historical_rebrand("doge")
+        original_count = PaymentIntent.objects.count()
+        with patch("auctions.btcpay.create_invoice") as create_invoice:
+            page = self.client.get(self.reverse("sui_coin_bakery"))
+            self.assertContains(page, btc.btcpay_checkout_link)
+            self.assertContains(page, doge.btcpay_checkout_link)
+            self.assertEqual(
+                {row["intent"].pk for row in page.context["rebrand_recoveries"]},
+                {btc.pk, doge.pk},
+            )
+            page = self.client.get(self.reverse("founder_tienda"))
+            self.assertContains(page, "Recover an existing Coin Rebrand payment")
+            create_invoice.assert_not_called()
+        self.assertEqual(PaymentIntent.objects.count(), original_count)
+
+    def test_old_btcpay_session_returns_to_bakery_once(self):
+        intent = self._historical_rebrand("btc")
+        session = self.client.session
+        session["founder_coin_rebrand_payment_intent_id"] = intent.pk
+        session.save()
+        location = (
+            self.reverse("sui_coin_bakery")
+            + f"?rebrand_payment_intent={intent.pk}#coin-rebrands"
+        )
+        self.assertRedirects(
+            self.client.get(self.reverse("founder_tienda")),
+            location, fetch_redirect_response=False
+        )
+        self.assertNotIn("founder_coin_rebrand_payment_intent_id", self.client.session)
+        self.assertContains(self.client.get(location), intent.btcpay_checkout_link)
+        self.assertEqual(self.client.get(self.reverse("founder_tienda")).status_code, 200)
+
+    def test_historical_payment_bookmark_preserves_exact_intent(self):
+        intent = self._historical_rebrand("doge")
+        location = (
+            self.reverse("sui_coin_bakery")
+            + f"?rebrand_payment_intent={intent.pk}#coin-rebrands"
+        )
+        self.assertRedirects(
+            self.client.get(self.reverse("founder_tienda"),
+                            {"rebrand_payment_intent": intent.pk}),
+            location, fetch_redirect_response=False
+        )
+        other = self._historical_rebrand("btc")
+        page = self.client.get(location)
+        self.assertContains(page, intent.btcpay_checkout_link)
+        self.assertContains(page, other.btcpay_checkout_link)
+        self.assertEqual(page.context["rebrand_recoveries"][0]["intent"].pk, intent.pk)
+
+    def test_expired_sui_quote_cannot_start_another_payment(self):
+        intent = self._historical_rebrand("sui", "created")
+        page = self.client.get(
+            self.reverse("sui_coin_bakery"),
+            {"rebrand_sui_payment_intent": intent.pk},
+        )
+        self.assertEqual(page.context["rebrand_sui_checkout"]["payment_intent_id"], intent.pk)
+        self.assertFalse(page.context["rebrand_sui_checkout"]["can_pay"])
+        self.assertContains(page, "This quote cannot accept a new payment.")
+        self.assertNotContains(page, 'id="rebrand-sui-wallet-pay"')
+
+
+    def test_r4_01_expired_quote_manual_recovery_is_idempotent(self):
+        from .models import BidWallet, WalletTransaction
+
+        intent = self._historical_rebrand("sui", "created")
+        digest = "2" * 44
+        original_metadata = dict(intent.metadata)
+        payment_count = PaymentIntent.objects.count()
+        wallet_count = WalletTransaction.objects.count()
+        before_navigation = list(
+            BidWallet.objects.order_by("pk").values_list(
+                "pk", "user_id", "credits"
+            )
+        )
+        url = self.reverse("verify_founder_coin_rebrand_sui_payment")
+        location = (
+            self.reverse("sui_coin_bakery")
+            + f"?rebrand_sui_payment_intent={intent.pk}#coin-rebrands"
+        )
+
+        page = self.client.get(location)
+
+        # Navigation may initialize the current user's empty wallet.
+        # Establish the exact financial-state boundary before the
+        # recovery POST, without permitting any balance change.
+        balances = list(
+            BidWallet.objects.order_by("pk").values_list(
+                "pk", "user_id", "credits"
+            )
+        )
+
+        existing_ids = {row[0] for row in before_navigation}
+        self.assertEqual(
+            [row for row in balances if row[0] in existing_ids],
+            before_navigation,
+        )
+
+        initialized = [
+            row for row in balances if row[0] not in existing_ids
+        ]
+        self.assertLessEqual(len(initialized), 1)
+
+        for _, user_id, credits in initialized:
+            self.assertEqual(user_id, self.owner.pk)
+            self.assertEqual(credits, 0)
+
+        self.assertEqual(PaymentIntent.objects.count(), payment_count)
+        self.assertEqual(WalletTransaction.objects.count(), wallet_count)
+        self.assertContains(page, 'id="rebrand-sui-recovery-form"')
+        self.assertContains(page, 'id="rebrand-sui-manual-digest"')
+        self.assertNotContains(page, 'id="rebrand-sui-wallet-pay"')
+        self.assertNotContains(page, original_metadata["sui_recipient_address"])
+
+        with patch("auctions.sui_payment_services.verify_sui_payment") as verify:
+            with patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+                for _ in range(2):
+                    self.assertRedirects(
+                        self.client.post(url, {
+                            "payment_intent_id": intent.pk,
+                            "recovery_mode": "manual",
+                            "tx_digest": digest,
+                        }),
+                        location,
+                        fetch_redirect_response=False,
+                    )
+                verify.assert_not_called()
+                fulfill.assert_not_called()
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.status, "created")
+        self.assertEqual(intent.settlement_reference, "")
+        self.assertIsNone(intent.paid_at)
+        self.assertIsNone(intent.fulfilled_at)
+
+        metadata = dict(intent.metadata)
+        claims = metadata.pop("sui_recovery_claims")
+        self.assertEqual(metadata, original_metadata)
+        self.assertEqual(len(claims), 1)
+        self.assertEqual(claims[0]["tx_digest"], digest)
+        self.assertEqual(claims[0]["status"], "pending_manual_review")
+        self.assertEqual(claims[0]["owner_root_id"], self.owner.pk)
+
+        # The POST itself must not initialize another wallet or
+        # alter any existing balance.
+        self.assertEqual(
+            list(BidWallet.objects.order_by("pk").values_list(
+                "pk", "user_id", "credits"
+            )),
+            balances,
+        )
+        self.assertEqual(PaymentIntent.objects.count(), payment_count)
+        self.assertEqual(WalletTransaction.objects.count(), wallet_count)
+
+        self.assertContains(self.client.get(location), digest)
+        self.assertEqual(PaymentIntent.objects.count(), payment_count)
+        self.assertEqual(WalletTransaction.objects.count(), wallet_count)
+        self.assertEqual(
+            list(BidWallet.objects.order_by("pk").values_list(
+                "pk", "user_id", "credits"
+            )),
+            balances,
+        )
+
+    def test_r4_01_processing_checkout_cannot_use_old_wallet_post(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        intent = self._historical_rebrand("sui", "processing")
+        metadata = dict(intent.metadata)
+        metadata["sui_quote_expires_at"] = (
+            timezone.now() + timedelta(hours=1)
+        ).isoformat()
+        intent.metadata = metadata
+        intent.save(update_fields=["metadata"])
+
+        with patch("auctions.sui_payment_services.verify_sui_payment") as verify:
+            with patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+                response = self.client.post(
+                    self.reverse("verify_founder_coin_rebrand_sui_payment"),
+                    {
+                        "payment_intent_id": intent.pk,
+                        "tx_digest": "2" * 44,
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                verify.assert_not_called()
+                fulfill.assert_not_called()
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.status, "processing")
+        self.assertEqual(intent.metadata, metadata)
+
+    def test_r4_01_terminal_expired_intent_can_record_claim(self):
+        intent = self._historical_rebrand("sui", "expired")
+
+        page = self.client.get(self.reverse("sui_coin_bakery"))
+        self.assertContains(
+            page, f"rebrand_sui_payment_intent={intent.pk}#coin-rebrands"
+        )
+
+        page = self.client.get(
+            self.reverse("sui_coin_bakery"),
+            {"rebrand_sui_payment_intent": intent.pk},
+        )
+        self.assertContains(page, 'id="rebrand-sui-recovery-form"')
+        self.assertNotContains(page, 'id="rebrand-sui-wallet-pay"')
+
+        with patch("auctions.sui_payment_services.verify_sui_payment") as verify:
+            self.client.post(
+                self.reverse("verify_founder_coin_rebrand_sui_payment"),
+                {
+                    "payment_intent_id": intent.pk,
+                    "recovery_mode": "manual",
+                    "tx_digest": "3" * 44,
+                },
+            )
+            verify.assert_not_called()
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.status, "expired")
+        self.assertEqual(intent.settlement_reference, "")
+        self.assertEqual(
+            len(intent.metadata["sui_recovery_claims"]), 1
+        )
+
+    def test_r4_01_foreign_recovery_claim_is_rejected(self):
+        intent = self._historical_rebrand("sui", "created")
+        original_metadata = dict(intent.metadata)
+
+        self.client.force_login(self.platform)
+
+        page = self.client.get(
+            self.reverse("sui_coin_bakery"),
+            {"rebrand_sui_payment_intent": intent.pk},
+        )
+        self.assertNotContains(page, 'id="rebrand-sui-recovery-form"')
+
+        with patch("auctions.sui_payment_services.verify_sui_payment") as verify:
+            self.client.post(
+                self.reverse("verify_founder_coin_rebrand_sui_payment"),
+                {
+                    "payment_intent_id": intent.pk,
+                    "recovery_mode": "manual",
+                    "tx_digest": "2" * 44,
+                },
+            )
+            verify.assert_not_called()
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.metadata, original_metadata)
+
+    def test_r4_01_invalid_digest_never_records_claim(self):
+        intent = self._historical_rebrand("sui", "created")
+        original_metadata = dict(intent.metadata)
+
+        with patch("auctions.sui_payment_services.verify_sui_payment") as verify:
+            self.client.post(
+                self.reverse("verify_founder_coin_rebrand_sui_payment"),
+                {
+                    "payment_intent_id": intent.pk,
+                    "recovery_mode": "manual",
+                    "tx_digest": "invalid!!!",
+                },
+            )
+            verify.assert_not_called()
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.metadata, original_metadata)
+
+    def test_r4_01_guest_login_preserves_safe_intent_bookmark(self):
+        from urllib.parse import quote
+
+        intent = self._historical_rebrand("sui", "created")
+        self.client.logout()
+        url = self.reverse("sui_coin_bakery")
+
+        for key in (
+            "rebrand_sui_payment_intent",
+            "rebrand_payment_intent",
+        ):
+            with self.subTest(key=key):
+                target = url + f"?{key}={intent.pk}#coin-rebrands"
+                page = self.client.get(url, {key: intent.pk})
+                self.assertEqual(page.context["bakery_login_next"], target)
+                self.assertContains(page, "next=" + quote(target, safe="/"))
+                self.assertNotContains(page, 'id="rebrand-sui-recovery-form"')
+
+        page = self.client.get(
+            url,
+            {
+                "next": "https://outside.example.test/",
+                "rebrand_payment_intent": "https://outside.example.test/",
+            },
+        )
+        self.assertEqual(page.context["bakery_login_next"], url)
+
+        self.client.force_login(self.owner)
+        page = self.client.get(
+            url, {"rebrand_sui_payment_intent": intent.pk}
+        )
+        self.assertContains(page, 'id="rebrand-sui-recovery-form"')
+
+    def test_r4_01_staff_inventory_is_read_only(self):
+        import json
+        from io import StringIO
+        from django.core.management import call_command
+
+        intent = self._historical_rebrand("sui", "created")
+
+        self.client.post(
+            self.reverse("verify_founder_coin_rebrand_sui_payment"),
+            {
+                "payment_intent_id": intent.pk,
+                "recovery_mode": "manual",
+                "tx_digest": "2" * 44,
+            },
+        )
+
+        intent.refresh_from_db()
+        before = dict(intent.metadata)
+        output = StringIO()
+
+        call_command(
+            "list_coin_rebrand_sui_recovery_claims",
+            payment_intent_id=intent.pk,
+            stdout=output,
+        )
+
+        row = json.loads(output.getvalue())
+        self.assertEqual(row["payment_intent_id"], intent.pk)
+        self.assertTrue(row["manual_review_only"])
+        self.assertEqual(
+            row["verification"], "not_established_by_claim"
+        )
+        self.assertEqual(
+            row["claims"], before["sui_recovery_claims"]
+        )
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.metadata, before)
+        self.assertEqual(intent.status, "created")
+
+
+    def test_r4_01_unexpired_manual_recovery_claim_limit(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        intent = self._historical_rebrand("sui", "created")
+        metadata = dict(intent.metadata)
+        metadata["sui_quote_expires_at"] = (
+            timezone.now() + timedelta(hours=1)
+        ).isoformat()
+        intent.metadata = metadata
+        intent.save(update_fields=["metadata"])
+
+        page = self.client.get(
+            self.reverse("sui_coin_bakery"),
+            {"rebrand_sui_payment_intent": intent.pk},
+        )
+        self.assertContains(page, 'id="rebrand-sui-wallet-pay"')
+        self.assertContains(page, 'id="rebrand-sui-recovery-form"')
+
+        url = self.reverse("verify_founder_coin_rebrand_sui_payment")
+        count = PaymentIntent.objects.count()
+
+        with patch("auctions.sui_payment_services.verify_sui_payment") as verify:
+            with patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+                for character in "23452":
+                    self.assertEqual(
+                        self.client.post(url, {
+                            "payment_intent_id": intent.pk,
+                            "recovery_mode": "manual",
+                            "tx_digest": character * 44,
+                        }).status_code,
+                        302,
+                    )
+                verify.assert_not_called()
+                fulfill.assert_not_called()
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.status, "created")
+        self.assertEqual(intent.settlement_reference, "")
+        self.assertIsNone(intent.paid_at)
+        self.assertEqual(PaymentIntent.objects.count(), count)
+
+        claims = intent.metadata["sui_recovery_claims"]
+        self.assertEqual(
+            [claim["tx_digest"] for claim in claims],
+            [character * 44 for character in "234"],
+        )
+
+    def test_r4_01_expired_legacy_wallet_post_remains_blocked(self):
+        intent = self._historical_rebrand("sui", "created")
+        original_metadata = dict(intent.metadata)
+
+        with patch("auctions.sui_payment_services.verify_sui_payment") as verify:
+            with patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+                response = self.client.post(
+                    self.reverse("verify_founder_coin_rebrand_sui_payment"),
+                    {
+                        "payment_intent_id": intent.pk,
+                        "tx_digest": "2" * 44,
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                verify.assert_not_called()
+                fulfill.assert_not_called()
+
+        intent.refresh_from_db()
+        self.assertEqual(intent.status, "created")
+        self.assertEqual(intent.settlement_reference, "")
+        self.assertEqual(intent.metadata, original_metadata)
+
+    def test_recovery_is_owner_scoped_even_with_foreign_session_marker(self):
+        intent = self._historical_rebrand("btc", "settled")
+        self.client.force_login(self.platform)
+        session = self.client.session
+        session["founder_coin_rebrand_payment_intent_id"] = intent.pk
+        session.save()
+        self.assertEqual(self.client.get(self.reverse("founder_tienda")).status_code, 200)
+        page = self.client.get(self.reverse("sui_coin_bakery"))
+        self.assertEqual(page.context["rebrand_recoveries"], [])
+        self.assertNotContains(page, intent.btcpay_checkout_link)
+        with patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+            self.client.post(self.reverse("resume_founder_coin_rebrand", args=[intent.pk]))
+            fulfill.assert_not_called()
+
+    def test_settled_btc_doge_and_sui_recover_existing_entitlement(self):
+        import base64
+        from .models import WalletTransaction
+        from .coin_rebrand_services import prepared_coin_rebrand_digest
+        for method in ("btc", "doge", "sui"):
+            with self.subTest(method=method):
+                intent = self._historical_rebrand(method, "settled")
+                count = PaymentIntent.objects.count()
+                wallet_count = WalletTransaction.objects.count()
+                location = self.reverse("resume_founder_coin_rebrand", args=[intent.pk])
+                with patch("auctions.btcpay.create_invoice") as invoice:
+                    for _ in range(2):
+                        self.assertRedirects(
+                            self.client.post(location), location,
+                            fetch_redirect_response=False
+                        )
+                    invoice.assert_not_called()
+                intent.refresh_from_db()
+                self.assertEqual(intent.status, "fulfilled")
+                self.assertIsNotNone(intent.fulfilled_at)
+                with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+                     patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare:
+                    status.return_value = {
+                        "coin_image": {"next_image_action": "rebrand",
+                                       "next_image_price_usd": "5.00"}
+                    }
+                    encoded = base64.b64encode(method.encode()).decode()
+                    prepare.return_value = {
+                        "prepared": {"image_action": "rebrand",
+                                     "publication_key": intent.metadata["publication_key"],
+                                     "icon_url": intent.metadata["icon_url"],
+                                     "owner_address": "0xowner",
+                                     "transaction_bytes_b64": encoded,
+                                     "prepared_at": "2026-09-11T05:10:00Z",
+                                     "price_usd": "5.00"}
+                    }
+                    response = self.client.post(location, {"action": "prepare"})
+                    self.assertRedirects(
+                        response, self.reverse("sui_coin_bakery") + "#coin-rebrands",
+                        fetch_redirect_response=False,
+                    )
+                    prepared = self.client.session["founder_coin_rebrand"]
+                    self.assertEqual(prepared["payment_intent_id"], intent.pk)
+                    self.assertEqual(prepared["asset_id"], self.asset.pk)
+                    self.assertEqual(prepared["icon_url"], intent.metadata["icon_url"])
+                    prepare.assert_called_once_with(
+                        intent.metadata["publication_key"],
+                        icon_url=intent.metadata["icon_url"],
+                    )
+                digest = prepared_coin_rebrand_digest(encoded)
+                with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+                    verify.return_value = {"verification": {
+                        "publication_key": intent.metadata["publication_key"],
+                        "tx_digest": digest,
+                        "icon_url": intent.metadata["icon_url"],
+                        "image_action": "rebrand", "price_usd": "5.00", "changed": True,
+                    }}
+                    self.client.post(self.reverse("verify_founder_coin_rebrand"), {
+                        "asset_id": self.asset.pk, "payment_intent_id": intent.pk,
+                        "tx_digest": digest,
+                    })
+                    verify.assert_called_once_with(
+                        intent.metadata["publication_key"], tx_digest=digest
+                    )
+                intent.refresh_from_db()
+                self.assertEqual(intent.metadata["coin_rebrand_verified_v1"]["tx_digest"], digest)
+                self.assertEqual(PaymentIntent.objects.count(), count)
+                self.assertEqual(WalletTransaction.objects.count(), wallet_count)
+
+    def test_active_sui_quote_reopens_original_wallet_checkout(self):
+        intent = self._historical_rebrand("sui", "created")
+        intent.metadata["sui_quote_expires_at"] = "2099-01-01T00:00:00Z"
+        intent.save(update_fields=["metadata"])
+        page = self.client.get(self.reverse("sui_coin_bakery"),
+                               {"rebrand_sui_payment_intent": intent.pk})
+        quote = page.context["rebrand_sui_checkout"]
+        self.assertEqual(quote["payment_intent_id"], intent.pk)
+        self.assertEqual(quote["required_mist"], intent.metadata["sui_required_mist"])
+        self.assertEqual(quote["recipient_address"], intent.metadata["sui_recipient_address"])
+        self.assertTrue(quote["can_pay"])
+        self.assertContains(page, 'id="rebrand-sui-wallet-pay"')
+        expired = self._historical_rebrand("sui", "processing")
+        expired.metadata["sui_quote_expires_at"] = "2099-01-01T00:00:00Z"
+        expired.save(update_fields=["metadata"])
+        page = self.client.get(self.reverse("sui_coin_bakery"),
+                               {"rebrand_sui_payment_intent": expired.pk})
+        self.assertFalse(page.context["rebrand_sui_checkout"]["can_pay"])
+        self.assertNotContains(page, 'id="rebrand-sui-wallet-pay"')
+
+    def test_rebrand_assets_are_visible_only_in_owners_coin_bakery(self):
+        page = self.client.get(self.reverse("sui_coin_bakery"))
+        self.assertContains(page, 'id="bakery-asset"')
+        self.assertNotContains(page, "100 FANZ Credits")
+        self.assertEqual([asset.pk for asset in page.context["bakery_assets"]], [self.asset.pk])
+        self.assertNotContains(
+            self.client.get(self.reverse("founder_tienda")), 'id="bakery-asset"'
+        )
+        self.client.force_login(self.platform)
+        self.assertEqual(self.client.get(self.reverse("sui_coin_bakery")).context["bakery_assets"], [])
+
+    @patch("auctions.coin_rebrand_services.prepare_coin_rebrand_transaction")
+    @patch("auctions.sui_adapter.get_creator_coin_image_status")
+    def test_prepare_cannot_charge_new_credits(self, status_mock, prepare_mock):
+        from .models import BidWallet, PaymentIntent, WalletTransaction
+
+        wallet, _ = BidWallet.objects.get_or_create(user=self.owner)
+        wallet.credits = 500
+        wallet.save(update_fields=["credits"])
+        status_mock.return_value = {
+            "coin_image": {"next_image_action": "rebrand", "next_image_price_usd": "5.00"}
+        }
+        intents = PaymentIntent.objects.count()
+        transactions = WalletTransaction.objects.count()
+        response = self.client.post(
+            self.reverse("prepare_founder_coin_rebrand"),
+            {"asset_id": self.asset.pk, "icon_url": "https://example.test/new.jpg"},
+        )
+        self.assertEqual(response["Location"], self.reverse("sui_coin_bakery") + "#coin-rebrands")
+        prepare_mock.assert_not_called()
+        wallet.refresh_from_db()
+        self.assertEqual(wallet.credits, 500)
+        self.assertEqual(PaymentIntent.objects.count(), intents)
+        self.assertEqual(WalletTransaction.objects.count(), transactions)
 
     def test_unfulfilled_resume_is_rejected(self):
         intent = PaymentIntent.objects.create(
@@ -13008,14 +14393,15 @@ class CoinRebrandHTTPFlowTests(TestCase):
             },
         )
 
-        response = self.client.get(
+        response = self.client.post(
             self.reverse(
                 "resume_founder_coin_rebrand",
                 kwargs={
                     "payment_intent_id":
                         intent.pk,
                 },
-            )
+            ),
+            {"action": "prepare"},
         )
 
         self.assertEqual(
@@ -13050,6 +14436,7 @@ class CoinRebrandHTTPFlowTests(TestCase):
 
         prepare_mock.return_value = {
             "prepared": {
+                "publication_key": "founder-rh01-v1",
                 "image_action": "rebrand",
                 "icon_url":
                     "https://example.test/final.jpg",
@@ -13090,14 +14477,15 @@ class CoinRebrandHTTPFlowTests(TestCase):
             },
         )
 
-        response = self.client.get(
+        response = self.client.post(
             self.reverse(
                 "resume_founder_coin_rebrand",
                 kwargs={
                     "payment_intent_id":
                         intent.pk,
                 },
-            )
+            ),
+            {"action": "prepare"},
         )
 
         self.assertEqual(
@@ -13121,6 +14509,1563 @@ class CoinRebrandHTTPFlowTests(TestCase):
             session["transaction_bytes_b64"],
             "dGVzdA==",
         )
+
+
+    def _prepare_bound_image(self, intent=None, *, action="rebrand", icon_url=None,
+                             encoded="dGVzdA=="):
+        from .coin_rebrand_services import prepared_coin_rebrand_digest
+        price = "0.00" if action == "genesis" else "5.00"
+        icon = icon_url or intent.metadata["icon_url"]
+        result = {
+            "publication_key": "founder-rh01-v1", "image_action": action,
+            "icon_url": icon, "owner_address": "0xowner",
+            "transaction_bytes_b64": encoded, "prepared_at": "2026-09-11T05:10:00Z",
+            "price_usd": price,
+        }
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare:
+            status.return_value = {"coin_image": {
+                "next_image_action": action, "next_image_price_usd": price,
+            }}
+            prepare.return_value = {"prepared": result}
+            if intent is not None and intent.metadata["payment_method"] != "credits":
+                response = self.client.post(self.reverse(
+                    "resume_founder_coin_rebrand", args=[intent.pk]
+                ), {"action": "prepare"})
+            else:
+                response = self.client.post(self.reverse("prepare_founder_coin_rebrand"), {
+                    "asset_id": self.asset.pk, "icon_url": icon,
+                })
+            self.assertEqual(response.status_code, 302)
+            prepare.assert_called_once_with(result["publication_key"], icon_url=icon)
+        digest = prepared_coin_rebrand_digest(encoded)
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.metadata["coin_rebrand_pending_v1"]["tx_digest"], digest)
+        return digest
+
+    def _verify_bound_image(self, intent_id, digest, asset_id=None):
+        return self.client.post(self.reverse("verify_founder_coin_rebrand"), {
+            "asset_id": self.asset.pk if asset_id is None else asset_id,
+            "payment_intent_id": intent_id if intent_id is not None else "",
+            "tx_digest": digest,
+        })
+
+    def _image_verification_result(self, digest, icon_url, action="rebrand"):
+        return {"verification": {
+            "publication_key": "founder-rh01-v1", "tx_digest": digest,
+            "icon_url": icon_url, "image_action": action,
+            "price_usd": "0.00" if action == "genesis" else "5.00",
+            "changed": True,
+        }}
+
+
+    def _r4_02_journal(self, digest, icon_url, count=1):
+        return {"coin_image": {
+            "publication_key": self.asset.metadata["publication_key"],
+            "coin_type": self.asset.coin_type,
+            "coin_image_tx_digest": digest,
+            "coin_image_url": icon_url,
+            "coin_image_change_count": count,
+            "coin_image_set_at": "2026-01-01T00:00:00Z",
+            "genesis_image_complete": True,
+        }}
+
+    def _r4_02_reconcile(self, digest=""):
+        return self.client.post(
+            self.reverse("verify_founder_coin_rebrand"),
+            {
+                "asset_id": self.asset.pk,
+                "recovery_mode": "reconcile_image",
+                "tx_digest": digest,
+            },
+        )
+
+    def test_r4_02_confirmed_journal_recovers_after_session_loss(self):
+        from .models import WalletTransaction
+
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+
+        session = self.client.session
+        session.pop("founder_coin_rebrand", None)
+        session.save()
+
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            status.return_value = self._r4_02_journal(
+                digest, intent.metadata["icon_url"]
+            )
+
+            page = self.client.get(self.reverse("sui_coin_bakery"))
+            self.assertContains(
+                page, f'id="bakery-image-recovery-form-{self.asset.pk}"'
+            )
+            self.assertContains(page, digest)
+
+            self.assertEqual(self._r4_02_reconcile(digest).status_code, 302)
+            self.assertEqual(self._r4_02_reconcile(digest).status_code, 302)
+
+            status.assert_called_once_with(intent.metadata["publication_key"])
+            verify.assert_not_called()
+
+        intent.refresh_from_db()
+        self.asset.refresh_from_db()
+
+        receipt = intent.metadata["coin_rebrand_verified_v1"]
+        self.assertEqual(receipt["reconciled_via"], "provider_journal")
+        self.assertEqual(receipt["owner_root_id"], self.owner.pk)
+        self.assertEqual(receipt["tx_digest"], digest)
+        self.assertEqual(self.asset.metadata["coin_rebrand_verified_v1"], receipt)
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertEqual(
+            (PaymentIntent.objects.count(), WalletTransaction.objects.count()),
+            counts,
+        )
+
+    def test_r4_02_exact_unrecorded_publication_can_be_verified(self):
+        intent = self._historical_rebrand("sui", "fulfilled")
+        intent.settlement_reference = "historical-r4-02-sui-settlement"
+        intent.save(update_fields=["settlement_reference"])
+
+        digest = self._prepare_bound_image(intent)
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            status.return_value = self._r4_02_journal(
+                "previous-transaction", "https://example.test/previous.jpg"
+            )
+            verify.return_value = self._image_verification_result(
+                digest, intent.metadata["icon_url"]
+            )
+
+            self._r4_02_reconcile(digest)
+
+            verify.assert_called_once_with(
+                intent.metadata["publication_key"], tx_digest=digest
+            )
+
+        intent.refresh_from_db()
+        self.asset.refresh_from_db()
+
+        self.assertEqual(
+            intent.metadata["coin_rebrand_verified_v1"]["reconciled_via"],
+            "provider_verification",
+        )
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+
+    def test_r4_02_mismatched_confirmed_journal_fails_closed(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+
+        self.asset.refresh_from_db()
+        before = dict(self.asset.metadata)
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            status.return_value = self._r4_02_journal(
+                digest, "https://example.test/wrong.jpg"
+            )
+            self._r4_02_reconcile(digest)
+            verify.assert_not_called()
+
+        intent.refresh_from_db()
+        self.asset.refresh_from_db()
+
+        self.assertEqual(self.asset.metadata, before)
+        self.assertNotIn("coin_rebrand_verified_v1", intent.metadata)
+
+    def test_r4_02_unresolved_provider_preserves_pending_entitlement(self):
+        from .sui_adapter import SuiAdapterError
+
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+
+        self.asset.refresh_from_db()
+        before = dict(self.asset.metadata)
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            status.return_value = self._r4_02_journal(
+                "previous-transaction", "https://example.test/previous.jpg"
+            )
+            verify.side_effect = SuiAdapterError("Inconclusive transaction")
+            self._r4_02_reconcile(digest)
+            verify.assert_called_once()
+
+        intent.refresh_from_db()
+        self.asset.refresh_from_db()
+
+        self.assertEqual(self.asset.metadata, before)
+        self.assertEqual(intent.status, "fulfilled")
+        self.assertNotIn("coin_rebrand_verified_v1", intent.metadata)
+
+    def test_r4_02_wrong_digest_and_foreign_account_never_contact_provider(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            self._r4_02_reconcile("wrong-digest")
+            self.client.force_login(self.platform)
+            self._r4_02_reconcile(digest)
+            status.assert_not_called()
+            verify.assert_not_called()
+
+        self.asset.refresh_from_db()
+        intent.refresh_from_db()
+
+        self.assertIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertNotIn("coin_rebrand_verified_v1", intent.metadata)
+
+    def test_r4_02_transfer_reconciles_original_payment_then_new_owner_prepares(self):
+        import base64
+        from .models import WalletTransaction
+
+        original = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(original)
+
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+
+            self._r4_02_reconcile(digest)
+            status.assert_not_called()
+            verify.assert_not_called()
+
+            self.client.force_login(self.platform)
+
+            status.return_value = self._r4_02_journal(
+                digest, original.metadata["icon_url"]
+            )
+
+            page = self.client.get(self.reverse("sui_coin_bakery"))
+            self.assertContains(
+                page, f'id="bakery-image-recovery-form-{self.asset.pk}"'
+            )
+            self.assertNotContains(page, digest)
+
+            self._r4_02_reconcile()
+
+            status.assert_called_once()
+            verify.assert_not_called()
+
+            original.refresh_from_db()
+            self.asset.refresh_from_db()
+
+            original_receipt = dict(
+                original.metadata["coin_rebrand_verified_v1"]
+            )
+            asset_before_retry = dict(self.asset.metadata)
+
+            self.assertEqual(
+                original_receipt["digest_free_reconciler_id"],
+                self.platform.pk,
+            )
+
+            from .coin_rebrand_services import reconcile_pending_coin_image
+
+            retried_asset, retried_receipt = reconcile_pending_coin_image(
+                user=self.platform,
+                asset_id=self.asset.pk,
+                tx_digest="",
+            )
+
+            self.assertEqual(retried_asset.pk, self.asset.pk)
+            self.assertEqual(retried_receipt, original_receipt)
+
+            status.assert_called_once()
+            verify.assert_not_called()
+
+            original.refresh_from_db()
+            self.asset.refresh_from_db()
+
+            self.assertEqual(
+                original.metadata["coin_rebrand_verified_v1"],
+                original_receipt,
+            )
+            self.assertEqual(
+                self.asset.metadata, asset_before_retry
+            )
+
+        original.refresh_from_db()
+        self.asset.refresh_from_db()
+
+        receipt = original.metadata["coin_rebrand_verified_v1"]
+        self.assertEqual(receipt["owner_root_id"], self.owner.pk)
+        self.assertEqual(receipt["payment_intent_id"], original.pk)
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertEqual(
+            (PaymentIntent.objects.count(), WalletTransaction.objects.count()),
+            counts,
+        )
+
+        new = self._historical_rebrand("doge", "fulfilled")
+        new.user = self.platform
+        new.metadata = {
+            **new.metadata,
+            "owner_root_id": self.platform.pk,
+            "icon_url": "https://example.test/new-owner.jpg",
+        }
+        new.save(update_fields=["user", "metadata"])
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare:
+
+            status.return_value = {"coin_image": {
+                "next_image_action": "rebrand",
+                "next_image_price_usd": "5.00",
+            }}
+
+            prepare.return_value = {"prepared": {
+                "publication_key": new.metadata["publication_key"],
+                "icon_url": new.metadata["icon_url"],
+                "owner_address": "0x" + "c" * 64,
+                "prepared_at": "2026-01-01T00:00:00Z",
+                "image_action": "rebrand",
+                "price_usd": "5.00",
+                "transaction_bytes_b64": base64.b64encode(
+                    b"r4-new-owner-image"
+                ).decode(),
+            }}
+
+            self.client.post(
+                self.reverse("resume_founder_coin_rebrand", args=[new.pk]),
+                {"action": "prepare"},
+            )
+
+            prepare.assert_called_once()
+
+        self.asset.refresh_from_db()
+        original.refresh_from_db()
+
+        pending = self.asset.metadata["coin_rebrand_pending_v1"]
+        self.assertEqual(pending["owner_root_id"], self.platform.pk)
+        self.assertEqual(pending["payment_intent_id"], new.pk)
+        self.assertEqual(original.metadata["coin_rebrand_verified_v1"], receipt)
+
+    def test_r4_02_transferred_unresolved_transaction_stays_pending(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        self._prepare_bound_image(intent)
+
+        self.asset.refresh_from_db()
+        before = dict(self.asset.metadata)
+
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+        self.client.force_login(self.platform)
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            status.return_value = self._r4_02_journal(
+                "previous-transaction", "https://example.test/previous.jpg"
+            )
+            verify.return_value = {"verification": {"changed": False}}
+            self._r4_02_reconcile()
+
+        self.asset.refresh_from_db()
+        intent.refresh_from_db()
+
+        self.assertEqual(self.asset.metadata, before)
+        self.assertEqual(intent.status, "fulfilled")
+        self.assertNotIn("coin_rebrand_verified_v1", intent.metadata)
+
+    def test_r4_02_resume_uses_durable_preparation_before_provider_status(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        self._prepare_bound_image(intent)
+
+        session = self.client.session
+        session.pop("founder_coin_rebrand", None)
+        session.save()
+
+        self.asset.refresh_from_db()
+        original = self.asset.metadata["coin_rebrand_pending_v1"]
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare:
+
+            self.client.post(
+                self.reverse("resume_founder_coin_rebrand", args=[intent.pk]),
+                {"action": "prepare"},
+            )
+
+            status.assert_not_called()
+            prepare.assert_not_called()
+
+        saved = self.client.session["founder_coin_rebrand"]
+
+        self.assertEqual(
+            saved["transaction_bytes_b64"],
+            original["prepared"]["transaction_bytes_b64"],
+        )
+
+    def test_r4_02_genesis_confirmed_journal_needs_no_paid_entitlement(self):
+        import base64
+        from .coin_rebrand_services import prepare_authorized_coin_rebrand
+
+        icon = "https://example.test/genesis-recovery.jpg"
+        publication = self.asset.metadata["publication_key"]
+        count = PaymentIntent.objects.count()
+
+        with patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare:
+            prepare.return_value = {"prepared": {
+                "publication_key": publication,
+                "icon_url": icon,
+                "owner_address": "0x" + "d" * 64,
+                "prepared_at": "2026-01-01T00:00:00Z",
+                "image_action": "genesis",
+                "price_usd": "0.00",
+                "transaction_bytes_b64": base64.b64encode(
+                    b"r4-genesis-recovery"
+                ).decode(),
+            }}
+
+            prepare_authorized_coin_rebrand(
+                user=self.owner,
+                asset_id=self.asset.pk,
+                publication_key=publication,
+                icon_url=icon,
+                expected_image_action="genesis",
+            )
+
+        self.asset.refresh_from_db()
+        digest = self.asset.metadata["coin_rebrand_pending_v1"]["tx_digest"]
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+
+            status.return_value = self._r4_02_journal(digest, icon, count=0)
+            self._r4_02_reconcile(digest)
+            verify.assert_not_called()
+
+        self.asset.refresh_from_db()
+        receipt = self.asset.metadata["coin_rebrand_verified_v1"]
+
+        self.assertEqual(receipt["image_action"], "genesis")
+        self.assertIsNone(receipt["payment_intent_id"])
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertEqual(PaymentIntent.objects.count(), count)
+
+    def test_task3_exact_digest_vector_and_invalid_bytes(self):
+        from .coin_rebrand_services import CoinRebrandPaymentError, prepared_coin_rebrand_digest
+        self.assertEqual(prepared_coin_rebrand_digest("dGVzdA=="), "8jy98ac9ojq41zR3v4eAQb6SeqxszRDSHNJzBW83z2oQ")
+        for invalid in ("", "@@@", "dGVzdA", None):
+            with self.subTest(invalid=invalid), self.assertRaises(CoinRebrandPaymentError):
+                prepared_coin_rebrand_digest(invalid)
+
+    def test_task3_verified_entitlement_survives_session_loss_and_retry(self):
+        from .models import WalletTransaction
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+        session = self.client.session
+        session.pop("founder_coin_rebrand", None)
+        session.save()
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            verify.return_value = self._image_verification_result(digest, intent.metadata["icon_url"])
+            for _ in range(2):
+                self.assertEqual(self._verify_bound_image(intent.pk, digest).status_code, 302)
+            verify.assert_called_once_with(intent.metadata["publication_key"], tx_digest=digest)
+        intent.refresh_from_db()
+        self.asset.refresh_from_db()
+        receipt = intent.metadata["coin_rebrand_verified_v1"]
+        self.assertEqual(receipt["payment_intent_id"], intent.pk)
+        self.assertEqual(receipt["owner_root_id"], self.owner.pk)
+        self.assertEqual(receipt["asset_id"], self.asset.pk)
+        self.assertEqual(receipt["tx_digest"], digest)
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertEqual(self.asset.metadata["coin_rebrand_verified_v1"], receipt)
+        with patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare, \
+             patch("auctions.sui_adapter.get_creator_coin_image_status") as status:
+            self.client.post(self.reverse("resume_founder_coin_rebrand", args=[intent.pk]), {"action": "prepare"})
+            prepare.assert_not_called()
+            status.assert_not_called()
+        self.assertEqual((PaymentIntent.objects.count(), WalletTransaction.objects.count()), counts)
+
+    def test_task3_mismatched_foreign_unpaid_or_missing_intent_never_verifies(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        other = self._historical_rebrand("doge", "fulfilled")
+        foreign = self._historical_rebrand("sui", "settled")
+        foreign.user = self.platform
+        foreign.status = "fulfilled"
+        foreign.metadata["owner_root_id"] = self.platform.pk
+        foreign.save(update_fields=["user", "status", "metadata"])
+        digest = self._prepare_bound_image(intent)
+        other.status = "settled"
+        other.save(update_fields=["status"])
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            for value in (None, "invalid", other.pk, foreign.pk, 99999999):
+                self.assertEqual(self._verify_bound_image(value, digest).status_code, 302)
+            other.status = "fulfilled"
+            other.save(update_fields=["status"])
+            self._verify_bound_image(other.pk, digest)
+            verify.assert_not_called()
+        self.asset.refresh_from_db()
+        intent.refresh_from_db()
+        self.assertIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertNotIn("coin_rebrand_verified_v1", intent.metadata)
+
+    def test_task3_wrong_digest_and_changed_payment_binding_never_verify(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            for bad in ("", "not-the-prepared-digest"):
+                self._verify_bound_image(intent.pk, bad)
+            for field, value in (
+                ("icon_url", "https://example.test/different.jpg"),
+                ("publication_key", "other-publication"),
+                ("asset_id", 99999999),
+                ("payment_method", "sui"),
+            ):
+                original = dict(intent.metadata)
+                intent.metadata[field] = value
+                intent.save(update_fields=["metadata"])
+                self._verify_bound_image(intent.pk, digest)
+                intent.metadata = original
+                intent.save(update_fields=["metadata"])
+            intent.amount = "4.99"
+            intent.save(update_fields=["amount"])
+            self._verify_bound_image(intent.pk, digest)
+            verify.assert_not_called()
+        self.asset.refresh_from_db()
+        self.assertIn("coin_rebrand_pending_v1", self.asset.metadata)
+
+    def test_task3_wrong_owned_asset_never_verifies(self):
+        from .models import EconomyAsset, FounderAccount
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+        founder = FounderAccount.objects.create(
+            handle="rh02", owner_root=self.owner, status=FounderAccount.STATUS_OWNED,
+        )
+        other = EconomyAsset.objects.create(
+            founder_account=founder, name="OtherRebrand", symbol="ORFANZ",
+            status=EconomyAsset.STATUS_ACTIVE, chain="sui", coin_type="mock::rh02::ORFANZ",
+            metadata={"publication_key": "founder-rh02-v1"},
+        )
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            self._verify_bound_image(intent.pk, digest, asset_id=other.pk)
+            verify.assert_not_called()
+        self.asset.refresh_from_db()
+        self.assertIn("coin_rebrand_pending_v1", self.asset.metadata)
+
+    def test_task3_unprepared_or_transferred_asset_never_verifies(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            self._verify_bound_image(intent.pk, "unprepared")
+            verify.assert_not_called()
+        digest = self._prepare_bound_image(intent)
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            self._verify_bound_image(intent.pk, digest)
+            self.client.force_login(self.platform)
+            self._verify_bound_image(intent.pk, digest)
+            verify.assert_not_called()
+        self.asset.refresh_from_db()
+        self.assertIn("coin_rebrand_pending_v1", self.asset.metadata)
+
+    def test_task3_pending_transaction_cannot_be_replaced_by_another_intent(self):
+        first = self._historical_rebrand("btc", "fulfilled")
+        second = self._historical_rebrand("doge", "fulfilled")
+        digest = self._prepare_bound_image(first)
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare:
+            status.return_value = {"coin_image": {
+                "next_image_action": "rebrand", "next_image_price_usd": "5.00",
+            }}
+            for intent in (first, second):
+                self.client.post(self.reverse("resume_founder_coin_rebrand", args=[intent.pk]), {"action": "prepare"})
+            prepare.assert_not_called()
+        self.asset.refresh_from_db()
+        pending = self.asset.metadata["coin_rebrand_pending_v1"]
+        self.assertEqual(pending["payment_intent_id"], first.pk)
+        self.assertEqual(pending["tx_digest"], digest)
+
+    def test_task3_invalid_provider_response_preserves_paid_obligation(self):
+        intent = self._historical_rebrand("btc", "fulfilled")
+        digest = self._prepare_bound_image(intent)
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            verify.return_value = self._image_verification_result(
+                digest, "https://example.test/wrong.jpg"
+            )
+            self._verify_bound_image(intent.pk, digest)
+            verify.assert_called_once()
+        self.asset.refresh_from_db()
+        intent.refresh_from_db()
+        self.assertIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertEqual(intent.status, "fulfilled")
+        self.assertNotIn("coin_rebrand_verified_v1", intent.metadata)
+
+    def test_task3_legacy_credit_entitlement_verifies_without_new_charge(self):
+        from .models import BidWallet, WalletTransaction
+        from .coin_rebrand_services import purchase_coin_rebrand_with_credits
+        wallet, _ = BidWallet.objects.get_or_create(user=self.owner)
+        wallet.credits = 500
+        wallet.save(update_fields=["credits"])
+        intent, created = purchase_coin_rebrand_with_credits(
+            user=self.owner, asset_id=self.asset.pk,
+            publication_key="founder-rh01-v1", icon_url="https://example.test/legacy.jpg",
+        )
+        self.assertTrue(created)
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+        digest = self._prepare_bound_image(intent)
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            verify.return_value = self._image_verification_result(digest, intent.metadata["icon_url"])
+            self._verify_bound_image(intent.pk, digest)
+            verify.assert_called_once()
+        intent.refresh_from_db()
+        wallet.refresh_from_db()
+        self.assertIn("coin_rebrand_verified_v1", intent.metadata)
+        self.assertEqual(wallet.credits, 400)
+        self.assertEqual((PaymentIntent.objects.count(), WalletTransaction.objects.count()), counts)
+
+    def test_task3_genesis_verifies_only_its_prepared_digest_without_payment(self):
+        from .models import WalletTransaction
+        icon = "https://example.test/genesis.jpg"
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+        digest = self._prepare_bound_image(action="genesis", icon_url=icon)
+        with patch("auctions.sui_adapter.verify_creator_coin_image_rebrand") as verify:
+            verify.return_value = self._image_verification_result(digest, icon, "genesis")
+            self._verify_bound_image(None, "wrong-digest")
+            verify.assert_not_called()
+            self._verify_bound_image(None, digest)
+            self._verify_bound_image(None, digest)
+            verify.assert_called_once()
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.metadata["coin_rebrand_verified_v1"]["image_action"], "genesis")
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertEqual((PaymentIntent.objects.count(), WalletTransaction.objects.count()), counts)
+
+
+    def _assert_r5_02_read_only_resume(self, verb):
+        from .models import EconomyAsset, WalletTransaction
+
+        fulfilled = self._historical_rebrand("btc", "fulfilled")
+        settled = self._historical_rebrand("doge", "settled")
+
+        def snapshot():
+            return (
+                list(PaymentIntent.objects.order_by("pk").values()),
+                EconomyAsset.objects.filter(pk=self.asset.pk).values().get(),
+                list(WalletTransaction.objects.order_by("pk").values()),
+                list(BidWallet.objects.order_by("pk").values()),
+                dict(self.client.session),
+            )
+
+        def check(intent):
+            before = snapshot()
+            location = self.reverse(
+                "resume_founder_coin_rebrand", args=[intent.pk]
+            )
+            expected = (
+                self.reverse("sui_coin_bakery")
+                + f"?rebrand_payment_intent={intent.pk}#coin-rebrands"
+            )
+            with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+                 patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare, \
+                 patch("auctions.payment_services.fulfill_payment_intent") as fulfill, \
+                 patch("auctions.sui_payment_services.settle_sui_payment") as settle, \
+                 patch("auctions.btcpay.create_invoice") as invoice:
+                response = getattr(self.client, verb)(location)
+                self.assertRedirects(
+                    response, expected, fetch_redirect_response=False
+                )
+                for mock in (status, prepare, fulfill, settle, invoice):
+                    mock.assert_not_called()
+            self.assertEqual(snapshot(), before)
+
+        check(fulfilled)
+        check(settled)
+
+        # A history navigation must not restore signing state or replace
+        # an already durable preparation after the session is lost.
+        self._prepare_bound_image(fulfilled)
+        session = self.client.session
+        session.pop("founder_coin_rebrand", None)
+        session.save()
+        check(fulfilled)
+        self.assertNotIn("founder_coin_rebrand", self.client.session)
+
+    def test_r5_02_get_resume_bookmark_is_read_only(self):
+        self._assert_r5_02_read_only_resume("get")
+
+    def test_r5_02_head_resume_bookmark_is_read_only(self):
+        self._assert_r5_02_read_only_resume("head")
+
+    def test_r5_02_authenticated_post_prepares_paid_entitlement(self):
+        from .models import WalletTransaction
+
+        intent = self._historical_rebrand("btc", "fulfilled")
+        before = PaymentIntent.objects.filter(pk=intent.pk).values().get()
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+
+        digest = self._prepare_bound_image(intent)
+        signing = self.client.session["founder_coin_rebrand"]
+        pending = self.asset.metadata["coin_rebrand_pending_v1"]
+
+        self.assertEqual(signing["payment_intent_id"], intent.pk)
+        self.assertEqual(pending["payment_intent_id"], intent.pk)
+        self.assertEqual(pending["owner_root_id"], self.owner.pk)
+        self.assertEqual(pending["tx_digest"], digest)
+        self.assertEqual(
+            signing["transaction_bytes_b64"],
+            pending["prepared"]["transaction_bytes_b64"],
+        )
+        self.assertEqual(
+            PaymentIntent.objects.filter(pk=intent.pk).values().get(), before
+        )
+        self.assertEqual(
+            (PaymentIntent.objects.count(), WalletTransaction.objects.count()),
+            counts,
+        )
+
+    def test_r5_02_csrf_protects_preparation_post(self):
+        import re
+        from django.test import Client
+
+        intent = self._historical_rebrand("btc", "fulfilled")
+        location = self.reverse(
+            "resume_founder_coin_rebrand", args=[intent.pk]
+        )
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.owner)
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare, \
+             patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+            rejected = client.post(location, {"action": "prepare"})
+            self.assertEqual(rejected.status_code, 403)
+            status.assert_not_called()
+            prepare.assert_not_called()
+            fulfill.assert_not_called()
+
+            self.asset.refresh_from_db()
+            self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+
+            page = client.get(
+                self.reverse("sui_coin_bakery")
+                + f"?rebrand_payment_intent={intent.pk}"
+            )
+            self.assertContains(page, f'<form method="post" action="{location}">')
+            self.assertContains(page, 'name="action" value="prepare"')
+            self.assertNotContains(page, f'href="{location}"')
+
+            token = re.search(
+                r'name="csrfmiddlewaretoken"\s+value="([^"]+)"',
+                page.content.decode(page.charset),
+            )
+            self.assertIsNotNone(token)
+
+            status.assert_not_called()
+            prepare.assert_not_called()
+
+            status.return_value = {"coin_image": {
+                "next_image_action": "rebrand",
+                "next_image_price_usd": "5.00",
+            }}
+            prepare.return_value = {"prepared": {
+                "publication_key": intent.metadata["publication_key"],
+                "icon_url": intent.metadata["icon_url"],
+                "owner_address": "0xowner",
+                "image_action": "rebrand",
+                "price_usd": "5.00",
+                "prepared_at": "2026-09-11T05:10:00Z",
+                "transaction_bytes_b64": "cjUtMDItY3NyZg==",
+            }}
+
+            accepted = client.post(location, {
+                "action": "prepare",
+                "csrfmiddlewaretoken": token.group(1),
+            })
+            self.assertRedirects(
+                accepted,
+                self.reverse("sui_coin_bakery") + "#coin-rebrands",
+                fetch_redirect_response=False,
+            )
+            status.assert_called_once()
+            prepare.assert_called_once_with(
+                intent.metadata["publication_key"],
+                icon_url=intent.metadata["icon_url"],
+            )
+            fulfill.assert_not_called()
+
+        self.asset.refresh_from_db()
+        self.assertEqual(
+            self.asset.metadata["coin_rebrand_pending_v1"]["payment_intent_id"],
+            intent.pk,
+        )
+
+    def test_r5_02_prepare_rejects_guest_foreign_and_mismatched(self):
+        from django.test import Client
+        from .models import WalletTransaction
+
+        intent = self._historical_rebrand("btc", "fulfilled")
+        location = self.reverse(
+            "resume_founder_coin_rebrand", args=[intent.pk]
+        )
+        generic = self.reverse("sui_coin_bakery") + "#coin-rebrands"
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare, \
+             patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+            self.assertEqual(
+                Client().post(location, {"action": "prepare"}).status_code,
+                302,
+            )
+
+            self.client.force_login(self.platform)
+            for verb in ("get", "head"):
+                self.assertRedirects(
+                    getattr(self.client, verb)(location),
+                    generic, fetch_redirect_response=False,
+                )
+            self.assertRedirects(
+                self.client.post(location, {"action": "prepare"}),
+                generic, fetch_redirect_response=False,
+            )
+
+            self.client.force_login(self.owner)
+            intent.metadata = {
+                **intent.metadata, "publication_key": "mismatched-publication"
+            }
+            intent.save(update_fields=["metadata"])
+            before = PaymentIntent.objects.filter(pk=intent.pk).values().get()
+
+            self.assertRedirects(
+                self.client.post(location, {"action": "prepare"}),
+                generic, fetch_redirect_response=False,
+            )
+            self.assertEqual(
+                PaymentIntent.objects.filter(pk=intent.pk).values().get(), before
+            )
+
+            for mock in (status, prepare, fulfill):
+                mock.assert_not_called()
+
+        self.asset.refresh_from_db()
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertNotIn("founder_coin_rebrand", self.client.session)
+        self.assertEqual(
+            (PaymentIntent.objects.count(), WalletTransaction.objects.count()),
+            counts,
+        )
+
+    def test_r5_02_prepare_post_reuses_exact_pending_on_retry(self):
+        from .models import WalletTransaction
+
+        intent = self._historical_rebrand("btc", "fulfilled")
+        self._prepare_bound_image(intent)
+        pending = self.asset.metadata["coin_rebrand_pending_v1"]
+        before = PaymentIntent.objects.filter(pk=intent.pk).values().get()
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+
+        location = self.reverse(
+            "resume_founder_coin_rebrand", args=[intent.pk]
+        )
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare, \
+             patch("auctions.payment_services.fulfill_payment_intent") as fulfill:
+            for _ in range(2):
+                session = self.client.session
+                session.pop("founder_coin_rebrand", None)
+                session.save()
+
+                self.assertRedirects(
+                    self.client.post(location, {"action": "prepare"}),
+                    self.reverse("sui_coin_bakery") + "#coin-rebrands",
+                    fetch_redirect_response=False,
+                )
+                self.asset.refresh_from_db()
+                self.assertEqual(
+                    self.asset.metadata["coin_rebrand_pending_v1"], pending
+                )
+                self.assertEqual(
+                    self.client.session["founder_coin_rebrand"]["transaction_bytes_b64"],
+                    pending["prepared"]["transaction_bytes_b64"],
+                )
+
+            for mock in (status, prepare, fulfill):
+                mock.assert_not_called()
+
+        self.assertEqual(
+            PaymentIntent.objects.filter(pk=intent.pk).values().get(), before
+        )
+        self.assertEqual(
+            (PaymentIntent.objects.count(), WalletTransaction.objects.count()),
+            counts,
+        )
+
+    def test_r5_02_completion_post_never_prepares_image(self):
+        from .models import WalletTransaction
+
+        intent = self._historical_rebrand("btc", "settled")
+        location = self.reverse(
+            "resume_founder_coin_rebrand", args=[intent.pk]
+        )
+        counts = (PaymentIntent.objects.count(), WalletTransaction.objects.count())
+
+        with patch("auctions.sui_adapter.get_creator_coin_image_status") as status, \
+             patch("auctions.sui_adapter.prepare_creator_coin_image_rebrand") as prepare, \
+             patch("auctions.btcpay.create_invoice") as invoice:
+            for data in ({"action": "complete"}, {}, {"action": "complete"}):
+                self.assertRedirects(
+                    self.client.post(location, data),
+                    location, fetch_redirect_response=False,
+                )
+            self.assertRedirects(
+                self.client.post(location, {"action": "unknown"}),
+                self.reverse("sui_coin_bakery") + "#coin-rebrands",
+                fetch_redirect_response=False,
+            )
+            for mock in (status, prepare, invoice):
+                mock.assert_not_called()
+
+        intent.refresh_from_db()
+        self.asset.refresh_from_db()
+        self.assertEqual(intent.status, "fulfilled")
+        self.assertNotIn("coin_rebrand_pending_v1", self.asset.metadata)
+        self.assertNotIn("founder_coin_rebrand", self.client.session)
+        self.assertEqual(
+            (PaymentIntent.objects.count(), WalletTransaction.objects.count()),
+            counts,
+        )
+
+
+    def _r5_03_sui_intent(self, status, *, string_marker=False):
+        intent = self._historical_rebrand("sui", status)
+        intent.metadata = {
+            **intent.metadata,
+            "sui_quote_expires_at": "2099-01-01T00:00:00Z",
+            "sui_recipient_address": "0x" + "9" * 64,
+            "sui_usd_price": "1.00",
+        }
+        if string_marker:
+            intent.metadata["owner_root_id"] = str(self.owner.pk)
+        intent.save(update_fields=["metadata"])
+        return intent
+
+    def _r5_03_no_provider_calls(self):
+        from contextlib import ExitStack, contextmanager
+
+        @contextmanager
+        def guarded():
+            with ExitStack() as stack:
+                mocks = [
+                    stack.enter_context(patch(name))
+                    for name in (
+                        "auctions.sui_payment_services.verify_sui_payment",
+                        "auctions.sui_payment_services.settle_sui_payment",
+                        "auctions.payment_services.fulfill_payment_intent",
+                        "auctions.sui_adapter.get_creator_coin_image_status",
+                        "auctions.sui_adapter.prepare_creator_coin_image_rebrand",
+                        "auctions.sui_adapter.verify_creator_coin_image_rebrand",
+                        "auctions.btcpay.create_invoice",
+                    )
+                ]
+                yield
+                for mock in mocks:
+                    mock.assert_not_called()
+
+        return guarded()
+
+    def _r5_03_snapshot(self):
+        from .models import BidWallet, EconomyAsset, WalletTransaction
+
+        return {
+            "payments": list(PaymentIntent.objects.order_by("pk").values()),
+            "wallet_transactions": list(
+                WalletTransaction.objects.order_by("pk").values()
+            ),
+            "wallets": list(BidWallet.objects.order_by("pk").values()),
+            "asset": EconomyAsset.objects.filter(pk=self.asset.pk).values().get(),
+        }
+
+    def _assert_r5_03_manual_only(self, page, intent):
+        self.assertEqual(page.status_code, 200)
+
+        historical = {
+            row.pk for row in page.context["historical_sui_recoveries"]
+        }
+        ordinary = {
+            row["intent"].pk for row in page.context["rebrand_recoveries"]
+        }
+
+        self.assertIn(intent.pk, historical)
+        self.assertNotIn(intent.pk, ordinary)
+        self.assertContains(
+            page, f'id="rebrand-historical-payment-{intent.pk}"'
+        )
+        self.assertNotContains(
+            page, f'id="rebrand-payment-{intent.pk}"'
+        )
+
+        checkout = page.context["rebrand_sui_checkout"]
+        self.assertEqual(checkout["payment_intent_id"], intent.pk)
+        self.assertTrue(checkout["can_recover"])
+        self.assertFalse(checkout["can_pay"])
+
+        for field in (
+            "amount_sui", "required_mist", "recipient_address",
+            "sui_usd_price", "quote_expires_at",
+        ):
+            self.assertEqual(checkout[field], "")
+
+        self.assertContains(page, 'id="rebrand-sui-recovery-form"')
+        self.assertContains(page, 'name="recovery_mode" value="manual"')
+        self.assertNotContains(page, 'id="rebrand-sui-payment-form"')
+        self.assertNotContains(page, 'id="rebrand-sui-wallet-pay"')
+        self.assertNotContains(page, intent.metadata["sui_recipient_address"])
+        self.assertNotContains(page, 'id="bakery-wallet-publish"')
+        self.assertIsNone(page.context["bakery_rebrand"])
+
+    def test_r5_03_transferred_purchaser_discovers_all_claim_statuses(self):
+        intents = [
+            self._r5_03_sui_intent(status)
+            for status in ("created", "invoice_created", "processing", "expired")
+        ]
+
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+
+        bakery = self.reverse("sui_coin_bakery")
+
+        with self._r5_03_no_provider_calls():
+            page = self.client.get(bakery)
+            self.assertEqual(
+                {item.pk for item in page.context["historical_sui_recoveries"]},
+                {intent.pk for intent in intents},
+            )
+            self.assertEqual(page.context["rebrand_recoveries"], [])
+
+            # Navigation may initialize an empty wallet once.
+            before = self._r5_03_snapshot()
+
+            tienda = self.client.get(self.reverse("founder_tienda"))
+            self.assertTrue(tienda.context["rebrand_recovery_available"])
+            self.assertContains(tienda, f'href="{bakery}#coin-rebrands"')
+
+            for intent in intents:
+                for key in (
+                    "rebrand_sui_payment_intent", "rebrand_payment_intent"
+                ):
+                    with self.subTest(intent=intent.pk, key=key):
+                        page = self.client.get(bakery, {key: intent.pk})
+                        self._assert_r5_03_manual_only(page, intent)
+
+            self.assertEqual(self._r5_03_snapshot(), before)
+
+    def test_r5_03_string_owner_marker_is_manual_only(self):
+        intent = self._r5_03_sui_intent("created", string_marker=True)
+        bakery = self.reverse("sui_coin_bakery")
+
+        with self._r5_03_no_provider_calls():
+            self.client.get(bakery)
+            before = self._r5_03_snapshot()
+
+            for key in (
+                "rebrand_sui_payment_intent", "rebrand_payment_intent"
+            ):
+                page = self.client.get(bakery, {key: intent.pk})
+                self._assert_r5_03_manual_only(page, intent)
+
+            self.assertEqual(self._r5_03_snapshot(), before)
+
+    def test_r5_03_transferred_manual_claim_remains_idempotent(self):
+        intent = self._r5_03_sui_intent("invoice_created", string_marker=True)
+
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+
+        bakery = self.reverse("sui_coin_bakery")
+        location = bakery + f"?rebrand_sui_payment_intent={intent.pk}#coin-rebrands"
+        verify_url = self.reverse("verify_founder_coin_rebrand_sui_payment")
+        digest = "2" * 44
+
+        with self._r5_03_no_provider_calls():
+            self._assert_r5_03_manual_only(self.client.get(location), intent)
+            before = self._r5_03_snapshot()
+
+            for _ in range(2):
+                self.assertRedirects(
+                    self.client.post(verify_url, {
+                        "payment_intent_id": intent.pk,
+                        "recovery_mode": "manual",
+                        "tx_digest": digest,
+                    }),
+                    location,
+                    fetch_redirect_response=False,
+                )
+
+            after = self._r5_03_snapshot()
+
+            for key in ("wallet_transactions", "wallets", "asset"):
+                self.assertEqual(after[key], before[key])
+
+            old_payments = {
+                row["id"]: row for row in before["payments"]
+            }
+            new_payments = {
+                row["id"]: row for row in after["payments"]
+            }
+            self.assertEqual(set(old_payments), set(new_payments))
+
+            for identity, old in old_payments.items():
+                new = new_payments[identity]
+                if identity != intent.pk:
+                    self.assertEqual(new, old)
+                    continue
+
+                old = dict(old)
+                new = dict(new)
+                old_metadata = old.pop("metadata")
+                new_metadata = dict(new.pop("metadata"))
+                old.pop("updated_at")
+                new.pop("updated_at")
+
+                self.assertEqual(new, old)
+
+                claims = new_metadata.pop("sui_recovery_claims")
+                self.assertEqual(new_metadata, old_metadata)
+                self.assertEqual(len(claims), 1)
+                self.assertEqual(claims[0]["tx_digest"], digest)
+                self.assertEqual(claims[0]["owner_root_id"], self.owner.pk)
+                self.assertEqual(claims[0]["status"], "pending_manual_review")
+
+            intent.refresh_from_db()
+            self.assertEqual(intent.status, "invoice_created")
+            self.assertIsNone(intent.paid_at)
+            self.assertIsNone(intent.fulfilled_at)
+            self.assertEqual(intent.settlement_reference, "")
+
+            page = self.client.get(location)
+            self._assert_r5_03_manual_only(page, intent)
+            self.assertContains(page, digest)
+            self.assertEqual(self._r5_03_snapshot(), after)
+
+    def test_r5_03_legacy_bookmarks_select_only_manual_recovery(self):
+        intent = self._r5_03_sui_intent("created", string_marker=True)
+
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+
+        bakery = self.reverse("sui_coin_bakery")
+        resume = self.reverse("resume_founder_coin_rebrand", args=[intent.pk])
+        tienda = self.reverse("founder_tienda")
+
+        selected = bakery + f"?rebrand_payment_intent={intent.pk}#coin-rebrands"
+        generic = bakery + "#coin-rebrands"
+
+        with self._r5_03_no_provider_calls():
+            self.client.get(bakery)
+            before = self._r5_03_snapshot()
+
+            for verb in ("get", "head"):
+                self.assertRedirects(
+                    getattr(self.client, verb)(resume),
+                    selected, fetch_redirect_response=False,
+                )
+
+                for key in (
+                    "rebrand_sui_payment_intent", "rebrand_payment_intent"
+                ):
+                    self.assertRedirects(
+                        getattr(self.client, verb)(tienda, {key: intent.pk}),
+                        bakery + f"?{key}={intent.pk}#coin-rebrands",
+                        fetch_redirect_response=False,
+                    )
+
+            self._assert_r5_03_manual_only(
+                self.client.get(selected), intent
+            )
+
+            # Discoverability must not authorize either R5-02 POST path.
+            for action in ("prepare", "complete"):
+                self.assertRedirects(
+                    self.client.post(resume, {"action": action}),
+                    generic, fetch_redirect_response=False,
+                )
+
+            self.assertNotIn("founder_coin_rebrand", self.client.session)
+            self.assertEqual(self._r5_03_snapshot(), before)
+
+    def test_r5_03_new_owner_cannot_discover_original_purchaser_claim(self):
+        intent = self._r5_03_sui_intent("created", string_marker=True)
+        digest = "3" * 44
+
+        intent.metadata["sui_recovery_claims"] = [{
+            "tx_digest": digest,
+            "owner_root_id": self.owner.pk,
+            "status": "pending_manual_review",
+        }]
+        intent.save(update_fields=["metadata"])
+
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+        self.client.force_login(self.platform)
+
+        bakery = self.reverse("sui_coin_bakery")
+        resume = self.reverse("resume_founder_coin_rebrand", args=[intent.pk])
+
+        with self._r5_03_no_provider_calls():
+            self.client.get(bakery)
+            before = self._r5_03_snapshot()
+
+            for key in (
+                "rebrand_sui_payment_intent", "rebrand_payment_intent"
+            ):
+                page = self.client.get(bakery, {key: intent.pk})
+                self.assertEqual(page.context["historical_sui_recoveries"], [])
+                self.assertIsNone(page.context["rebrand_sui_checkout"])
+                self.assertNotContains(page, 'id="rebrand-sui-recovery-form"')
+                self.assertNotContains(page, digest)
+
+            for verb in ("get", "head"):
+                self.assertRedirects(
+                    getattr(self.client, verb)(resume),
+                    bakery + "#coin-rebrands",
+                    fetch_redirect_response=False,
+                )
+
+            tienda = self.client.get(self.reverse("founder_tienda"))
+            self.assertFalse(tienda.context["rebrand_recovery_available"])
+
+            self.client.post(
+                self.reverse("verify_founder_coin_rebrand_sui_payment"),
+                {
+                    "payment_intent_id": intent.pk,
+                    "recovery_mode": "manual",
+                    "tx_digest": "4" * 44,
+                },
+            )
+
+            self.assertEqual(self._r5_03_snapshot(), before)
+
+            self.client.logout()
+            guest = self.client.get(
+                bakery, {"rebrand_sui_payment_intent": intent.pk}
+            )
+            self.assertNotContains(guest, 'id="rebrand-sui-recovery-form"')
+            self.assertNotContains(guest, digest)
+
+    def test_r5_03_nonclaimable_orders_are_not_discoverable(self):
+        settled = self._r5_03_sui_intent("settled")
+        fulfilled = self._r5_03_sui_intent("fulfilled")
+        wrong_marker = self._r5_03_sui_intent("created")
+        wrong_service = self._r5_03_sui_intent("processing")
+        wrong_rail = self._historical_rebrand("btc", "created")
+
+        wrong_marker.metadata["owner_root_id"] = self.platform.pk
+        wrong_marker.save(update_fields=["metadata"])
+
+        wrong_service.metadata["service"] = "unrelated-service"
+        wrong_service.save(update_fields=["metadata"])
+
+        self.founder.owner_root = self.platform
+        self.founder.save(update_fields=["owner_root"])
+
+        bakery = self.reverse("sui_coin_bakery")
+
+        with self._r5_03_no_provider_calls():
+            self.client.get(bakery)
+            before = self._r5_03_snapshot()
+
+            for intent in (
+                settled, fulfilled, wrong_marker, wrong_service, wrong_rail
+            ):
+                with self.subTest(intent=intent.pk):
+                    page = self.client.get(
+                        bakery, {"rebrand_sui_payment_intent": intent.pk}
+                    )
+                    self.assertEqual(page.context["historical_sui_recoveries"], [])
+                    self.assertIsNone(page.context["rebrand_sui_checkout"])
+                    self.assertNotContains(
+                        page, 'id="rebrand-sui-recovery-form"'
+                    )
+                    self.assertNotContains(page, 'id="rebrand-sui-wallet-pay"')
+
+            tienda = self.client.get(self.reverse("founder_tienda"))
+            self.assertFalse(tienda.context["rebrand_recovery_available"])
+            self.assertEqual(self._r5_03_snapshot(), before)
+
+    def test_r5_03_ordinary_quote_is_neither_duplicated_nor_downgraded(self):
+        active = self._r5_03_sui_intent("created")
+        processing = self._r5_03_sui_intent("processing")
+        historical = self._r5_03_sui_intent("invoice_created", string_marker=True)
+
+        bakery = self.reverse("sui_coin_bakery")
+
+        with self._r5_03_no_provider_calls():
+            page = self.client.get(
+                bakery, {"rebrand_sui_payment_intent": active.pk}
+            )
+            before = self._r5_03_snapshot()
+
+            ordinary = {
+                row["intent"].pk for row in page.context["rebrand_recoveries"]
+            }
+            fallback = {
+                item.pk for item in page.context["historical_sui_recoveries"]
+            }
+
+            self.assertEqual(ordinary, {active.pk, processing.pk})
+            self.assertEqual(fallback, {historical.pk})
+            self.assertFalse(ordinary & fallback)
+
+            quote = page.context["rebrand_sui_checkout"]
+            self.assertTrue(quote["can_pay"])
+            self.assertTrue(quote["can_recover"])
+            self.assertEqual(
+                quote["recipient_address"], active.metadata["sui_recipient_address"]
+            )
+            self.assertEqual(
+                quote["required_mist"], active.metadata["sui_required_mist"]
+            )
+            self.assertContains(page, 'id="rebrand-sui-wallet-pay"')
+
+            page = self.client.get(
+                bakery, {"rebrand_sui_payment_intent": historical.pk}
+            )
+            self._assert_r5_03_manual_only(page, historical)
+
+            self.assertContains(page, f'id="rebrand-payment-{active.pk}"')
+            self.assertEqual(self._r5_03_snapshot(), before)
+
+    def _r5_04_receipt_state(self):
+        from .models import BidWallet, EconomyAsset, PaymentIntent, WalletTransaction
+
+        return {
+            "asset": EconomyAsset.objects.values().get(pk=self.asset.pk),
+            "payments": list(PaymentIntent.objects.order_by("pk").values()),
+            "wallets": list(BidWallet.objects.order_by("pk").values()),
+            "transactions": list(WalletTransaction.objects.order_by("pk").values()),
+        }
+
+    def _r5_04_assert_recovered_state(self, before, intent, digest, receipt):
+        from copy import deepcopy
+        from .coin_rebrand_services import PENDING_REBRAND_KEY, VERIFIED_REBRAND_KEY
+        from .models import PaymentIntent
+
+        pending = before["asset"]["metadata"][PENDING_REBRAND_KEY]
+
+        for key in (
+            "owner_root_id", "asset_id", "coin_type",
+            "publication_key", "icon_url", "image_action",
+            "payment_intent_id",
+        ):
+            self.assertEqual(receipt[key], pending[key])
+
+        self.assertEqual(receipt["tx_digest"], digest)
+        self.assertEqual(receipt["payment_intent_id"], intent.pk)
+        self.assertEqual(receipt["reconciled_via"], "provider_journal")
+        self.assertTrue(receipt["verified_at"])
+
+        after = CoinRebrandHTTPFlowTests._r5_04_receipt_state(self)
+        expected = deepcopy(before)
+
+        del expected["asset"]["metadata"][PENDING_REBRAND_KEY]
+        expected["asset"]["metadata"][VERIFIED_REBRAND_KEY] = receipt
+        expected["asset"]["updated_at"] = after["asset"]["updated_at"]
+
+        pk_field = PaymentIntent._meta.pk.attname
+
+        expected_payment = next(
+            row for row in expected["payments"]
+            if row[pk_field] == intent.pk
+        )
+        actual_payment = next(
+            row for row in after["payments"]
+            if row[pk_field] == intent.pk
+        )
+
+        expected_payment["metadata"][VERIFIED_REBRAND_KEY] = receipt
+        expected_payment["updated_at"] = actual_payment["updated_at"]
+
+        self.assertEqual(after, expected)
+
+    def test_r5_04_receipt_write_failure_preserves_quarantine(self):
+        from django.db import IntegrityError
+        from .coin_rebrand_services import (
+            CoinRebrandPaymentError,
+            PENDING_REBRAND_KEY,
+            VERIFIED_REBRAND_KEY,
+            prepare_authorized_coin_rebrand,
+            reconcile_pending_coin_image,
+            verify_authorized_coin_rebrand,
+        )
+        from .models import EconomyAsset, PaymentIntent
+
+        intent = self._historical_rebrand("btc", "fulfilled")
+        alternative = self._historical_rebrand("doge", "fulfilled")
+
+        with patch(
+            "auctions.sui_adapter.verify_creator_coin_image_rebrand",
+            side_effect=AssertionError("Unexpected verification during preparation"),
+        ):
+            digest = self._prepare_bound_image(intent)
+
+        before = self._r5_04_receipt_state()
+        pending = before["asset"]["metadata"][PENDING_REBRAND_KEY]
+        key = pending["publication_key"]
+        icon = pending["icon_url"]
+
+        self.assertNotIn(VERIFIED_REBRAND_KEY, intent.metadata)
+
+        def fail_asset_save(instance, *args, **kwargs):
+            self.assertEqual(instance.pk, self.asset.pk)
+
+            persisted = PaymentIntent.objects.get(pk=intent.pk)
+            receipt = persisted.metadata[VERIFIED_REBRAND_KEY]
+
+            self.assertEqual(receipt["tx_digest"], digest)
+            self.assertEqual(receipt["payment_intent_id"], intent.pk)
+            self.assertEqual(receipt["owner_root_id"], self.owner.pk)
+            self.assertEqual(instance.metadata[VERIFIED_REBRAND_KEY], receipt)
+            self.assertNotIn(PENDING_REBRAND_KEY, instance.metadata)
+
+            self.assertEqual(
+                EconomyAsset.objects.get(pk=self.asset.pk).metadata,
+                before["asset"]["metadata"],
+            )
+
+            verify.assert_called_once_with(key, tx_digest=digest)
+
+            raise IntegrityError("Synthetic R5-04 asset receipt failure")
+
+        with patch(
+            "auctions.sui_adapter.get_creator_coin_image_status"
+        ) as status, patch(
+            "auctions.sui_adapter.prepare_creator_coin_image_rebrand",
+            side_effect=AssertionError("Replacement transaction forbidden"),
+        ) as prepare, patch(
+            "auctions.sui_adapter.verify_creator_coin_image_rebrand"
+        ) as verify:
+
+            verify.return_value = self._image_verification_result(digest, icon)
+
+            with patch.object(
+                EconomyAsset, "save",
+                autospec=True, side_effect=fail_asset_save,
+            ) as asset_save:
+                with self.assertRaisesMessage(
+                    IntegrityError, "Synthetic R5-04 asset receipt failure"
+                ):
+                    verify_authorized_coin_rebrand(
+                        user=self.owner,
+                        asset_id=self.asset.pk,
+                        payment_intent_id=intent.pk,
+                        tx_digest=digest,
+                    )
+
+                asset_save.assert_called_once()
+
+            verify.assert_called_once_with(key, tx_digest=digest)
+            status.assert_not_called()
+            prepare.assert_not_called()
+
+            # The real first receipt write must have rolled back.
+            self.assertEqual(self._r5_04_receipt_state(), before)
+
+            session = self.client.session
+            session.pop("founder_coin_rebrand", None)
+            session.save()
+
+            self.assertNotIn("founder_coin_rebrand", self.client.session)
+
+            # Exact preparation is reusable, but no replacement is allowed.
+            self.assertEqual(
+                prepare_authorized_coin_rebrand(
+                    user=self.owner,
+                    asset_id=self.asset.pk,
+                    publication_key=key,
+                    icon_url=icon,
+                    expected_image_action="rebrand",
+                    payment_intent_id=intent.pk,
+                ),
+                pending["prepared"],
+            )
+
+            with self.assertRaises(CoinRebrandPaymentError):
+                prepare_authorized_coin_rebrand(
+                    user=self.owner,
+                    asset_id=self.asset.pk,
+                    publication_key=key,
+                    icon_url=icon,
+                    expected_image_action="rebrand",
+                    payment_intent_id=alternative.pk,
+                )
+
+            status.assert_not_called()
+            prepare.assert_not_called()
+            self.assertEqual(self._r5_04_receipt_state(), before)
+
+            # An unresolved provider response cannot release quarantine.
+            status.return_value = self._r4_02_journal(
+                "synthetic-unrecorded-digest", icon
+            )
+            verify.reset_mock()
+            verify.return_value = {"verification": {"changed": False}}
+
+            with self.assertRaisesMessage(
+                CoinRebrandPaymentError,
+                "Coin Image outcome is unresolved",
+            ):
+                reconcile_pending_coin_image(
+                    user=self.owner,
+                    asset_id=self.asset.pk,
+                    tx_digest=digest,
+                )
+
+            status.assert_called_once_with(key)
+            verify.assert_called_once_with(key, tx_digest=digest)
+            self.assertEqual(self._r5_04_receipt_state(), before)
+
+            # The exact confirmed journal can finish the original receipt.
+            status.reset_mock()
+            status.return_value = self._r4_02_journal(digest, icon)
+            verify.reset_mock()
+            verify.side_effect = AssertionError(
+                "Confirmed journal must not request verification again"
+            )
+
+            asset, receipt = reconcile_pending_coin_image(
+                user=self.owner,
+                asset_id=self.asset.pk,
+                tx_digest=digest,
+            )
+
+            self.assertEqual(asset.pk, self.asset.pk)
+            self._r5_04_assert_recovered_state(before, intent, digest, receipt)
+
+            recovered = self._r5_04_receipt_state()
+
+            # Both exact retry paths must be read-only.
+            _, retry = reconcile_pending_coin_image(
+                user=self.owner,
+                asset_id=self.asset.pk,
+                tx_digest=digest,
+            )
+            self.assertEqual(retry, receipt)
+
+            _, retry = verify_authorized_coin_rebrand(
+                user=self.owner,
+                asset_id=self.asset.pk,
+                payment_intent_id=intent.pk,
+                tx_digest=digest,
+            )
+            self.assertEqual(retry, receipt)
+
+            status.assert_called_once_with(key)
+            prepare.assert_not_called()
+            verify.assert_not_called()
+
+            self.assertEqual(self._r5_04_receipt_state(), recovered)
 
 
 class BTCPayConfirmationPolicyTests(TestCase):

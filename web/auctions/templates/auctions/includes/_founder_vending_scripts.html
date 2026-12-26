@@ -1,0 +1,469 @@
+{% load static i18n %}
+{% trans "Payment is no longer available. Refresh the page before continuing." as wp046_preflight_denied %}
+{% trans "Connecting to Sui wallet…" as wp046_message_0 %}
+{% trans "Sui wallet bridge is not loaded." as wp046_message_1 %}
+{% trans "SUI payment recipient is missing." as wp046_message_2 %}
+{% trans "SUI payment amount is missing." as wp046_message_3 %}
+{% trans "Approve the SUI payment in your wallet…" as wp046_message_4 %}
+{% trans "Wallet returned no transaction digest." as wp046_message_5 %}
+{% trans "Payment published. FANZ is verifying it…" as wp046_message_6 %}
+{% trans "Unable to complete SUI payment." as wp046_message_7 %}
+{% trans "Approve the $5 Coin Rebrand payment…" as wp046_message_8 %}
+{% trans "Paid Coin Rebrand entitlement is missing." as wp046_message_9 %}
+{% trans "Transaction published. FANZ is verifying it…" as wp046_message_10 %}
+{% trans "Unable to publish transaction." as wp046_message_11 %}
+<script>
+(function () {
+  const mode = document.getElementById(
+    "vending-mode"
+  );
+
+  const giftName = document.getElementById(
+    "vending-gift-name"
+  );
+
+  const giftEmail = document.getElementById(
+    "vending-gift-email"
+  );
+
+  const giftMessage = document.getElementById(
+    "vending-gift-message"
+  );
+
+  if (
+    !mode ||
+    !giftName ||
+    !giftEmail ||
+    !giftMessage
+  ) {
+    return;
+  }
+
+  const giftFields = [
+    giftName.closest(".founder-vending-field"),
+    giftEmail.closest(".founder-vending-field"),
+    giftMessage.closest(".founder-vending-field")
+  ];
+
+  function updateGiftFields() {
+    const isGift = mode.value === "gift";
+
+    giftFields.forEach(function (field) {
+      if (field) {
+        field.style.display = isGift ? "" : "none";
+      }
+    });
+
+    giftEmail.required = isGift;
+  }
+
+  mode.addEventListener(
+    "change",
+    updateGiftFields
+  );
+
+  updateGiftFields();
+})();
+</script>
+
+<script>
+document.addEventListener(
+  "DOMContentLoaded",
+  function () {
+    const button =
+      document.getElementById(
+        "founder-sui-wallet-pay"
+      );
+
+    if (!button) {
+      return;
+    }
+
+    const status =
+      document.getElementById(
+        "founder-sui-wallet-status"
+      );
+
+    const digestInput =
+      document.getElementById(
+        "sui-tx-digest"
+      );
+
+    const verifyForm =
+      document.getElementById(
+        "founder-sui-payment-form"
+      );
+
+    button.addEventListener(
+      "click",
+      async function () {
+        const originalText =
+          button.textContent;
+
+        try {
+          button.disabled = true;
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_0|escapejs }}";
+          }
+
+          if (!window.FANZSuiWallet) {
+            throw new Error(
+              "{{ wp046_message_1|escapejs }}"
+            );
+          }
+
+          const preflightData = new URLSearchParams();
+          preflightData.set(
+            "payment_intent_id",
+            verifyForm.elements.namedItem("payment_intent_id").value
+          );
+          preflightData.set(
+            "vending_item", button.dataset.vendingItem
+          );
+          preflightData.set(
+            "csrfmiddlewaretoken",
+            verifyForm.elements.namedItem("csrfmiddlewaretoken").value
+          );
+
+          const preflight = await fetch(button.dataset.preflightUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            redirect: "error",
+            body: preflightData
+          });
+
+          if (!preflight.ok) {
+            throw new Error(
+              "{{ wp046_preflight_denied|escapejs }}"
+            );
+          }
+
+          const fresh = await preflight.json();
+
+          if (fresh.can_pay !== true) {
+            throw new Error(
+              "{{ wp046_preflight_denied|escapejs }}"
+            );
+          }
+
+          const recipientAddress =
+            fresh.recipient_address || "";
+
+          const amountMist =
+            fresh.required_mist || "";
+
+          if (
+            recipientAddress !== button.dataset.recipientAddress ||
+            amountMist !== button.dataset.requiredMist
+          ) {
+            throw new Error(
+              "{{ wp046_preflight_denied|escapejs }}"
+            );
+          }
+
+          if (!recipientAddress) {
+            throw new Error(
+              "{{ wp046_message_2|escapejs }}"
+            );
+          }
+
+          if (!amountMist) {
+            throw new Error(
+              "{{ wp046_message_3|escapejs }}"
+            );
+          }
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_4|escapejs }}";
+          }
+
+          const result =
+            await window.FANZSuiWallet
+              .paySui({
+                recipientAddress,
+                amountMist,
+              });
+
+          if (!result?.digest) {
+            throw new Error(
+              "{{ wp046_message_5|escapejs }}"
+            );
+          }
+
+          digestInput.value =
+            result.digest;
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_6|escapejs }}";
+          }
+
+          verifyForm.submit();
+
+        } catch (error) {
+          console.error(
+            "[FANZ Sui Payment]",
+            error
+          );
+
+          if (status) {
+            status.textContent =
+              error instanceof Error
+                ? error.message
+                : "{{ wp046_message_7|escapejs }}";
+          }
+
+          button.disabled = false;
+          button.textContent =
+            originalText;
+        }
+      }
+    );
+  }
+);
+</script>
+
+{% if coin_checkout %}
+<script>
+document.addEventListener(
+  "DOMContentLoaded",
+  function () {
+    const button =
+      document.getElementById(
+        "rebrand-sui-wallet-pay"
+      );
+
+    if (!button) {
+      return;
+    }
+
+    const status =
+      document.getElementById(
+        "rebrand-sui-wallet-status"
+      );
+
+    const digestInput =
+      document.getElementById(
+        "rebrand-sui-tx-digest"
+      );
+
+    const verifyForm =
+      document.getElementById(
+        "rebrand-sui-payment-form"
+      );
+
+    button.addEventListener(
+      "click",
+      async function () {
+        const originalText =
+          button.textContent;
+
+        try {
+          button.disabled = true;
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_0|escapejs }}";
+          }
+
+          if (!window.FANZSuiWallet) {
+            throw new Error(
+              "{{ wp046_message_1|escapejs }}"
+            );
+          }
+
+          const recipientAddress =
+            button.dataset.recipientAddress || "";
+
+          const amountMist =
+            button.dataset.requiredMist || "";
+
+          if (!recipientAddress) {
+            throw new Error(
+              "{{ wp046_message_2|escapejs }}"
+            );
+          }
+
+          if (!amountMist) {
+            throw new Error(
+              "{{ wp046_message_3|escapejs }}"
+            );
+          }
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_8|escapejs }}";
+          }
+
+          const result =
+            await window.FANZSuiWallet
+              .paySui({
+                recipientAddress,
+                amountMist,
+              });
+
+          if (!result?.digest) {
+            throw new Error(
+              "{{ wp046_message_5|escapejs }}"
+            );
+          }
+
+          digestInput.value =
+            result.digest;
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_6|escapejs }}";
+          }
+
+          verifyForm.submit();
+
+        } catch (error) {
+          console.error(
+            "[FANZ Rebrand Sui Payment]",
+            error
+          );
+
+          if (status) {
+            status.textContent =
+              error instanceof Error
+                ? error.message
+                : "{{ wp046_message_7|escapejs }}";
+          }
+
+          button.disabled = false;
+          button.textContent =
+            originalText;
+        }
+      }
+    );
+  }
+);
+</script>
+
+<script>
+document.addEventListener(
+  "DOMContentLoaded",
+  function () {
+    const button =
+      document.getElementById(
+        "bakery-wallet-publish"
+      );
+
+    if (!button) {
+      return;
+    }
+
+    const status =
+      document.getElementById(
+        "bakery-wallet-status"
+      );
+
+    const digestInput =
+      document.getElementById(
+        "bakery-tx-digest"
+      );
+
+    const verifyForm =
+      button.closest("form");
+
+    button.addEventListener(
+      "click",
+      async function () {
+        const originalText =
+          button.textContent;
+
+        try {
+          button.disabled = true;
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_0|escapejs }}";
+          }
+
+          const ownerAddress =
+            button.dataset.ownerAddress || "";
+
+          const transactionBytesB64 =
+            button.dataset.transactionBytes || "";
+
+          const imageAction =
+            button.dataset.imageAction || "";
+
+          const paymentIntentId =
+            button.dataset.paymentIntentId || "";
+
+          if (
+            imageAction === "rebrand" &&
+            !paymentIntentId
+          ) {
+            throw new Error(
+              "{{ wp046_message_9|escapejs }}"
+            );
+          }
+
+          if (
+            !window.FANZSuiWallet
+          ) {
+            throw new Error(
+              "{{ wp046_message_1|escapejs }}"
+            );
+          }
+
+          const result =
+            await window.FANZSuiWallet
+              .signAndPublish({
+                ownerAddress,
+                transactionBytesB64,
+              });
+
+          if (!result?.digest) {
+            throw new Error(
+              "{{ wp046_message_5|escapejs }}"
+            );
+          }
+
+          if (digestInput) {
+            digestInput.value =
+              result.digest;
+          }
+
+          if (status) {
+            status.textContent =
+              "{{ wp046_message_10|escapejs }}";
+          }
+
+          verifyForm.submit();
+
+        } catch (error) {
+          console.error(
+            "[FANZ Bakery]",
+            error
+          );
+
+          if (status) {
+            status.textContent =
+              error instanceof Error
+                ? error.message
+                : "{{ wp046_message_11|escapejs }}";
+          }
+
+          button.disabled = false;
+          button.textContent =
+            originalText;
+        }
+      }
+    );
+  }
+);
+</script>
+
+{% endif %}
+<script
+  type="module"
+  src="{% static 'js/fanz-sui-wallet.js' %}?v=8"
+></script>

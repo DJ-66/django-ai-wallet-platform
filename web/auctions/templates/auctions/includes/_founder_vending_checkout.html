@@ -1,0 +1,478 @@
+{% load i18n %}
+  <section class="founder-vending">
+    <h2>🧭 {% trans "Find Your @Name" %}</h2>
+
+    <p class="founder-vending-intro">
+      {% trans "Enter the Founder name you want and the maximum FANZ credit budget you are willing to commit. FANZ will calculate the current List Price, reserve the property, and hold your budget for the reservation window." %}
+    </p>
+
+    <form
+      method="post"
+      action="{% url 'quote_founder_vending' %}"
+    >
+      {% csrf_token %}
+      {% if coin_checkout %}<input type="hidden" name="checkout_surface" value="sui">{% endif %}
+
+      <div class="founder-vending-grid">
+        <div class="founder-vending-field">
+          <label for="vending-handle">
+            {% trans "Founder @Name" %}
+          </label>
+
+          <input
+            id="vending-handle"
+            name="wanted_handle"
+            type="text"
+            minlength="3"
+            pattern="@?[A-Za-z0-9.+_\-]{3,4}"
+            onbeforeinput="
+              if (event.inputType.startsWith('insert')) {
+                const inserted = event.data ??
+                  event.dataTransfer?.getData('text/plain');
+                if (inserted != null) {
+                  const next =
+                    this.value.slice(0, this.selectionStart) +
+                    inserted +
+                    this.value.slice(this.selectionEnd);
+                  if (!/^@?[A-Za-z0-9.+_\-]{0,4}$/.test(next)) {
+                    event.preventDefault();
+                  }
+                }
+              }
+            "
+            required
+            placeholder="@mia"
+          >
+
+          <span class="founder-vending-note">
+            {% trans "3-4 character Founder names. Premium 1-2 character names are available through Fixed Price listings and Founder search." %}
+          </span>
+        </div>
+
+        <div class="founder-vending-field">
+          <label for="vending-budget">
+            {% trans "Maximum budget" %}
+          </label>
+
+          <input
+            id="vending-budget"
+            name="budget_credits"
+            type="number"
+            min="200"
+            step="1"
+            required
+            placeholder="50000"
+          >
+
+          <span class="founder-vending-note">
+            {% if wallet %}
+              {% blocktrans trimmed with credits=wallet.credits %}
+                Available wallet: {{ credits }} credits.
+              {% endblocktrans %}
+            {% else %}
+              {% trans "Your FANZ wallet will be created automatically when needed." %}
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="founder-vending-field">
+          <label for="vending-mode">
+            {% trans "Purchase mode" %}
+          </label>
+
+          <select
+            id="vending-mode"
+            name="purchase_mode"
+          >
+            <option value="self">
+              {% trans "For Me" %}
+            </option>
+            <option value="gift">
+              {% trans "Send as Gift" %}
+            </option>
+          </select>
+        </div>
+
+        {% if coin_checkout %}
+        <div class="founder-vending-field">
+          <label for="vending-sui">
+            🪙 {% trans "FREE matching custom meme coin — optional" %}
+          </label>
+
+          <input
+            id="vending-sui"
+            name="sui_recipient_address"
+            type="text"
+            maxlength="128"
+            placeholder="0x..."
+          >
+
+          <span class="founder-vending-note">
+            {% trans "Leave blank to buy only the @Name. Add a Sui address to receive the matching fixed-supply NameFanz coin after purchase." %}
+          </span>
+        </div>
+
+        {% endif %}
+
+        <div class="founder-vending-field founder-vending-gift">
+          <label for="vending-gift-name">
+            {% trans "Gift recipient name — optional" %}
+          </label>
+
+          <input
+            id="vending-gift-name"
+            name="gift_recipient_name"
+            type="text"
+            maxlength="150"
+          >
+        </div>
+
+        <div class="founder-vending-field">
+          <label for="vending-gift-email">
+            {% trans "Gift recipient email" %}
+          </label>
+
+          <input
+            id="vending-gift-email"
+            name="gift_recipient_email"
+            type="email"
+          >
+        </div>
+
+        <div class="founder-vending-field founder-vending-field--wide">
+          <label for="vending-gift-message">
+            {% trans "Gift message" %}
+          </label>
+
+          <textarea
+            id="vending-gift-message"
+            name="gift_message"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="founder-vending-submit">
+        <button type="submit">
+          🔎 {% trans "Check @Name / Lock Quote" %}
+        </button>
+      </div>
+    </form>
+
+    {% if vending_item %}
+      <div class="founder-vending-quote">
+        <h3>
+          @{{ vending_item.wanted_handle }}
+        </h3>
+
+        {% if coin_checkout and vending_coin_identity %}
+          <div class="founder-bundle-card">
+            {% if vending_item.purchase_mode == "gift" %}
+              <div class="founder-bundle-eyebrow">
+                🎁 {% trans "ONE GIFT · THREE WINS" %}
+              </div>
+            {% else %}
+              <div class="founder-bundle-eyebrow">
+                🏡 {% trans "YOUR FOUNDER BUNDLE" %}
+              </div>
+            {% endif %}
+
+            <div class="founder-bundle-grid">
+              <div class="founder-bundle-item">
+                <strong>
+                  🏷️ @{{ vending_item.wanted_handle }}
+                </strong>
+                <span>
+                  {% trans "Scarce Founder Property" %}
+                </span>
+              </div>
+
+              <div class="founder-bundle-item">
+                <strong>
+                  🪙 {{ vending_coin_identity.display_name }}
+                </strong>
+                <span>
+                  {{ vending_coin_identity.symbol }}
+                  · 21B
+                  · {% trans "Sui Mainnet" %}
+                </span>
+              </div>
+
+              {% if vending_item.purchase_mode == "gift" %}
+                <div class="founder-bundle-item">
+                  <strong>
+                    💌 {% trans "Personalized Gift Delivery" %}
+                  </strong>
+                  <span>
+                    {% trans "Secure email claim link + your message" %}
+                  </span>
+                </div>
+              {% else %}
+                <div class="founder-bundle-item">
+                  <strong>
+                    ✨ {% trans "Matching Creator Economy" %}
+                  </strong>
+                  <span>
+                    {% trans "Your Founder identity + matching coin" %}
+                  </span>
+                </div>
+              {% endif %}
+            </div>
+
+            <p class="founder-bundle-free">
+              🪙
+              {% blocktrans trimmed with coin=vending_coin_identity.display_name %}
+                FREE {{ coin }} custom meme coin included when a Sui wallet is provided.
+              {% endblocktrans %}
+            </p>
+          </div>
+        {% endif %}
+
+        <div class="founder-vending-quote-grid">
+          <div class="founder-vending-quote-row">
+            <span>{% trans "List Price" %}</span>
+            <strong>
+              {{ vending_item.list_price_credits }}
+              {% trans "credits" %}
+            </strong>
+          </div>
+
+          <div class="founder-vending-quote-row">
+            <span>{% trans "Budget held" %}</span>
+            <strong>
+              {{ vending_item.budget_credits }}
+              {% trans "credits" %}
+            </strong>
+          </div>
+
+          <div class="founder-vending-quote-row">
+            <span>{% trans "Status" %}</span>
+            <strong>
+              {{ vending_item.get_status_display }}
+            </strong>
+          </div>
+
+          <div class="founder-vending-quote-row">
+            <span>{% trans "Reserved until" %}</span>
+            <strong>
+              {{ vending_item.reservation_expires_at|date:"M j, Y · H:i" }}
+            </strong>
+          </div>
+
+          <div class="founder-vending-quote-row">
+            <span>{% trans "Price memory until" %}</span>
+            <strong>
+              {{ vending_item.price_memory_expires_at|date:"M j, Y · H:i" }}
+            </strong>
+          </div>
+
+          {% if coin_checkout %}
+          <div class="founder-vending-quote-row">
+            <span>
+              🪙 {% trans "FREE matching coin" %}
+            </span>
+            <strong>
+              {% if vending_item.sui_recipient_address and vending_coin_identity %}
+                {{ vending_coin_identity.display_name }}
+                · {{ vending_coin_identity.symbol }}
+              {% elif vending_item.purchase_mode == "gift" and vending_coin_identity %}
+                {{ vending_coin_identity.display_name }}
+                · {% trans "Recipient can add wallet at claim" %}
+              {% else %}
+                {% trans "Add Sui wallet to include coin" %}
+              {% endif %}
+            </strong>
+          </div>
+          {% endif %}
+        </div>
+
+        {% if protected_founder_checkout %}
+          <p class="founder-vending-note" role="alert">{{ protected_founder_notice }}</p>
+        {% endif %}
+        {% if sui_checkout and not sui_checkout.can_pay %}
+          {% if not protected_founder_checkout %}
+          <p class="founder-vending-note" role="alert">
+            {% trans "Do not send another payment. If you already paid, submit the transaction digest for verification." %}
+          </p>
+          {% endif %}
+          <form id="founder-sui-recovery-form" method="post" action="{% url 'verify_founder_sui_payment' %}">
+            {% csrf_token %}
+            {% if coin_checkout %}<input type="hidden" name="checkout_surface" value="sui">{% endif %}
+            <input type="hidden" name="payment_intent_id" value="{{ sui_checkout.payment_intent_id }}">
+            <label for="{% if protected_founder_checkout %}protected-sui-digest{% else %}historical-sui-digest{% endif %}">{% trans "Sui transaction digest" %}</label>
+            <input id="{% if protected_founder_checkout %}protected-sui-digest{% else %}historical-sui-digest{% endif %}" name="tx_digest" type="text" required autocomplete="off">
+            <button type="submit" class="founder-button">{% trans "Verify SUI Payment" %}</button>
+          </form>
+        {% elif sui_checkout and sui_checkout.can_pay %}
+          <div
+            class="founder-vending-quote"
+            style="
+              margin-top:18px;
+              border:1px solid #334155;
+              padding:18px;
+              border-radius:12px;
+            "
+          >
+            <h3>💧 {% trans "Pay with SUI" %}</h3>
+
+            <div class="founder-vending-quote-grid">
+              <div class="founder-vending-quote-row">
+                <span>{% trans "Network" %}</span>
+                <strong>{% trans "Sui Mainnet" %}</strong>
+              </div>
+
+              <div class="founder-vending-quote-row">
+                <span>{% trans "Amount" %}</span>
+                <strong>
+                  {{ sui_checkout.amount_sui }} SUI
+                </strong>
+              </div>
+
+              <div class="founder-vending-quote-row">
+                <span>{% trans "Send to" %}</span>
+                <strong
+                  style="
+                    overflow-wrap:anywhere;
+                    word-break:break-all;
+                  "
+                >
+                  {{ sui_checkout.recipient_address }}
+                </strong>
+              </div>
+
+              <div class="founder-vending-quote-row">
+                <span>{% trans "Quoted SUI / USD" %}</span>
+                <strong>
+                  {{ sui_checkout.sui_usd_price }}
+                </strong>
+              </div>
+
+              <div class="founder-vending-quote-row">
+                <span>{% trans "Quote expires" %}</span>
+                <strong>
+                  {{ sui_checkout.quote_expires_at }}
+                </strong>
+              </div>
+            </div>
+
+            <p class="founder-vending-note">
+              {% trans "Pay from your Sui wallet. FANZ captures the transaction digest and verifies the payment automatically." %}
+            </p>
+
+            <form
+              method="post"
+              action="{% url 'verify_founder_sui_payment' %}"
+              id="founder-sui-payment-form"
+            >
+              {% csrf_token %}
+              {% if coin_checkout %}<input type="hidden" name="checkout_surface" value="sui">{% endif %}
+
+              <input
+                type="hidden"
+                name="payment_intent_id"
+                value="{{ sui_checkout.payment_intent_id }}"
+              >
+
+              <input
+                id="sui-tx-digest"
+                name="tx_digest"
+                type="hidden"
+                value=""
+              >
+
+              <div class="founder-vending-submit">
+                <button
+                  type="button"
+                  id="founder-sui-wallet-pay"
+                  data-preflight-url="{% url 'founder_sui_payment_preflight' %}"
+                  data-vending-item="{{ vending_item.pk }}"
+                  class="founder-button founder-button--premium"
+                  data-recipient-address="{{ sui_checkout.recipient_address }}"
+                  data-required-mist="{{ sui_checkout.required_mist }}"
+                >
+                  💧 {% trans "Pay with Sui Wallet" %}
+                </button>
+              </div>
+
+              <p
+                id="founder-sui-wallet-status"
+                class="founder-vending-note"
+                style="margin-top:10px;"
+              ></p>
+            </form>
+          </div>
+        {% endif %}
+
+        {% if vending_item.status == "quoted" %}
+          <div
+            class="founder-actions"
+            style="
+              display:flex;
+              gap:12px;
+              flex-wrap:wrap;
+              margin-top:20px;
+            "
+          >
+            {% if vending_buy_allowed %}
+            <form
+              method="post"
+              action="{% url 'buy_founder_vending' vending_item.id %}"
+            >
+              {% csrf_token %}
+              {% if coin_checkout %}<input type="hidden" name="checkout_surface" value="sui">{% endif %}
+
+              <button
+                type="submit"
+                class="founder-button founder-button--premium"
+              >
+                {% if not coin_checkout %}
+                  {% if vending_item.purchase_mode == "gift" %}🎁 {% trans "Send as Gift" %}{% else %}🏡 {% trans "Buy" %}{% endif %} · @{{ vending_item.wanted_handle }}
+                {% elif vending_item.purchase_mode == "gift" %}
+                  🎁
+                  {% blocktrans trimmed with handle=vending_item.wanted_handle %}
+                    BUY @{{ handle }} GIFT BUNDLE
+                  {% endblocktrans %}
+                {% else %}
+                  🏡
+                  {% blocktrans trimmed with handle=vending_item.wanted_handle %}
+                    BUY @{{ handle }} FOUNDER BUNDLE
+                  {% endblocktrans %}
+                {% endif %}
+              </button>
+            </form>
+
+            {% endif %}
+            {% if not protected_founder_checkout or protected_hold_cancel_allowed %}
+            <form
+              method="post"
+              action="{% url 'cancel_founder_vending' vending_item.id %}"
+            >
+              {% csrf_token %}
+              {% if coin_checkout %}<input type="hidden" name="checkout_surface" value="sui">{% endif %}
+
+              <button
+                type="submit"
+                class="founder-button"
+                style="
+                  width:auto;
+                  color:#e2e8f0;
+                  background:#334155;
+                "
+              >
+                {% trans "Cancel / Release Hold" %}
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        {% if vending_item.purchase_mode == "gift" %}
+          <p class="founder-vending-note">
+            🎁
+            {% blocktrans trimmed with name=vending_item.gift_recipient_name email=vending_item.gift_recipient_email %}
+              Gift for {{ name }} {{ email }}
+            {% endblocktrans %}
+          </p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>

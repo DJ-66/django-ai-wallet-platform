@@ -80,7 +80,6 @@ BLIND_RESERVE_HANDLES = [
     "web",
     "dev",
     "btc",
-    "sui",
     "doge",
     "coin",
     "play",

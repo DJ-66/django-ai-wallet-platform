@@ -9,6 +9,7 @@ from .models import (
     BidWallet,
     FounderListing,
     FounderAccount,
+    FounderCartItem,
     FounderOwnershipLedger,
     WalletTransaction,
     FounderBid,
@@ -21,16 +22,68 @@ FOUNDER_PLATFORM_FEE_RATE = Decimal("0.15")
 
 PROTECTED_FOUNDER_HANDLES = frozenset({
     "dj",
+    "sui",
 })
 
 
-def is_protected_founder(founder_account):
+def is_protected_founder_handle(handle):
     return (
-        (founder_account.handle or "")
-        .strip()
-        .casefold()
+        isinstance(handle, str)
+        and handle.strip().lstrip("@").casefold()
         in PROTECTED_FOUNDER_HANDLES
     )
+
+
+def is_protected_founder(founder_account):
+    return is_protected_founder_handle(founder_account.handle)
+
+
+def is_protected_founder_purchase_intent(intent):
+    """Do not solicit new payment for historical protected checkouts.
+
+    Check durable relationships as well as the original quote metadata.
+    Settlement itself must remain independent of this purchase restriction.
+    """
+    if intent.purpose != "founder_purchase":
+        return False
+
+    metadata = intent.metadata or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+
+    if is_protected_founder_handle(metadata.get("wanted_handle")):
+        return True
+
+    handle = FounderCartItem.objects.filter(
+        payment_intent_id=intent.pk
+    ).values_list("wanted_handle", flat=True).first()
+    if is_protected_founder_handle(handle):
+        return True
+
+    def valid_id(value):
+        try:
+            value = int(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return value if 0 < value <= 2**63 - 1 else None
+
+    listing_id = valid_id(metadata.get("founder_listing_id"))
+    if listing_id is not None:
+        handle = FounderListing.objects.filter(
+            pk=listing_id
+        ).values_list("founder_account__handle", flat=True).first()
+        if is_protected_founder_handle(handle):
+            return True
+
+    founder_id = valid_id(metadata.get("founder_account_id"))
+    if founder_id is not None:
+        handle = FounderAccount.objects.filter(
+            pk=founder_id
+        ).values_list("handle", flat=True).first()
+        if is_protected_founder_handle(handle):
+            return True
+
+    return False
 
 
 def _reject_protected_founder_sale(founder_account):
@@ -719,6 +772,8 @@ def place_founder_blind_bid(
             "This Founder listing does not accept blind bids."
         )
 
+    _reject_protected_founder_sale(locked_listing.founder_account)
+
     now = timezone.now()
 
     if locked_listing.starts_at > now:
@@ -1049,6 +1104,10 @@ def close_founder_blind_listing(
             "listing": locked_listing,
             "founder_account": locked_asset,
         }
+
+    # An existing funded protected listing requires operator resolution.
+    # Do not consume held credits or transfer the protected property.
+    _reject_protected_founder_sale(locked_asset)
 
     winning_hold = (
         FounderCreditHold.objects

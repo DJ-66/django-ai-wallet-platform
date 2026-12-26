@@ -275,6 +275,7 @@ urlpatterns = [
     # ✅ ADD THIS
     path("activate/<uidb64>/<token>/", activate_view, name="activate"),
     path("ai/", include("auctions.ai_urls")),
+    path("sui/coin-bakery/", auction_views.sui_coin_bakery, name="sui_coin_bakery"),
     path("<str:username>/", auction_views.public_profile, name="public_profile_root"),
 
 ]
