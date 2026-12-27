@@ -116,6 +116,8 @@
 
     {{ field }}
 
+    {% include "includes/_landscape_cover_hint.html" %}
+
     {% if field.help_text %}
       <p class="event-form-help">
         {{ field.help_text }}

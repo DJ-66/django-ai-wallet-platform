@@ -9,6 +9,15 @@
 {% block extra_css %}
 {{ block.super }}
 <style>
+.business-page .business-hero-image {
+    background: #f7f4ff;
+}
+
+.business-page .business-hero-image img {
+    object-fit: contain;
+    object-position: center;
+}
+
 .business-page .business-actions--compact {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(116px,1fr));

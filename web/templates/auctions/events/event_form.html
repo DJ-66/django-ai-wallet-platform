@@ -28,6 +28,7 @@
             <span id="event-upload-filename" aria-live="polite">{% if language == "es" %}Ningún archivo seleccionado{% elif language == "pt" %}Nenhum arquivo selecionado{% else %}No file chosen{% endif %}</span>
             <div class="event-upload-native">{{ field }}</div>
           </div>
+          {% include "includes/_landscape_cover_hint.html" %}
           {% elif field.name == "recurrence_weekdays" %}
             <div class="event-weekday-grid">
               {% for choice in field %}

@@ -5,6 +5,26 @@
 {% block content %}
 {% get_current_language as event_language %}
 <style>
+
+  .event-list-page .event-list-image {
+    display: block;
+    background: #f7f4ff;
+  }
+
+  .event-list-page .event-list-image img {
+    box-sizing: border-box;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    object-position: center;
+    padding: clamp(4px, 1vw, 10px);
+    background: #f7f4ff;
+  }
+
+  .event-list-page .event-list-content {
+    padding: clamp(1rem, 2vw, 1.25rem);
+    overflow-wrap: anywhere;
+  }
+
   .event-list > .event-list-card:only-child {
     grid-column: 1 / -1;
     justify-self: center;

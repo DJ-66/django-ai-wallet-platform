@@ -1,0 +1,18 @@
+{% load i18n %}
+{% get_current_language as cover_language %}
+{% firstof request.GET.lang language cover_language as selected_language %}
+<p class="event-form-help">
+  {% if selected_language == "es" %}
+    📸 Las imágenes horizontales se ven mejor.
+    Tamaño recomendado: 1600 × 1000 píxeles (16:10).
+    También puedes subir imágenes verticales o cuadradas.
+  {% elif selected_language == "pt" %}
+    📸 Imagens horizontais ficam melhores.
+    Tamanho recomendado: 1600 × 1000 pixels (16:10).
+    Você também pode enviar imagens verticais ou quadradas.
+  {% else %}
+    📸 Landscape images work best.
+    Recommended size: 1600 × 1000 pixels (16:10).
+    Portrait and square images are also supported.
+  {% endif %}
+</p>
