@@ -143,38 +143,30 @@ def auction_overlay(name):
     return result
 
 
-CTA = {
-    "en": (
-        "Discover the FNR 50/50 vision",
-        "Explore the FANZ revenue model",
-        "Meet the FNR community",
-        "Discover the FANZ 50/50 concept",
-        "Creators. Community. FNR.",
-        "Learn how FNR works",
-        "Explore the future of FANZ",
-        "Discover FANZ Network Revenue",
-    ),
-    "es": (
-        "Descubre la visión FNR 50/50",
-        "Explora el modelo de ingresos de FANZ",
-        "Conoce la comunidad FNR",
-        "Descubre el concepto FANZ 50/50",
-        "Creadores. Comunidad. FNR.",
-        "Conoce cómo funciona FNR",
-        "Explora el futuro de FANZ",
-        "Descubre FANZ Network Revenue",
-    ),
-    "pt": (
-        "Descubra a visão FNR 50/50",
-        "Explore o modelo de receitas da FANZ",
-        "Conheça a comunidade FNR",
-        "Descubra o conceito FANZ 50/50",
-        "Criadores. Comunidade. FNR.",
-        "Saiba como funciona o FNR",
-        "Explore o futuro da FANZ",
-        "Descubra FANZ Network Revenue",
-    ),
-}
+CTA = {'en': ('Share FANZ Tech. Earn with the 50/50 sales model!',
+        'Connect businesses. Earn 50/50 on eligible sales!',
+        'Work from home. Build your own FNR Biz. Think 50/50!',
+        'Your network. Your business. Your 50/50 opportunity!',
+        'Promote FANZ Tech. Share in the revenue — 50/50!',
+        'Be your own boss. Explore the FNR 50/50 sales model!',
+        'Turn connections into income opportunities — FNR 50/50!',
+        'Build your digital business. Discover FNR 50/50!'),
+ 'es': ('Comparte FANZ Tech. ¡Gana con el modelo 50/50!',
+        'Conecta negocios. ¡Gana 50/50 en ventas elegibles!',
+        'Trabaja desde casa. ¡Crea tu negocio FNR 50/50!',
+        'Tu red. Tu negocio. ¡Tu oportunidad 50/50!',
+        'Promueve FANZ Tech. ¡Comparte los ingresos 50/50!',
+        'Sé tu propio jefe. ¡Explora el modelo FNR 50/50!',
+        'Convierte contactos en oportunidades de ingresos — FNR 50/50',
+        'Crea tu negocio digital. ¡Descubre FNR 50/50!'),
+ 'pt': ('Compartilhe FANZ Tech. Ganhe com o modelo 50/50!',
+        'Conecte empresas. Ganhe 50/50 nas vendas elegíveis!',
+        'Trabalhe em casa. Crie seu negócio FNR 50/50!',
+        'Sua rede. Seu negócio. Sua oportunidade 50/50!',
+        'Promova FANZ Tech. Compartilhe a receita 50/50!',
+        'Seja seu próprio chefe. Explore o modelo FNR 50/50!',
+        'Transforme contatos em oportunidades de renda — FNR 50/50!',
+        'Crie seu negócio digital. Descubra FNR 50/50!')}
 
 
 def fnr_cta(name, page, language):

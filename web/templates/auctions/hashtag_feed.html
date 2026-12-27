@@ -77,8 +77,13 @@
 .hashtag-v1-fnr {
     text-align: center;
     margin-top: 14px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.hashtag-v1-fnr a {
+    font-size: inherit;
+    font-weight: inherit;
 }
 
 </style>
@@ -216,10 +221,19 @@
         </div>
 
         {% if hashtag_fnr_cta %}
-            <div class="hashtag-v1-fnr">
+            <div class="hashtag-v1-fnr hashtag-title">
                 💜 <a href="/FNR/?lang={{ language|urlencode }}">
                     {{ hashtag_fnr_cta }} →
                 </a>
+                <div style="font-size:0.75rem; font-weight:400; margin-top:6px;">
+                    {% if language == "es" %}
+                        Programa previsto · Próximamente
+                    {% elif language == "pt" %}
+                        Programa planejado · Em breve
+                    {% else %}
+                        Planned program · Coming soon
+                    {% endif %}
+                </div>
             </div>
         {% endif %}
     </div>
