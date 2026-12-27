@@ -14029,6 +14029,9 @@ class CoinRebrandHTTPFlowTests(TestCase):
         self.assertEqual(page.context["rebrand_recoveries"][0]["intent"].pk, intent.pk)
 
     def test_expired_sui_quote_cannot_start_another_payment(self):
+        from django.conf import settings as locale_settings
+        self.client.defaults["HTTP_ACCEPT_LANGUAGE"] = "en"
+        self.client.cookies[locale_settings.LANGUAGE_COOKIE_NAME] = "en"
         intent = self._historical_rebrand("sui", "created")
         page = self.client.get(
             self.reverse("sui_coin_bakery"),

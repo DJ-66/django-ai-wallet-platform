@@ -263,6 +263,7 @@
       {% endif %}
     </section>
 
+    {% if claim.cart_item.legacy_matching_coin_allowed %}
     <section class="founder-gift-card founder-gift-coin">
       <span class="founder-gift-coin-badge">
         🪙 {% trans "FREE CUSTOM MEME COIN" %}
@@ -303,6 +304,8 @@
         {% trans "The coin is created only after you claim the Founder property and provide a Sui wallet address." %}
       </p>
     </section>
+
+    {% endif %}
 
     {% if not request.user.is_authenticated %}
       <section class="founder-gift-status">
@@ -350,6 +353,7 @@
       <form method="post">
         {% csrf_token %}
 
+        {% if claim.cart_item.legacy_matching_coin_allowed %}
         <section class="founder-gift-card">
           <h2>
             🪙
@@ -399,6 +403,18 @@
             {% endblocktrans %}
           </p>
         </section>
+        {% else %}
+        <section class="founder-gift-card">
+          <button class="founder-gift-button" type="submit">
+            🎁 {% trans "Claim Founder Property" %}
+          </button>
+          <p>
+            <a href="{% url 'sui_coin_bakery' %}">
+              {% trans "Create a separate custom coin in the Coin Bakery" %}
+            </a>
+          </p>
+        </section>
+        {% endif %}
       </form>
     {% endif %}
   {% endif %}

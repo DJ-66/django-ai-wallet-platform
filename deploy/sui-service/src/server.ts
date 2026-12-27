@@ -27,6 +27,18 @@ const TESTNET_SUBMIT_ENABLED =
 const TESTNET_PUBLICATION_SUBMIT_ENABLED =
   process.env.FANZ_SUI_TESTNET_PUBLICATION_SUBMIT_ENABLED === "true";
 
+const BAKERY_PUBLICATION_ENABLED =
+  process.env.FANZ_SUI_BAKERY_PUBLICATION_ENABLED === "true";
+
+function requireBakeryPublicationEnabled(publicationKey: string) {
+  if (
+    publicationKey.startsWith("bakery-") &&
+    !BAKERY_PUBLICATION_ENABLED
+  ) {
+    throw new Error("Bakery publication is disabled");
+  }
+}
+
 const MAINNET_PUBLICATION_PREPARE_ENABLED =
   process.env.FANZ_SUI_MAINNET_PUBLICATION_PREPARE_ENABLED === "true";
 
@@ -984,6 +996,7 @@ function publicDelivery(row: DeliveryRow) {
 async function prepareCreatorPublication(
   publicationKey: string,
 ): Promise<CreatorPublicationRow> {
+  requireBakeryPublicationEnabled(publicationKey);
   const existing =
     getCreatorPublication(publicationKey);
 
@@ -1115,10 +1128,17 @@ async function prepareCreatorPublication(
     );
   }
 
-  tx.transferObjects(
-    [upgradeCap],
-    existing.recipient_address,
-  );
+  if (publicationKey.startsWith("bakery-")) {
+    tx.moveCall({
+      target: "0x2::package::make_immutable",
+      arguments: [upgradeCap],
+    });
+  } else {
+    tx.transferObjects(
+      [upgradeCap],
+      existing.recipient_address,
+    );
+  }
 
   const client =
     creatorPublicationClient(
@@ -1191,6 +1211,7 @@ async function prepareCreatorPublication(
 async function submitPreparedCreatorPublication(
   publicationKey: string,
 ): Promise<CreatorPublicationRow> {
+  requireBakeryPublicationEnabled(publicationKey);
   const row =
     getCreatorPublication(publicationKey);
 
@@ -1629,6 +1650,7 @@ type SuiPaymentVerificationInput = {
   tx_digest: string;
   recipient_address: string;
   minimum_amount_mist: string;
+  require_checkpoint: boolean;
 };
 
 
@@ -1696,6 +1718,7 @@ function validateSuiPaymentVerification(
     tx_digest: txDigest,
     recipient_address: recipientAddress,
     minimum_amount_mist: minimumAmountMist,
+    require_checkpoint: value.require_checkpoint === true,
   };
 }
 
@@ -2219,7 +2242,47 @@ async function verifyMainnetSuiPayment(
       requested.minimum_amount_mist
     );
 
+  let checkpointTimestampMs: string | undefined;
+
+  if (requested.require_checkpoint) {
+    const { response } = await client.ledgerService.getTransaction({
+      digest: requested.tx_digest,
+      readMask: {
+        paths: ["digest", "checkpoint", "timestamp"],
+      },
+    });
+
+    const confirmed = response.transaction;
+    const timestamp = confirmed?.timestamp;
+
+    if (
+      !confirmed ||
+      confirmed.digest !== requested.tx_digest ||
+      confirmed.checkpoint == null ||
+      !timestamp ||
+      timestamp.seconds == null ||
+      !Number.isInteger(timestamp.nanos) ||
+      timestamp.nanos < 0 ||
+      timestamp.nanos >= 1_000_000_000
+    ) {
+      throw new Error("Confirmed Sui checkpoint timestamp unavailable");
+    }
+
+    const millis =
+      BigInt(timestamp.seconds) * 1000n +
+      BigInt(Math.floor(timestamp.nanos / 1_000_000));
+
+    if (millis <= 0n) {
+      throw new Error("Invalid Sui checkpoint timestamp");
+    }
+
+    checkpointTimestampMs = millis.toString();
+  }
+
   return {
+    ...(checkpointTimestampMs !== undefined
+      ? { checkpoint_timestamp_ms: checkpointTimestampMs }
+      : {}),
     network: "mainnet",
     tx_digest:
       requested.tx_digest,
@@ -2716,6 +2779,7 @@ async function recoverCreatorPublication(
 async function registerCreatorCurrency(
   publicationKey: string,
 ): Promise<CreatorPublicationRow> {
+  requireBakeryPublicationEnabled(publicationKey);
   const publication =
     getCreatorPublication(publicationKey);
 
@@ -3787,6 +3851,123 @@ async function recoverCreatorCurrencyRegistration(
 }
 
 
+async function getBakeryGenesisProof(
+  publication: CreatorPublicationRow,
+  currency: Record<string, unknown>,
+) {
+  if (
+    publication.network !== "mainnet" ||
+    !publication.coin_type ||
+    !publication.tx_digest ||
+    !publication.recipient_address ||
+    !publication.metadata_cap_object_id
+  ) {
+    throw new Error("Bakery genesis identity is incomplete");
+  }
+
+  const client = creatorPublicationClient(publication.network);
+
+  const result = await client.getTransaction({
+    digest: publication.tx_digest,
+    include: {
+      effects: true,
+      balanceChanges: true,
+    },
+  });
+
+  const tx = result.Transaction ?? result.FailedTransaction;
+
+  if (
+    !tx ||
+    tx.digest !== publication.tx_digest ||
+    tx.status.success !== true
+  ) {
+    throw new Error("Bakery genesis transaction was not verified");
+  }
+
+  function canonicalCoinType(value: string): string {
+    const parts = value.split("::");
+    if (
+      parts.length !== 3 ||
+      !/^0x[0-9a-fA-F]{1,64}$/.test(parts[0])
+    ) {
+      return "";
+    }
+
+    return "0x" + parts[0].slice(2).toLowerCase().padStart(64, "0")
+      + "::" + parts[1] + "::" + parts[2];
+  }
+
+  const expectedType = canonicalCoinType(publication.coin_type);
+  let recipientAmount = 0n;
+  let totalAmount = 0n;
+
+  for (const raw of tx.balanceChanges ?? []) {
+    const change = raw as unknown as Record<string, unknown>;
+
+    if (
+      canonicalCoinType(String(change.coinType ?? change.coin_type ?? ""))
+      !== expectedType
+    ) {
+      continue;
+    }
+
+    const owner = change.owner as Record<string, unknown> | undefined;
+    const address = String(
+      change.address ?? owner?.AddressOwner ?? owner?.addressOwner ?? ""
+    ).toLowerCase();
+
+    const amount = BigInt(String(change.amount));
+
+    if (amount < 0n) {
+      throw new Error("Unexpected negative Bakery genesis balance");
+    }
+
+    totalAmount += amount;
+
+    if (address === publication.recipient_address.toLowerCase()) {
+      recipientAmount += amount;
+    }
+  }
+
+  if (
+    totalAmount !== 21_000_000_000_000n ||
+    recipientAmount !== totalAmount
+  ) {
+    throw new Error("Bakery genesis supply delivery mismatch");
+  }
+
+  const metadataOwner = await getCreatorMetadataCapOwner(publication);
+
+  if (metadataOwner !== publication.recipient_address.toLowerCase()) {
+    throw new Error("Bakery MetadataCap recipient mismatch");
+  }
+
+  const name = currency.name;
+  const description = currency.description;
+  const iconUrl = currency.iconUrl ?? currency.icon_url;
+
+  if (
+    typeof name !== "string" ||
+    typeof description !== "string" ||
+    typeof iconUrl !== "string"
+  ) {
+    throw new Error("Bakery on-chain metadata is incomplete");
+  }
+
+  return {
+    network: "mainnet",
+    genesis_tx_digest: publication.tx_digest,
+    recipient_address: publication.recipient_address,
+    genesis_received_base_units: recipientAmount.toString(),
+    metadata_cap_owner: metadataOwner,
+    name,
+    description,
+    icon_url: iconUrl,
+  };
+}
+
+
 async function getCreatorPublicationSupply(
   publicationKey: string,
 ) {
@@ -3993,7 +4174,17 @@ async function getCreatorPublicationSupply(
     );
   }
 
+  const bakeryProof = (
+    publicationKey.startsWith("bakery-") &&
+    requireShared &&
+    publication.metadata_cap_object_id
+  ) ? await getBakeryGenesisProof(
+    publication,
+    json as Record<string, unknown>,
+  ) : undefined;
+
   return {
+    ...(bakeryProof ? { bakery_proof: bakeryProof } : {}),
     publication_key:
       publication.publication_key,
     coin_type:
@@ -5063,6 +5254,7 @@ app.post("/v1/creator-publications", (req, res) => {
 
   try {
     requested = validateCreatorPublication(req.body);
+    requireBakeryPublicationEnabled(requested.publication_key);
   } catch (error) {
     res.status(400).json({
       error:
@@ -5404,7 +5596,7 @@ app.post(
 
 app.get(
   "/v1/creator-publications/:publicationKey/coin-image",
-  (req, res) => {
+  async (req, res) => {
     const publication =
       getCreatorPublication(
         req.params.publicationKey,
@@ -5440,11 +5632,25 @@ app.get(
       return;
     }
 
+    let metadataCapOwner: string | undefined;
+
+    if (publication.publication_key.startsWith("bakery-")) {
+      try {
+        metadataCapOwner = await getCreatorMetadataCapOwner(publication);
+      } catch {
+        res.status(400).json({ error: "MetadataCap ownership unavailable" });
+        return;
+      }
+    }
+
     const changeCount =
       publication.coin_image_change_count;
 
     res.json({
       coin_image: {
+        ...(metadataCapOwner
+          ? { metadata_cap_owner: metadataCapOwner }
+          : {}),
         publication_key:
           publication.publication_key,
         coin_type:
@@ -5671,6 +5877,75 @@ app.post(
     } catch {
       res.status(401).json({
         valid: false,
+      });
+    }
+  },
+);
+
+
+app.post(
+  "/v1/creator-publications/:publicationKey/bakery-genesis",
+  async (req, res) => {
+    try {
+      const key = req.params.publicationKey;
+      requireBakeryPublicationEnabled(key);
+
+      if (!key.startsWith("bakery-")) {
+        throw new Error("Not a Bakery publication");
+      }
+
+      const publication = getCreatorPublication(key);
+      const supply = await getCreatorPublicationSupply(key);
+      const proof = supply.bakery_proof;
+
+      if (
+        !publication ||
+        !proof ||
+        !supply.registered ||
+        supply.supply_base_units !== "21000000000000" ||
+        supply.decimals !== 6 ||
+        proof.icon_url !== req.body?.icon_url
+      ) {
+        throw new Error("Bakery genesis verification failed");
+      }
+
+      if (publication.coin_image_url) {
+        if (
+          publication.coin_image_url !== proof.icon_url ||
+          publication.coin_image_tx_digest !== publication.tx_digest ||
+          publication.coin_image_change_count !== 0
+        ) {
+          throw new Error("Existing genesis branding conflicts");
+        }
+      } else {
+        const now = new Date().toISOString();
+
+        db.prepare(`
+          UPDATE creator_publications
+          SET coin_image_url = ?,
+              coin_image_tx_digest = ?,
+              coin_image_set_at = ?,
+              updated_at = ?
+          WHERE publication_key = ?
+            AND coin_image_url IS NULL
+            AND coin_image_change_count = 0
+        `).run(proof.icon_url, publication.tx_digest, now, now, key);
+      }
+
+      const updated = getCreatorPublication(key);
+
+      if (
+        !updated ||
+        updated.coin_image_url !== proof.icon_url ||
+        updated.coin_image_tx_digest !== updated.tx_digest
+      ) {
+        throw new Error("Genesis branding journal mismatch");
+      }
+
+      res.json({ publication: publicCreatorPublication(updated) });
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : "Genesis verification failed",
       });
     }
   },

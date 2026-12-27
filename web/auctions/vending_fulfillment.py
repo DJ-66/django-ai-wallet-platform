@@ -207,7 +207,21 @@ def fulfill_coin_rebrand(intent):
     return True
 
 
+def fulfill_coin_bakery_creation(intent):
+    from .coin_bakery_services import (
+        CoinBakeryError,
+        bind_settled_bakery_order,
+    )
+    from .models import CoinBakeryOrder
+
+    try:
+        return bind_settled_bakery_order(intent)
+    except (CoinBakeryError, CoinBakeryOrder.DoesNotExist) as exc:
+        raise VendingFulfillmentError(str(exc)) from exc
+
+
 FULFILLMENT_HANDLERS = {
+    "coin_bakery_creation": fulfill_coin_bakery_creation,
     "credit_package":
         fulfill_credit_package,
     "sui_coin_delivery":

@@ -36,7 +36,7 @@
             <div class="fab-icon">🧩</div>
             <h3>{% if language == "es" %}Tienda de Complementos{% elif language == "pt" %}Loja de Complementos{% else %}Addons Store{% endif %}</h3>
             <span class="fab-status">{% if language == "es" %}Próximamente{% elif language == "pt" %}Em breve{% else %}Coming Soon{% endif %}</span>
-            <a class="fab-button" href="{% url 'public_profile_root' username='Addons' %}">
+            <a class="fab-button fab-button--bottom" href="{% url 'public_profile_root' username='Addons' %}">
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>
@@ -162,6 +162,9 @@
     font-weight: 700;
     text-decoration: none;
     text-align: center;
+}
+#fanz-ai-business .fab-button--bottom {
+    margin-top: auto;
 }
 #fanz-ai-business .fab-secondary {
     color: #d4baff;

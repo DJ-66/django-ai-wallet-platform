@@ -3277,7 +3277,7 @@ msgid "Coin"
 msgstr "Moeda"
 
 msgid "Coin Bakery"
-msgstr "Coin Bakery"
+msgstr "Coin Bakery de moedas"
 
 msgid "Coin Rebrands"
 msgstr "Redesign de moedas"
@@ -4545,3 +4545,183 @@ msgstr "Envie no máximo 10 imagens de uma vez."
 
 msgid "Upload up to 10 images / batch. Maximum 10 MB / image and 60 MB / batch."
 msgstr "Envie até 10 imagens / lote. Máximo de 10 MB / imagem e 60 MB / lote."
+
+msgid "21 million coins · Fixed supply · 6 decimals"
+msgstr "21 milhões de moedas · Oferta fixa · 6 casas decimais"
+
+msgid "A previous owner's image transaction remains pending. Only a confirmed outcome can reconcile it. No previous payment entitlement is transferred to you."
+msgstr "Uma transação de imagem de um proprietário anterior continua pendente. Somente um resultado confirmado permite conciliá-la. Nenhum direito de pagamento anterior é transferido a você."
+
+msgid "Already paid? Submit your existing transaction digest for manual review. This does not verify payment, create a charge, or grant an entitlement."
+msgstr "Já pagou? Envie o identificador da transação existente para análise manual. Isso não verifica o pagamento, cria uma cobrança nem concede um direito."
+
+msgid "Already paid? Verify your original transaction. Do not pay again."
+msgstr "Já pagou? Verifique sua transação original. Não pague novamente."
+
+msgid "Already signed and published? Verify the existing transaction instead of signing again."
+msgstr "Já assinou e publicou? Verifique a transação existente em vez de assinar novamente."
+
+msgid "Check Availability & Continue to Payment"
+msgstr "Verificar disponibilidade e continuar para o pagamento"
+
+msgid "Checkout unavailable"
+msgstr "Pagamento indisponível"
+
+msgid "Choose wallet"
+msgstr "Escolher carteira"
+
+msgid "Coin creation is coming soon."
+msgstr "A criação de moedas estará disponível em breve."
+
+msgid "Coin image preview"
+msgstr "Prévia da imagem da moeda"
+
+msgid "Coin name"
+msgstr "Nome da moeda"
+
+msgid "Coin symbol"
+msgstr "Símbolo da moeda"
+
+msgid "Complete paid order"
+msgstr "Concluir pedido pago"
+
+msgid "Contact FANZ support with your original payment reference."
+msgstr "Entre em contato com o suporte FANZ usando sua referência de pagamento original."
+
+msgid "Continue to Payment"
+msgstr "Continuar para o pagamento"
+
+msgid "Create your own custom coin on Sui Mainnet. No Founder @Name purchase required."
+msgstr "Crie sua própria moeda personalizada na Sui Mainnet. Não é necessário comprar um @Name Founder."
+
+msgid "Creation fee"
+msgstr "Taxa de criação"
+
+msgid "Custom SUI Alt/Meme Coin"
+msgstr "Altcoin/Memecoin SUI personalizada"
+
+msgid "Describe your coin and optionally include your website URL."
+msgstr "Descreva sua moeda e, se desejar, inclua a URL do seu site."
+
+msgid "Existing rebrand payments"
+msgstr "Pagamentos existentes de alteração de imagem"
+
+msgid "Founder coins"
+msgstr "Moedas Founder"
+
+msgid "Give your coin a new look. Custom coin creation includes its initial artwork. Each subsequent on-chain image change is a $5 rebrand."
+msgstr "Dê um novo visual à sua moeda. A criação inclui a imagem inicial. Cada alteração posterior de imagem na blockchain custa $5."
+
+msgid "If you have already paid this quote, do not pay it again."
+msgstr "Se já pagou esta cotação, não pague novamente."
+
+msgid "Image publication transaction digest"
+msgstr "Identificador da transação de publicação de imagem"
+
+msgid "Included with coin creation"
+msgstr "Incluído na criação da moeda"
+
+msgid "Initial coin branding is included. Subsequent rebrands cost $5. All coins are created on Sui Mainnet regardless of payment currency."
+msgstr "A imagem inicial está incluída. Alterações posteriores de imagem custam $5. Todas as moedas são criadas na Sui Mainnet, independentemente da moeda de pagamento."
+
+msgid "Log in to create your coin"
+msgstr "Entre para criar sua moeda"
+
+msgid "PNG, JPG or WebP, up to 5 MB. Your coin image is independent of your FANZ profile avatar."
+msgstr "PNG, JPG ou WebP, até 5 MB. A imagem da sua moeda é independente do avatar do seu perfil FANZ."
+
+msgid "Payment amount"
+msgstr "Valor do pagamento"
+
+msgid "Payment currency"
+msgstr "Moeda de pagamento"
+
+msgid "Payment method"
+msgstr "Forma de pagamento"
+
+msgid "Payment received. Your coin is awaiting publication. Do not pay again."
+msgstr "Pagamento recebido. Sua moeda aguarda publicação. Não pague novamente."
+
+msgid "Payment recipient"
+msgstr "Destinatário do pagamento"
+
+msgid "Payment reference"
+msgstr "Referência de pagamento"
+
+msgid "Prepare legacy genesis / resume"
+msgstr "Preparar imagem inicial anterior / retomar"
+
+msgid "Receiving wallet"
+msgstr "Carteira de recebimento"
+
+msgid "Reconcile existing image publication"
+msgstr "Conciliar publicação de imagem existente"
+
+msgid "Recover existing Coin Image publication"
+msgstr "Recuperar publicação de imagem existente"
+
+msgid "Recover existing SUI payment"
+msgstr "Recuperar pagamento SUI existente"
+
+msgid "Refresh wallets"
+msgstr "Atualizar carteiras"
+
+msgid "Resume an existing payment or paid rebrand without creating another invoice."
+msgstr "Retome um pagamento existente ou uma alteração de imagem paga sem criar outra fatura."
+
+msgid "Resume paid rebrand"
+msgstr "Retomar alteração de imagem paga"
+
+msgid "Return to Coin Bakery"
+msgstr "Voltar à Coin Bakery"
+
+msgid "SUI Wallet Payment"
+msgstr "Pagamento com carteira SUI"
+
+msgid "Standalone coin rebrands: BTC or DOGE."
+msgstr "Alterações de imagem de moedas independentes: BTC ou DOGE."
+
+msgid "Submit payment recovery"
+msgstr "Enviar solicitação de recuperação de pagamento"
+
+msgid "Sui receiving wallet"
+msgstr "Carteira Sui de recebimento"
+
+msgid "Sui transaction digest"
+msgstr "Identificador da transação Sui"
+
+msgid "This does not create a charge or submit a new blockchain transaction. Unresolved transactions remain pending."
+msgstr "Isso não cria uma cobrança nem envia uma nova transação blockchain. Transações não resolvidas continuam pendentes."
+
+msgid "This quote cannot accept a new payment."
+msgstr "Esta cotação não aceita um novo pagamento."
+
+msgid "Total fixed supply"
+msgstr "Oferta total fixa"
+
+msgid "Transaction digest"
+msgstr "Identificador da transação"
+
+msgid "Unverified recovery claim recorded for manual review"
+msgstr "Solicitação de recuperação não verificada registrada para análise manual"
+
+msgid "Upload Coin Image"
+msgstr "Enviar imagem da moeda"
+
+msgid "Upload new coin artwork"
+msgstr "Enviar nova imagem da moeda"
+
+msgid "Verified"
+msgstr "Verificado"
+
+msgid "Verify Existing Payment"
+msgstr "Verificar pagamento existente"
+
+msgid "View existing invoice"
+msgstr "Ver fatura existente"
+
+msgid "Your Coin Orders"
+msgstr "Seus pedidos de moedas"
+
+msgid "Your coin"
+msgstr "Sua moeda"

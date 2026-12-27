@@ -238,6 +238,17 @@ def create_founder_vending_reservation(
     gift_recipient_email="",
     gift_message="",
 ):
+    from django.conf import settings
+
+    if getattr(settings, "COIN_BAKERY_V2_ENABLED", False):
+        if (
+            (sui_recipient_address or "").strip()
+            or str(checkout_origin or "").strip().lower() == "sui"
+        ):
+            raise FounderCartError(
+                "New coins are purchased separately from the SUI Coin Bakery."
+            )
+
     checkout_origin = _normalize_checkout_origin(
         checkout_origin, sui_recipient_address
     )
@@ -444,6 +455,9 @@ def create_founder_vending_reservation(
         payment_method=payment_method,
         purchase_mode=purchase_mode,
         checkout_origin=checkout_origin,
+        legacy_matching_coin_allowed=not getattr(
+            settings, "COIN_BAKERY_V2_ENABLED", False
+        ),
         sui_recipient_address=(
             sui_recipient_address or ""
         ).strip(),
@@ -902,6 +916,17 @@ def add_founder_cart_item(
     gift_recipient_email="",
     gift_message="",
 ):
+    from django.conf import settings
+
+    if getattr(settings, "COIN_BAKERY_V2_ENABLED", False):
+        if (
+            (sui_recipient_address or "").strip()
+            or str(checkout_origin or "").strip().lower() == "sui"
+        ):
+            raise FounderCartError(
+                "New coins are purchased separately from the SUI Coin Bakery."
+            )
+
     checkout_origin = _normalize_checkout_origin(
         checkout_origin, sui_recipient_address
     )
@@ -956,6 +981,9 @@ def add_founder_cart_item(
         list_price_credits=list_price,
         purchase_mode=purchase_mode,
         checkout_origin=checkout_origin,
+        legacy_matching_coin_allowed=not getattr(
+            settings, "COIN_BAKERY_V2_ENABLED", False
+        ),
         sui_recipient_address=(
             sui_recipient_address or ""
         ).strip(),

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block extra_css %}
+  {{ block.super }}
+  {% include "auctions/includes/_founder_bakery_styles.html" %}
+{% endblock %}
+
+{% block content %}
+{% firstof request.LANGUAGE_CODE "en" as bakery_display_language %}
+{% if request.GET.lang == "es" or request.GET.lang == "pt" or request.GET.lang == "en" %}
+  {% firstof request.GET.lang as bakery_display_language %}
+{% endif %}
+{% language bakery_display_language %}
+
+<section class="founder-vending">
+  <h2>{{ order.asset.name }} ({{ order.asset.symbol }})</h2>
+
+  <img src="{{ order.image.url }}" alt="{{ order.asset.name }}"
+       style="max-width:180px;border-radius:12px">
+
+  <p>{{ order.description }}</p>
+  <p>{% trans "Total fixed supply" %}: 21,000,000</p>
+  <p>{% trans "Creation fee" %}: $20.00 USD</p>
+  <p>{% trans "Receiving wallet" %}: {{ order.recipient_address }}</p>
+  <p>{% trans "Payment method" %}: {{ method|upper }}</p>
+
+  <h3>{{ order.get_status_display }}</h3>
+
+  {% if can_prepare %}
+  <form method="post" action="{% url 'coin_bakery_prepare' order.pk %}?lang={{ bakery_display_language|urlencode }}">
+    {% csrf_token %}
+    <button class="founder-button" type="submit">
+      {% trans "Continue to Payment" %}
+    </button>
+  </form>
+  {% endif %}
+
+  {% if bakery_sui_quote or bakery_sui_recovery %}
+    {% include "auctions/includes/_bakery_sui_checkout.html" %}
+  {% endif %}
+
+  {% if order.paid_at and not order.published_at %}
+    <p>{% trans "Payment received. Your coin is awaiting publication. Do not pay again." %}</p>
+  {% endif %}
+
+  <p><a href="{% url 'sui_coin_bakery' %}?lang={{ bakery_display_language|urlencode }}">{% trans "Return to Coin Bakery" %}</a></p>
+</section>
+{% endlanguage %}
+{% endblock %}

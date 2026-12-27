@@ -1,0 +1,127 @@
+{% load i18n %}
+{% firstof request.LANGUAGE_CODE "en" as bakery_display_language %}
+{% if request.GET.lang == "es" or request.GET.lang == "pt" or request.GET.lang == "en" %}
+  {% firstof request.GET.lang as bakery_display_language %}
+{% endif %}
+{% language bakery_display_language %}
+
+
+<section class="founder-vending" id="coin-bakery-creation">
+  <h2>🧁 {% trans "Custom SUI Alt/Meme Coin" %}</h2>
+
+  <p class="founder-vending-intro">
+    {% trans "Create your own custom coin on Sui Mainnet. No Founder @Name purchase required." %}
+  </p>
+
+  <h3>$20.00 USD</h3>
+  <p>{% trans "21 million coins · Fixed supply · 6 decimals" %}</p>
+
+  {% if request.user.is_authenticated %}
+  <form method="post"
+        enctype="multipart/form-data"
+        action="{% url 'coin_bakery_start' %}?lang={{ bakery_display_language|urlencode }}">
+    {% csrf_token %}
+
+    <div class="founder-vending-grid">
+      <div class="founder-vending-field">
+        <label for="bakery-name">{% trans "Coin name" %}</label>
+        <input id="bakery-name" name="name" maxlength="64" required>
+      </div>
+
+      <div class="founder-vending-field">
+        <label for="bakery-symbol">{% trans "Coin symbol" %}</label>
+        <input id="bakery-symbol" name="symbol" maxlength="16"
+               pattern="[A-Za-z0-9]{1,16}" required>
+      </div>
+
+      <div class="founder-vending-field" style="grid-column:1/-1">
+        <label for="bakery-description">{% trans "Description" %}</label>
+        <textarea id="bakery-description" name="description"
+                  maxlength="1024" rows="4"
+                  placeholder="{% trans 'Describe your coin and optionally include your website URL.' %}"></textarea>
+      </div>
+
+      <div class="founder-vending-field" style="grid-column:1/-1">
+        <label for="bakery-artwork">🖼️ {% trans "Upload Coin Image" %}</label>
+        <input id="bakery-artwork" name="artwork" type="file"
+               accept="image/png,image/jpeg,image/webp" required>
+        <img id="bakery-image-preview" alt="{% trans 'Coin image preview' %}"
+             hidden style="max-width:180px;max-height:180px;border-radius:12px">
+        <span class="founder-vending-note">
+          {% trans "PNG, JPG or WebP, up to 5 MB. Your coin image is independent of your FANZ profile avatar." %}
+        </span>
+      </div>
+
+      <div class="founder-vending-field" style="grid-column:1/-1">
+        <label for="bakery-recipient">{% trans "Sui receiving wallet" %}</label>
+        <input id="bakery-recipient" name="recipient_address"
+               placeholder="0x..." maxlength="66"
+               pattern="0x[0-9A-Fa-f]{64}" required>
+      </div>
+
+      <div class="founder-vending-field" style="grid-column:1/-1">
+        <label for="bakery-method">{% trans "Payment currency" %}</label>
+        <select name="payment_method" id="bakery-method">
+          <option value="sui">💧 SUI</option>
+          <option value="btc">₿ BTC</option>
+          <option value="doge">Ð DOGE</option>
+        </select>
+      </div>
+    </div>
+
+    <p>{% trans "Initial coin branding is included. Subsequent rebrands cost $5. All coins are created on Sui Mainnet regardless of payment currency." %}</p>
+
+    <button class="founder-button founder-button--premium"
+            type="submit" {% if not bakery_creation_enabled %}disabled{% endif %}>
+      {% trans "Check Availability & Continue to Payment" %}
+    </button>
+
+    {% if not bakery_creation_enabled %}
+      <p>{% trans "Coin creation is coming soon." %}</p>
+    {% endif %}
+  </form>
+
+  <script>
+  (() => {
+    const input = document.getElementById("bakery-artwork");
+    const preview = document.getElementById("bakery-image-preview");
+    let objectUrl = null;
+    if (!input || !preview) return;
+
+    input.addEventListener("change", () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+      preview.hidden = true;
+
+      const file = input.files[0];
+      if (!file || !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+          || file.size > 5 * 1024 * 1024) return;
+
+      objectUrl = URL.createObjectURL(file);
+      preview.src = objectUrl;
+      preview.hidden = false;
+    });
+  })();
+  </script>
+
+  {% if bakery_orders %}
+  <h3>{% trans "Your Coin Orders" %}</h3>
+  {% for order in bakery_orders %}
+    <p>
+      <a href="{% url 'coin_bakery_order' order.pk %}">
+        {{ order.asset.name }} ({{ order.asset.symbol }})
+        — {{ order.get_status_display }}
+      </a>
+    </p>
+  {% endfor %}
+  {% endif %}
+
+  {% else %}
+    {% url 'account_login' as login_url %}
+    <a class="founder-button"
+       href="{{ login_url }}?next={{ bakery_login_next|urlencode }}">
+      {% trans "Log in to create your coin" %}
+    </a>
+  {% endif %}
+</section>
+{% endlanguage %}

@@ -1,4 +1,15 @@
 {% load i18n %}
+{% if bakery_v2 %}
+  {% include "auctions/includes/_coin_bakery_creation.html" %}
+  {% if request.user.is_authenticated %}
+    {% if bakery_legacy_checkout %}
+      {% include "auctions/includes/_founder_vending_checkout.html" with hide_founder_quote=True %}
+    {% endif %}
+    {% include "auctions/includes/_sui_coin_rebrands.html" %}
+    {% include "auctions/includes/_founder_vending_scripts.html" %}
+  {% endif %}
+{% else %}
+
   {% if request.user.is_authenticated %}
     {% include "auctions/includes/_founder_vending_checkout.html" %}
     {% include "auctions/includes/_sui_coin_rebrands.html" %}
@@ -11,3 +22,5 @@
       <a class="founder-bakery-button" href="{{ login_url }}?next={{ bakery_login_next|urlencode }}">{% trans "Login" %}</a>
     </section>
   {% endif %}
+
+{% endif %}
