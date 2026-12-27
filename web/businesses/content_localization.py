@@ -92,6 +92,67 @@ def _translate(value, language, provider):
     return result
 
 
+
+class _NumericRetryProvider:
+    """Add strict numeric instructions without altering the shared engine."""
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    def generate_reply(self, system_prompt, history, num_predict=512):
+        instructions, marker, source = system_prompt.partition(
+            "\\nSOURCE:\\n".replace("\\n", "\n")
+        )
+
+        if not marker:
+            raise ValueError("Unexpected localization prompt")
+
+        guidance = (
+            "\n\n"
+            "IMPORTANT: Preserve every numeric literal exactly. "
+            "Keep digits as digits. Do not spell numbers out. "
+            "Do not convert times, prices, dates, percentages, "
+            "decimal separators, or numeric values. "
+            "Translate surrounding words into Brazilian Portuguese. "
+            "Preserve all protected placeholders and punctuation."
+        )
+
+        return self.provider.generate_reply(
+            instructions + guidance + marker + source,
+            history,
+            num_predict=num_predict,
+        )
+
+
+def _translate_business_pt(value, language, provider):
+    """Recover once from a numeric mismatch in a PT business description."""
+    if language != "pt":
+        raise ValueError("Business Portuguese retry requires pt")
+
+    if not value.strip():
+        return ""
+
+    result = translate_profile_text(
+        value,
+        target_language=language,
+        provider=provider,
+    )
+
+    if not result.strip():
+        raise ValueError("Translation is empty")
+
+    if Counter(NUMBERS.findall(value)) == Counter(NUMBERS.findall(result)):
+        return result
+
+    # Only one additional attempt. The original numerical validator
+    # still decides whether the result is safe to accept.
+    return _translate(
+        value,
+        language,
+        _NumericRetryProvider(provider),
+    )
+
+
 def next_source(model, language):
     fk = SPECS[model][0]
     handled = BusinessContentTranslation.objects.filter(
@@ -146,7 +207,12 @@ def process_source(obj, language, *, provider=None, translator=None):
     if row and row.source_hash == digest and row.next_retry_at and row.next_retry_at > timezone.now():
         return "cooldown"
     provider = provider or LocalizationOllamaProvider()
-    translator = translator or _translate
+    if translator is None:
+        translator = (
+            _translate_business_pt
+            if type(obj) is BusinessListing and language == "pt"
+            else _translate
+        )
     try:
         payload = {key: translator(value, language, provider) if value.strip() else "" for key, value in fields.items()}
         if not valid_payload(payload, fields):

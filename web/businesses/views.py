@@ -54,6 +54,12 @@ def _growth_language(request):
 
 
 def business_detail(request, slug):
+    # Match the explicit language behavior of public event views.
+    with translation.override(_growth_language(request)):
+        return _business_detail(request, slug)
+
+
+def _business_detail(request, slug):
     business = get_object_or_404(
         BusinessListing.objects.select_related(
             "discovery_hub",
