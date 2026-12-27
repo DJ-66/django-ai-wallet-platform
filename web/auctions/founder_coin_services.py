@@ -134,6 +134,9 @@ def create_coin_draft_for_purchased_cart_item(
     *,
     cart_item,
 ):
+    if not cart_item.legacy_matching_coin_allowed:
+        return None, False
+
     if not cart_item.sui_recipient_address:
         return None, False
 

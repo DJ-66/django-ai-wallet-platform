@@ -26,7 +26,20 @@ def count(pattern, text):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("package_dir")
+    parser.add_argument(
+        "--policy",
+        choices=("founder-v1", "bakery-v2"),
+        default="founder-v1",
+    )
+
     args = parser.parse_args()
+
+    expected_supply = (
+        "21_000_000_000_000"
+        if args.policy == "bakery-v2"
+        else EXPECTED_SUPPLY
+    )
+
 
     package_dir = Path(args.package_dir)
 
@@ -53,10 +66,10 @@ def main():
 
     require(
         re.search(
-            rf"const\s+GENESIS_SUPPLY_BASE_UNITS\s*:\s*u64\s*=\s*{EXPECTED_SUPPLY}\s*;",
+            rf"const\s+GENESIS_SUPPLY_BASE_UNITS\s*:\s*u64\s*=\s*{expected_supply}\s*;",
             text,
         ),
-        "Genesis supply is not exactly 21,000,000,000,000,000 base units.",
+        f"Genesis supply does not match {args.policy}.",
     )
 
     require(
@@ -229,7 +242,7 @@ def main():
 
     print("creator_coin_policy=PASS")
     print(f"source={source_path}")
-    print(f"supply_base_units={EXPECTED_SUPPLY}")
+    print(f"supply_base_units={expected_supply}")
     print(f"decimals={EXPECTED_DECIMALS}")
     print(f"otw={expected_otw}")
     print(

@@ -2677,6 +2677,83 @@ class EconomyAsset(models.Model):
         return f"{self.name} ({self.symbol})"
 
 
+class CoinBakeryOrder(models.Model):
+    """Durable independent coin-creation and payment obligation."""
+
+    STATUS_AWAITING = "awaiting_payment"
+    STATUS_PAID = "paid"
+    STATUS_PUBLISHING = "publishing"
+    STATUS_PUBLISHED = "published"
+    STATUS_REVIEW = "review"
+
+    STATUS_CHOICES = [
+        (STATUS_AWAITING, "Awaiting payment"),
+        (STATUS_PAID, "Paid — awaiting publication"),
+        (STATUS_PUBLISHING, "Publishing"),
+        (STATUS_PUBLISHED, "Published"),
+        (STATUS_REVIEW, "Requires review"),
+    ]
+
+    id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False,
+    )
+
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="coin_bakery_orders",
+    )
+
+    asset = models.OneToOneField(
+        EconomyAsset,
+        on_delete=models.PROTECT,
+        related_name="bakery_order",
+    )
+
+    payment_intent = models.OneToOneField(
+        PaymentIntent,
+        null=True, blank=True,
+        on_delete=models.PROTECT,
+        related_name="bakery_order",
+    )
+
+    description = models.TextField(blank=True)
+    recipient_address = models.CharField(max_length=66)
+
+    image = models.ImageField(
+        upload_to="coin_bakery/", max_length=255,
+    )
+    image_sha256 = models.CharField(max_length=64)
+    image_url = models.URLField(max_length=512)
+
+    price_usd = models.DecimalField(
+        max_digits=18, decimal_places=2,
+        default=Decimal("20.00"),
+    )
+
+    binding_sha256 = models.CharField(max_length=64)
+
+    status = models.CharField(
+        max_length=24,
+        choices=STATUS_CHOICES,
+        default=STATUS_AWAITING,
+        db_index=True,
+    )
+
+    paid_at = models.DateTimeField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price_usd=Decimal("20.00")),
+                name="bakery_order_fixed_price",
+            ),
+        ]
+
+
 class EconomyAssetDelivery(models.Model):
     """
     Durable FANZ record for an economy-asset delivery obligation.
@@ -3153,6 +3230,12 @@ class FounderCartItem(models.Model):
         choices=CHECKOUT_SURFACE_CHOICES,
         null=True,
         blank=True,
+    )
+
+    # Preserve matching-coin obligations created under the legacy policy.
+    legacy_matching_coin_allowed = models.BooleanField(
+        default=True,
+        db_default=True,
     )
 
     # Optional. No address means Founder purchase is still allowed,

@@ -304,3 +304,32 @@ FANZ_AFFILIATE_WEEKLY_APPLY_ENABLED = _affiliate_feature_enabled(
 FANZ_AFFILIATE_SCHEDULER_ENABLED = _affiliate_feature_enabled(
     "FANZ_AFFILIATE_SCHEDULER_ENABLED"
 )
+
+# R5.2 independent Coin Bakery rollout controls.
+import os as _bakery_os
+
+COIN_BAKERY_V2_ENABLED = (
+    _bakery_os.environ.get("COIN_BAKERY_V2_ENABLED", "").lower()
+    in {"1", "true", "yes"}
+)
+COIN_BAKERY_CREATION_ENABLED = (
+    _bakery_os.environ.get("COIN_BAKERY_CREATION_ENABLED", "").lower()
+    in {"1", "true", "yes"}
+)
+COIN_BAKERY_SUI_CHECKOUT_ENABLED = (
+    _bakery_os.environ.get("COIN_BAKERY_SUI_CHECKOUT_ENABLED", "").lower()
+    in {"1", "true", "yes"}
+)
+COIN_BAKERY_PUBLIC_MEDIA_ORIGIN = _bakery_os.environ.get(
+    "COIN_BAKERY_PUBLIC_MEDIA_ORIGIN", ""
+)
+
+# Separate authorization for operator-driven Bakery publication.
+COIN_BAKERY_PUBLICATION_ENABLED = (
+    os.getenv("COIN_BAKERY_PUBLICATION_ENABLED", "").lower() == "true"
+)
+COIN_BAKERY_COMPILER_SHA256 = os.getenv("COIN_BAKERY_COMPILER_SHA256", "")
+
+COIN_BAKERY_REBRAND_ENABLED = (
+    os.getenv("COIN_BAKERY_REBRAND_ENABLED", "").lower() == "true"
+)

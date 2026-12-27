@@ -315,6 +315,7 @@ def verify_sui_payment(
     tx_digest,
     recipient_address,
     minimum_amount_mist,
+    require_checkpoint=False,
 ):
     payload = {
         "tx_digest":
@@ -324,6 +325,9 @@ def verify_sui_payment(
         "minimum_amount_mist":
             str(int(minimum_amount_mist)),
     }
+
+    if require_checkpoint:
+        payload["require_checkpoint"] = True
 
     return _request(
         "POST",

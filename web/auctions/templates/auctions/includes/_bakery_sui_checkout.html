@@ -1,0 +1,48 @@
+{% load static i18n %}
+<section id="bakery-sui-checkout"
+         data-order="{{ order.pk }}"
+         data-begin="{% url 'coin_bakery_sui_begin' order.pk %}"
+         data-message="{% url 'coin_bakery_sui_message' order.pk %}"
+         data-verify="{% url 'coin_bakery_sui_verify' order.pk %}"
+         data-payer="{{ bakery_sui_payer|default:'' }}"
+         data-recipient="{{ bakery_sui_quote.recipient|default:'' }}"
+         data-amount="{{ bakery_sui_quote.amount_mist|default:'' }}"
+         data-expires="{{ bakery_sui_quote.expires_at|default:'' }}">
+
+  {% csrf_token %}
+
+  <h3>💧 {% trans "SUI Wallet Payment" %}</h3>
+
+  <label for="bakery-wallet">{% trans "Choose wallet" %}</label>
+  <select id="bakery-wallet"></select>
+
+  <button type="button" id="bakery-refresh-wallets">
+    {% trans "Refresh wallets" %}
+  </button>
+
+  {% if bakery_sui_quote %}
+    <p>{% trans "Payment amount" %}: {{ bakery_sui_quote.amount_sui }} SUI</p>
+    <p>{% trans "Payment recipient" %}: {{ bakery_sui_quote.recipient }}</p>
+    <p>{% trans "Quote expires" %}: {{ bakery_sui_quote.expires_at }}</p>
+
+    <button type="button" class="founder-button" id="bakery-pay">
+      {% trans "Pay with SUI" %}
+    </button>
+  {% endif %}
+
+  <div id="bakery-recovery" {% if not bakery_sui_recovery %}hidden{% endif %}>
+    <p>{% trans "Already paid? Verify your original transaction. Do not pay again." %}</p>
+
+    <label for="bakery-digest">{% trans "Transaction digest" %}</label>
+    <input id="bakery-digest" type="text" autocomplete="off">
+
+    <button type="button" class="founder-button" id="bakery-verify">
+      {% trans "Verify Existing Payment" %}
+    </button>
+  </div>
+
+  <p id="bakery-status" role="status" aria-live="polite"></p>
+</section>
+
+<script type="module" src="{% static 'js/fanz-sui-wallet.js' %}?v=9"></script>
+<script type="module" src="{% static 'js/fanz-bakery-checkout.js' %}?v=1"></script>

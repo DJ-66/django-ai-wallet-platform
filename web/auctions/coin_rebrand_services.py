@@ -27,6 +27,32 @@ class CoinRebrandPaymentError(Exception):
     pass
 
 
+def bakery_rebrand_order(asset, user):
+    from django.conf import settings
+    from .models import CoinBakeryOrder
+
+    if not (
+        getattr(settings, "COIN_BAKERY_REBRAND_ENABLED", False)
+        and asset.founder_account_id is None
+        and (asset.metadata or {}).get("issuance_source") == "bakery"
+        and asset.status == EconomyAsset.STATUS_ACTIVE
+        and asset.supply_fixed_at
+        and asset.coin_type
+    ):
+        raise CoinRebrandPaymentError("Standalone coin rebrand is unavailable.")
+
+    order = CoinBakeryOrder.objects.filter(
+        asset=asset,
+        buyer=user,
+        status=CoinBakeryOrder.STATUS_PUBLISHED,
+    ).first()
+
+    if order is None:
+        raise CoinRebrandPaymentError("This coin is not in your Bakery orders.")
+
+    return order
+
+
 def validate_coin_rebrand_request(
     *,
     user,
@@ -57,7 +83,10 @@ def validate_coin_rebrand_request(
 
     founder = asset.founder_account
 
-    if founder is None or founder.owner_root_id != user.pk:
+    if founder is None:
+        bakery_rebrand_order(asset, user)
+
+    elif founder.owner_root_id != user.pk:
         raise CoinRebrandPaymentError(
             "You do not currently own this "
             "Founder property."
@@ -164,6 +193,17 @@ def bind_paid_coin_rebrand_entitlement(
         icon_url=icon_url,
         lock_asset=False,
     )
+
+    if asset.founder_account_id is None and (
+        payment_intent.settlement_source != PaymentIntent.SETTLEMENT_BTCPAY
+        or metadata.get("payment_method") not in ("btc", "doge")
+        or payment_intent.amount != REBRAND_USD
+        or payment_intent.currency != "USD"
+        or not payment_intent.btcpay_invoice_id
+    ):
+        raise CoinRebrandPaymentError(
+            "Standalone coin rebrand payment evidence is invalid."
+        )
 
     metadata.update({
         "service": SERVICE_KEY,
@@ -326,6 +366,16 @@ def _get_fulfilled_coin_rebrand_payment(
             "has invalid metadata."
         ) from exc
 
+    if EconomyAsset.objects.filter(
+        pk=asset_id, founder_account__isnull=True,
+    ).exists() and not (
+        method in ("btc", "doge")
+        and intent.settlement_source == PaymentIntent.SETTLEMENT_BTCPAY
+    ):
+        raise CoinRebrandPaymentError(
+            "Unsupported standalone coin rebrand settlement."
+        )
+
     return intent, asset_id, publication_key, icon_url
 
 
@@ -385,6 +435,20 @@ def _lock_rebrand_asset(user, asset_id):
         founder_id = EconomyAsset.objects.values_list(
             "founder_account_id", flat=True
         ).get(pk=asset_id)
+        if founder_id is None:
+            asset = EconomyAsset.objects.select_for_update().get(
+                pk=asset_id,
+                status=EconomyAsset.STATUS_ACTIVE,
+                chain="sui",
+            )
+            bakery_rebrand_order(asset, user)
+
+            key = str((asset.metadata or {}).get("publication_key", ""))
+            if not key:
+                raise CoinRebrandPaymentError("Coin publication is unavailable.")
+
+            return asset, key
+
         founder = FounderAccount.objects.select_for_update().get(
             pk=founder_id, owner_root=user
         )
@@ -433,6 +497,13 @@ def _rebrand_intent_id(value):
 
 def _bound_rebrand_payment(user, asset, publication_key, icon_url, action,
                            intent_id, *, allow_verified=False):
+    if asset.founder_account_id is None:
+        bakery_rebrand_order(asset, user)
+        if action != "rebrand":
+            raise CoinRebrandPaymentError(
+                "Bakery genesis branding is already included in the paid coin."
+            )
+
     if action == "genesis" and intent_id is None:
         return None
     if action != "rebrand" or intent_id is None:
@@ -443,6 +514,14 @@ def _bound_rebrand_payment(user, asset, publication_key, icon_url, action,
     )
     if (paid_asset.pk, paid_key, paid_icon) != (asset.pk, publication_key, icon_url):
         raise CoinRebrandPaymentError("Coin Rebrand entitlement does not match this image.")
+    if (
+        asset.founder_account_id is None
+        and intent.settlement_source == PaymentIntent.SETTLEMENT_INTERNAL
+    ):
+        raise CoinRebrandPaymentError(
+            "Standalone rebrands require an external payment."
+        )
+
     return intent
 
 
@@ -493,6 +572,13 @@ def prepare_authorized_coin_rebrand(
         )
     ):
         raise CoinRebrandPaymentError("Prepared Coin Image transaction does not match the request.")
+    if asset.founder_account_id is None:
+        order = bakery_rebrand_order(asset, user)
+        if prepared["owner_address"].lower() != order.recipient_address:
+            raise CoinRebrandPaymentError(
+                "Metadata ownership has changed. Owner reconciliation is required."
+            )
+
     digest = prepared_coin_rebrand_digest(prepared.get("transaction_bytes_b64"))
     if PaymentIntent.objects.filter(
         metadata__coin_rebrand_verified_v1__tx_digest=digest
@@ -1058,24 +1144,8 @@ def recoverable_coin_rebrand_payments(*, user, payment_intent_id=None):
 
 
 def create_coin_rebrand_vending_checkout(
-    *,
-    user,
-    asset_id,
-    publication_key,
-    icon_url,
-    payment_method,
+    *, user, asset_id, publication_key, icon_url, payment_method,
 ):
-    """
-    Create and prepare one externally paid Coin Rebrand
-    checkout using the reusable FANZ vending chassis.
-
-    Supported here:
-        BTC
-        DOGE
-        SUI
-
-    FANZ Credits remain a FANZ-only synchronous path.
-    """
     from .models import VendingProduct
     from .vending_services import (
         VendingProductError,
@@ -1083,17 +1153,21 @@ def create_coin_rebrand_vending_checkout(
         prepare_vending_checkout,
     )
 
-    (
-        asset,
-        expected_publication_key,
-        normalized_icon_url,
-    ) = validate_coin_rebrand_request(
-        user=user,
-        asset_id=asset_id,
-        publication_key=publication_key,
-        icon_url=icon_url,
-        lock_asset=False,
+    asset, expected_publication_key, normalized_icon_url = (
+        validate_coin_rebrand_request(
+            user=user, asset_id=asset_id,
+            publication_key=publication_key,
+            icon_url=icon_url,
+            lock_asset=False,
+        )
     )
+
+    standalone = asset.founder_account_id is None
+
+    if standalone and payment_method not in ("btc", "doge"):
+        raise CoinRebrandPaymentError(
+            "Standalone coin rebrands currently accept BTC or DOGE."
+        )
 
     product = VendingProduct.objects.get(
         product_key="founder-coin-rebrand",
@@ -1101,32 +1175,72 @@ def create_coin_rebrand_vending_checkout(
         is_active=True,
     )
 
-    try:
-        intent = create_vending_payment_intent(
-            product=product,
-            buyer=user,
-            payment_method=payment_method,
-            purpose="platform_service",
-            metadata={
-                "service": SERVICE_KEY,
-                "asset_id": asset.pk,
-                "publication_key":
-                    expected_publication_key,
-                "icon_url":
-                    normalized_icon_url,
-                "owner_root_id": user.pk,
-                "storefront": "founder_bakery",
-            },
+    if standalone and product.price_usd != REBRAND_USD:
+        raise CoinRebrandPaymentError(
+            "Standalone coin rebrand price is invalid."
         )
 
-        intent = prepare_vending_checkout(
-            payment_intent=intent
-        )
+    try:
+        with transaction.atomic():
+            if standalone:
+                from .sui_adapter import get_creator_coin_image_status
+
+                asset, expected_publication_key, normalized_icon_url = (
+                    validate_coin_rebrand_request(
+                        user=user, asset_id=asset_id,
+                        publication_key=publication_key,
+                        icon_url=icon_url,
+                        lock_asset=True,
+                    )
+                )
+                order = bakery_rebrand_order(asset, user)
+
+                if PaymentIntent.objects.filter(
+                    purpose="platform_service",
+                    metadata__service=SERVICE_KEY,
+                    metadata__asset_id=asset.pk,
+                ).exclude(
+                    metadata__has_key=VERIFIED_REBRAND_KEY,
+                ).exists():
+                    raise CoinRebrandPaymentError(
+                        "A rebrand checkout already exists. "
+                        "Resume or reconcile it before paying again."
+                    )
+
+                image = get_creator_coin_image_status(
+                    expected_publication_key
+                ).get("coin_image", {})
+
+                if (
+                    image.get("metadata_cap_owner") != order.recipient_address
+                    or image.get("next_image_action") != "rebrand"
+                    or image.get("next_image_price_usd") != "5.00"
+                ):
+                    raise CoinRebrandPaymentError(
+                        "Current coin branding authority requires reconciliation."
+                    )
+
+            intent = create_vending_payment_intent(
+                product=product,
+                buyer=user,
+                payment_method=payment_method,
+                purpose="platform_service",
+                metadata={
+                    "service": SERVICE_KEY,
+                    "asset_id": asset.pk,
+                    "publication_key": expected_publication_key,
+                    "icon_url": normalized_icon_url,
+                    "owner_root_id": user.pk,
+                    "storefront": "founder_bakery",
+                },
+            )
+
+        # Preserve the reserved intent if invoice preparation fails.
+        # Never blindly create a second external invoice.
+        intent = prepare_vending_checkout(payment_intent=intent)
 
     except VendingProductError as exc:
-        raise CoinRebrandPaymentError(
-            str(exc)
-        ) from exc
+        raise CoinRebrandPaymentError(str(exc)) from exc
 
     return intent
 
@@ -1163,6 +1277,11 @@ def purchase_coin_rebrand_with_credits(
         icon_url=icon_url,
         lock_asset=True,
     )
+
+    if asset.founder_account_id is None:
+        raise CoinRebrandPaymentError(
+            "FANZ Credits cannot purchase standalone coin rebrands."
+        )
 
     founder = asset.founder_account
 

@@ -1,4 +1,10 @@
 {% load i18n %}
+{% firstof request.LANGUAGE_CODE "en" as bakery_display_language %}
+{% if request.GET.lang == "es" or request.GET.lang == "pt" or request.GET.lang == "en" %}
+  {% firstof request.GET.lang as bakery_display_language %}
+{% endif %}
+{% language bakery_display_language %}
+
 <section
   id="coin-rebrands"
   class="founder-section"
@@ -22,7 +28,11 @@
         </h2>
 
         <p class="founder-bakery-copy">
+          {% if bakery_v2 %}
+          {% trans "Give your coin a new look. Custom coin creation includes its initial artwork. Each subsequent on-chain image change is a $5 rebrand." %}
+          {% else %}
           {% trans "Give your Founder coin a new look. Genesis branding is included with vending; every later on-chain image change is a $5 rebrand." %}
+          {% endif %}
         </p>
       </div>
     </div>
@@ -41,7 +51,9 @@
     >
       <div class="founder-vending-quote-row">
         <span>{% trans "Genesis image" %}</span>
-        <strong>{% trans "Included with vending" %}</strong>
+        <strong>{% if bakery_v2 %}
+        {% trans "Included with coin creation" %}
+      {% else %}{% trans "Included with vending" %}{% endif %}</strong>
       </div>
 
       <div class="founder-vending-quote-row">
@@ -156,6 +168,7 @@
       <form
         method="post"
         action="{% url 'prepare_founder_coin_rebrand' %}"
+        enctype="multipart/form-data"
         class="founder-rebrand-step"
         style="
           border:1px solid rgba(148,163,184,.24);
@@ -175,7 +188,7 @@
             style="margin-top:16px;"
           >
             <label for="bakery-asset">
-              {% trans "Founder coin" %}
+              {% if bakery_v2 %}{% trans "Your coin" %}{% else %}{% trans "Founder coin" %}{% endif %}
             </label>
 
             <select
@@ -189,7 +202,11 @@
 
               {% for asset in bakery_assets %}
                 <option value="{{ asset.pk }}">
-                  @{{ asset.founder_account.handle }}
+                  {% if asset.founder_account %}
+                    @{{ asset.founder_account.handle }}
+                  {% else %}
+                    {{ asset.name }}
+                  {% endif %}
                   — {{ asset.symbol }}
                 </option>
               {% endfor %}
@@ -205,14 +222,27 @@
               id="bakery-icon-url"
               name="icon_url"
               type="url"
-              required
+              {% if not bakery_v2 %}required{% endif %}
               autocomplete="off"
               placeholder="https://..."
             >
           </div>
 
+          {% if bakery_v2 %}
+          <div class="founder-vending-field">
+            <label for="bakery-rebrand-artwork">
+              {% trans "Upload new coin artwork" %}
+            </label>
+            <input id="bakery-rebrand-artwork"
+                   name="artwork" type="file"
+                   accept="image/png,image/jpeg,image/webp">
+          </div>
+          {% endif %}
+
           <p class="founder-vending-note">
-            {% trans "Genesis image" %}: {% trans "Included with vending" %}. {% trans "Rebrand fee" %}: $5.00. HTTPS.
+            {% trans "Genesis image" %}: {% if bakery_v2 %}
+            {% trans "Included with coin creation" %}
+            {% else %}{% trans "Included with vending" %}{% endif %}. {% trans "Rebrand fee" %}: $5.00. HTTPS.
           </p>
 
           <div
@@ -229,7 +259,7 @@
               formaction="{% url 'prepare_founder_coin_rebrand' %}"
               class="founder-button founder-button--premium"
             >
-              🧁 {% trans "Prepare Rebrand" %}
+              🧁 {% trans "Prepare legacy genesis / resume" %}
             </button>
 
             <button
@@ -239,7 +269,7 @@
               value="sui"
               class="founder-button founder-button--premium"
             >
-              💧 SUI ⚡ {% trans "Fastest" %}
+              💧 SUI — {% trans "Founder coins" %}
             </button>
 
             <button
@@ -267,7 +297,7 @@
             class="founder-vending-note"
             style="margin-top:10px;"
           >
-            {% trans "BTC and DOGE confirmation times are estimates and vary with network conditions." %}
+            {% trans "Standalone coin rebrands: BTC or DOGE." %} {% trans "BTC and DOGE confirmation times are estimates and vary with network conditions." %}
           </p>
         {% else %}
           <p
@@ -651,3 +681,4 @@
 
   </div>
 </section>
+{% endlanguage %}

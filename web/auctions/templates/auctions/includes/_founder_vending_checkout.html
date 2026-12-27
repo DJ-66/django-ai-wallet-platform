@@ -1,5 +1,6 @@
 {% load i18n %}
   <section class="founder-vending">
+    {% if not hide_founder_quote %}
     <h2>🧭 {% trans "Find Your @Name" %}</h2>
 
     <p class="founder-vending-intro">
@@ -157,6 +158,10 @@
         </button>
       </div>
     </form>
+    {% else %}
+      <h2>{% trans "Previous Founder checkout" %}</h2>
+    {% endif %}
+
 
     {% if vending_item %}
       <div class="founder-vending-quote">
@@ -164,7 +169,7 @@
           @{{ vending_item.wanted_handle }}
         </h3>
 
-        {% if coin_checkout and vending_coin_identity %}
+        {% if coin_checkout and vending_coin_identity and vending_item.legacy_matching_coin_allowed %}
           <div class="founder-bundle-card">
             {% if vending_item.purchase_mode == "gift" %}
               <div class="founder-bundle-eyebrow">
@@ -265,7 +270,7 @@
             </strong>
           </div>
 
-          {% if coin_checkout %}
+          {% if coin_checkout and vending_item.legacy_matching_coin_allowed %}
           <div class="founder-vending-quote-row">
             <span>
               🪙 {% trans "FREE matching coin" %}

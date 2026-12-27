@@ -1,3 +1,4 @@
+from . import coin_bakery_views
 from . import views
 from django.conf.urls.i18n import i18n_patterns
 from django.urls import path, include
@@ -16,6 +17,37 @@ from .email_preference_views import email_unsubscribe
 from .affiliate_presentation import affiliate_campaign_redirect
 
 urlpatterns = [
+    path(
+        "coin-bakery/order/start/",
+        coin_bakery_views.start_order,
+        name="coin_bakery_start",
+    ),
+    path(
+        "coin-bakery/order/<uuid:order_id>/",
+        coin_bakery_views.order_detail,
+        name="coin_bakery_order",
+    ),
+    path(
+        "coin-bakery/order/<uuid:order_id>/prepare/",
+        coin_bakery_views.prepare_order_payment,
+        name="coin_bakery_prepare",
+    ),
+    path(
+        "coin-bakery/order/<uuid:order_id>/sui/begin/",
+        coin_bakery_views.bakery_sui_begin,
+        name="coin_bakery_sui_begin",
+    ),
+    path(
+        "coin-bakery/order/<uuid:order_id>/sui/message/",
+        coin_bakery_views.bakery_sui_message,
+        name="coin_bakery_sui_message",
+    ),
+    path(
+        "coin-bakery/order/<uuid:order_id>/sui/verify/",
+        coin_bakery_views.bakery_sui_verify,
+        name="coin_bakery_sui_verify",
+    ),
+
     path(
         "affiliate/<slug:campaign>/<slug:referral_code>/",
         affiliate_campaign_redirect,

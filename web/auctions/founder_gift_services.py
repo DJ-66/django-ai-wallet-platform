@@ -204,6 +204,15 @@ def claim_founder_gift(
             "This Founder gift claim link has expired."
         )
 
+    if (
+        not claim.cart_item.legacy_matching_coin_allowed
+        and str(sui_recipient_address or "").strip()
+    ):
+        raise FounderGiftError(
+            "This gift contains Founder property only. "
+            "Custom coins are purchased separately in the Coin Bakery."
+        )
+
     recipient_email = (
         getattr(
             recipient_user,

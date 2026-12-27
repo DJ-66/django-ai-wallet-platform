@@ -174,6 +174,7 @@ window.FANZSuiWallet = {
     walletName = null,
     recipientAddress,
     amountMist,
+    expectedAccountAddress = null,
   }) {
     const wallets = registry.get();
 
@@ -232,13 +233,21 @@ window.FANZSuiWallet = {
         (candidate) =>
           (candidate.chains || []).includes(
             SUI_MAINNET_CHAIN
-          )
+          ) &&
+          (!expectedAccountAddress ||
+            candidate.address.toLowerCase() ===
+              expectedAccountAddress.toLowerCase())
       );
 
     if (!account) {
       throw new Error(
         `${wallet.name} has no Sui Mainnet account available.`
       );
+    }
+
+    if (expectedAccountAddress &&
+        !wallet.features?.["sui:signPersonalMessage"]) {
+      throw new Error("Wallet does not support payment proof signing.");
     }
 
     const recipient =

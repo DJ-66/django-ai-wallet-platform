@@ -1,3 +1,4 @@
+from django.conf import settings
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
@@ -250,6 +251,9 @@ def create_p2p_external_payment_intent(
         settlement_source=settlement_source,
         metadata={
             "purchase_channel": "p2p",
+            "legacy_matching_coin_allowed": not getattr(
+                settings, "COIN_BAKERY_V2_ENABLED", False
+            ),
             "founder_listing_id":
                 locked_listing.pk,
             "founder_account_id":
@@ -633,6 +637,16 @@ def settle_p2p_sui_payment(
             "Frozen SUI quote is missing."
         )
 
+    from .sui_payment_services import (
+        SuiPaymentSettlementError,
+        _lock_unique_sui_digest,
+    )
+
+    try:
+        _lock_unique_sui_digest(intent, digest)
+    except SuiPaymentSettlementError as exc:
+        raise P2PPaymentError(str(exc)) from exc
+
     try:
         response = verify_sui_payment(
             tx_digest=digest,
@@ -781,6 +795,9 @@ def _post_commit_p2p_founder_coin_draft(
     )
 
     metadata = intent.metadata or {}
+
+    if metadata.get("legacy_matching_coin_allowed") is False:
+        return None, False
 
     try:
         founder_account_id = int(

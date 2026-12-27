@@ -2920,6 +2920,42 @@ def verify_founder_sui_payment(request):
     return redirect(_founder_checkout_url(request, item))
 
 
+def _bakery_owned_asset_query(user):
+    from django.conf import settings
+    from django.db.models import Q
+    from .models import CoinBakeryOrder
+
+    query = Q(founder_account__owner_root=user)
+
+    if getattr(settings, "COIN_BAKERY_REBRAND_ENABLED", False):
+        query |= Q(pk__in=CoinBakeryOrder.objects.filter(
+            buyer=user,
+            status=CoinBakeryOrder.STATUS_PUBLISHED,
+            asset__founder_account__isnull=True,
+            asset__supply_fixed_at__isnull=False,
+        ).values("asset_id"))
+
+    return query
+
+
+def _bakery_uploaded_rebrand_image(request, asset, icon_url):
+    from .coin_bakery_services import CoinBakeryError, store_rebrand_artwork
+    from .coin_rebrand_services import CoinRebrandPaymentError
+
+    artwork = request.FILES.get("artwork")
+
+    if artwork:
+        try:
+            return store_rebrand_artwork(asset, artwork)
+        except CoinBakeryError as exc:
+            raise CoinRebrandPaymentError(str(exc)) from exc
+
+    if not icon_url:
+        raise CoinRebrandPaymentError("Upload an image or enter an HTTPS URL.")
+
+    return icon_url
+
+
 def _bakery_asset_for_user(
     *,
     user,
@@ -2928,9 +2964,8 @@ def _bakery_asset_for_user(
     asset = get_object_or_404(
         EconomyAsset.objects.select_related(
             "founder_account"
-        ),
+        ).filter(_bakery_owned_asset_query(user)),
         pk=asset_id,
-        founder_account__owner_root=user,
         status=EconomyAsset.STATUS_ACTIVE,
         chain="sui",
     )
@@ -2996,6 +3031,9 @@ def start_founder_coin_rebrand_checkout(request):
                 user=request.user,
                 asset_id=asset_id,
             )
+        )
+        icon_url = _bakery_uploaded_rebrand_image(
+            request, asset, icon_url
         )
 
         from .sui_adapter import (
@@ -3186,7 +3224,26 @@ def verify_founder_coin_rebrand_sui_payment(
             "#coin-rebrands"
         )
 
+    from .models import CoinBakeryOrder
+
     metadata = intent.metadata or {}
+
+    try:
+        rebrand_asset_id = int(metadata.get("asset_id"))
+    except (TypeError, ValueError):
+        rebrand_asset_id = None
+
+    if CoinBakeryOrder.objects.filter(
+        asset_id=rebrand_asset_id
+    ).exists():
+        messages.error(
+            request,
+            "Standalone coin rebrands require BTC or DOGE."
+        )
+        return redirect(
+            f"{reverse('sui_coin_bakery')}#coin-rebrands"
+        )
+
 
     recipient_address = str(
         metadata.get(
@@ -3436,7 +3493,7 @@ def resume_founder_coin_rebrand(
         "publication_key":
             publication_key,
         "handle":
-            asset.founder_account.handle,
+            (asset.founder_account.handle if asset.founder_account else asset.symbol),
         "name":
             asset.name,
         "symbol":
@@ -3503,7 +3560,7 @@ def prepare_founder_coin_rebrand(request):
         )
     ).strip()
 
-    if not icon_url:
+    if not icon_url and not request.FILES.get("artwork"):
         messages.error(
             request,
             "Coin image URL is required.",
@@ -3518,6 +3575,9 @@ def prepare_founder_coin_rebrand(request):
                 user=request.user,
                 asset_id=asset_id,
             )
+        )
+        icon_url = _bakery_uploaded_rebrand_image(
+            request, asset, icon_url
         )
 
         from .coin_rebrand_services import (
@@ -3670,7 +3730,7 @@ def prepare_founder_coin_rebrand(request):
         "publication_key":
             publication_key,
         "handle":
-            asset.founder_account.handle,
+            (asset.founder_account.handle if asset.founder_account else asset.symbol),
         "name":
             asset.name,
         "symbol":
@@ -4054,7 +4114,7 @@ def _founder_rebrand_context(request):
     bakery_assets = (
         EconomyAsset.objects
         .filter(
-            founder_account__owner_root=request.user,
+            _bakery_owned_asset_query(request.user),
             status=EconomyAsset.STATUS_ACTIVE,
             chain="sui",
             coin_type__isnull=False,
@@ -4086,7 +4146,7 @@ def _founder_rebrand_context(request):
 
         image_recoveries.append({
             "asset_id": asset.pk,
-            "handle": asset.founder_account.handle,
+            "handle": (asset.founder_account.handle if asset.founder_account else asset.symbol),
             "own_preparation": own_preparation,
             "tx_digest": (
                 pending.get("tx_digest", "") if own_preparation else ""
@@ -4174,7 +4234,28 @@ def _founder_checkout_url(request, item=None, *, coin=False, **params):
 
 
 def _sui_coin_bakery_context(request, *, profile_url=None):
-    context = {"coin_checkout": True}
+    from django.conf import settings
+    from .models import CoinBakeryOrder
+
+    context = {
+        "coin_checkout": True,
+        "bakery_v2": getattr(settings, "COIN_BAKERY_V2_ENABLED", False),
+        "bakery_creation_enabled": getattr(
+            settings, "COIN_BAKERY_CREATION_ENABLED", False
+        ),
+        "bakery_legacy_checkout": (
+            "vending_item" in request.GET
+            or "sui_payment_intent" in request.GET
+        ),
+    }
+
+    if context["bakery_v2"] and request.user.is_authenticated:
+        context["bakery_orders"] = (
+            CoinBakeryOrder.objects
+            .filter(buyer=request.user)
+            .select_related("asset", "payment_intent")
+            .order_by("-created_at")[:50]
+        )
     if request.user.is_authenticated:
         checkout = _founder_vending_context(request)
         item = checkout["vending_item"]
