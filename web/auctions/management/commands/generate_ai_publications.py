@@ -478,6 +478,14 @@ class Command(BaseCommand):
                 title = rng.choice(TITLES)
                 caption = rng.choice(CAPTIONS)
 
+            from auctions.hashtag_intelligence import (
+                with_creator_hashtag,
+            )
+
+            selected_hashtags = with_creator_hashtag(
+                selected_hashtags, user
+            )
+
             hashtags = selected_hashtags + ["FANZ"]
 
             content = (

@@ -41,6 +41,46 @@
     opacity: 0.8;
 }
 
+
+/* FANZ V1: center incomplete auction rows. */
+@media (min-width: 650px) {
+    .hashtag-v1-auction-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .hashtag-v1-auction-grid > .auction-card {
+        grid-column: span 2;
+        min-width: 0;
+    }
+    .hashtag-v1-auction-grid > .auction-card:last-child:nth-child(odd) {
+        grid-column: 2 / span 2;
+    }
+}
+
+@media (min-width: 1050px) {
+    .hashtag-v1-auction-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .hashtag-v1-auction-grid > .auction-card {
+        grid-column: span 2;
+    }
+    .hashtag-v1-auction-grid > .auction-card:only-child:last-child {
+        grid-column: 3 / span 2;
+    }
+    .hashtag-v1-auction-grid > .auction-card:first-child:nth-last-child(2) {
+        grid-column: 2 / span 2;
+    }
+    .hashtag-v1-auction-grid > .auction-card:last-child:nth-child(3) {
+        grid-column: span 2;
+    }
+}
+
+.hashtag-v1-fnr {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
 </style>
 
 
@@ -175,12 +215,19 @@
 
         </div>
 
+        {% if hashtag_fnr_cta %}
+            <div class="hashtag-v1-fnr">
+                💜 <a href="/FNR/?lang={{ language|urlencode }}">
+                    {{ hashtag_fnr_cta }} →
+                </a>
+            </div>
+        {% endif %}
     </div>
 
 
     {% if auction_page.object_list %}
 
-        <div class="auction-grid">
+        <div class="auction-grid{% if hashtag_intelligence_enabled %} hashtag-v1-auction-grid{% endif %}">
             {% for auction in auction_page %}
                 {% include "auctions/includes/_auction_card.html" with auction=auction %}
             {% endfor %}

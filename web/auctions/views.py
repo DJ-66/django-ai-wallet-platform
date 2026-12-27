@@ -165,11 +165,26 @@ def hashtag_feed(request, tag_name):
 
     post_page.object_list = posts
 
-    auction_queryset = get_live_hashtag_auctions(hashtag)
+    from .hashtag_intelligence import (
+        auction_overlay, eligible_feed, fnr_cta,
+    )
+
+    intelligence_enabled = (
+        getattr(settings, "HASHTAG_INTELLIGENCE_V1_ENABLED", False)
+        and eligible_feed(hashtag.name)
+    )
+
+    auction_queryset = get_live_hashtag_auctions(
+        hashtag,
+        extra_matches=(
+            auction_overlay(hashtag.name)
+            if intelligence_enabled else None
+        ),
+    )
 
     auction_paginator = Paginator(
         auction_queryset,
-        24,
+        3 if intelligence_enabled else 24,
     )
 
     auction_page = auction_paginator.get_page(
@@ -205,6 +220,11 @@ def hashtag_feed(request, tag_name):
             "posts": posts,
             "post_page": post_page,
             "auction_page": auction_page,
+            "hashtag_intelligence_enabled": intelligence_enabled,
+            "hashtag_fnr_cta": (
+                fnr_cta(hashtag.name, post_page.number, language)
+                if intelligence_enabled else ""
+            ),
             "trending_hashtags": trending_hashtags,
             "live_auction_count": live_auction_count,
             "total_hashtags": total_hashtags,

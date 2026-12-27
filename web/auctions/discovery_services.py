@@ -63,7 +63,7 @@ def get_discovery_event_count(hub):
     """
     return _get_discovery_event_queryset(hub).count()
 
-def get_live_hashtag_auctions(hashtag):
+def get_live_hashtag_auctions(hashtag, extra_matches=None):
     """
     Return live platform auctions assigned to a hashtag.
 
@@ -74,7 +74,7 @@ def get_live_hashtag_auctions(hashtag):
     return (
         Auction.objects
         .filter(
-            hashtags=hashtag,
+            Q(hashtags=hashtag) | (extra_matches or Q()),
             status="live",
             starts_at__lte=now,
             ends_at__gt=now,

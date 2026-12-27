@@ -230,6 +230,10 @@ def reserve_autopost(*, account_id, request_key, scheduled_for):
         ).digest()
         tags = random.Random(seed).sample(tags, 6)
 
+    from auctions.hashtag_intelligence import with_creator_hashtag
+
+    tags = with_creator_hashtag(tags, config.account)
+
     sequence = config.next_sequence
     personality = config.personality
 

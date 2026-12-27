@@ -333,3 +333,9 @@ COIN_BAKERY_COMPILER_SHA256 = os.getenv("COIN_BAKERY_COMPILER_SHA256", "")
 COIN_BAKERY_REBRAND_ENABLED = (
     os.getenv("COIN_BAKERY_REBRAND_ENABLED", "").lower() == "true"
 )
+
+# FANZ Hashtag Intelligence V1
+HASHTAG_INTELLIGENCE_V1_ENABLED = (
+    os.getenv("HASHTAG_INTELLIGENCE_V1_ENABLED", "").lower()
+    in {"1", "true", "yes"}
+)
