@@ -1,0 +1,211 @@
+{% load i18n %}
+{% get_current_language as current_share_language %}
+{% firstof request.GET.lang language current_share_language as selected_share_language %}
+{% if selected_share_language == "es" %}
+    {% firstof "es" as share_lang %}
+    {% firstof "Compartir" as share_label %}
+    {% firstof "Copiar enlace" as copy_label %}
+    {% firstof "Enlace copiado" as copied_label %}
+    {% firstof "Copia este enlace" as manual_label %}
+{% elif selected_share_language == "pt" %}
+    {% firstof "pt" as share_lang %}
+    {% firstof "Compartilhar" as share_label %}
+    {% firstof "Copiar link" as copy_label %}
+    {% firstof "Link copiado" as copied_label %}
+    {% firstof "Copie este link" as manual_label %}
+{% else %}
+    {% firstof "en" as share_lang %}
+    {% firstof "Share" as share_label %}
+    {% firstof "Copy Link" as copy_label %}
+    {% firstof "Link copied" as copied_label %}
+    {% firstof "Copy this link" as manual_label %}
+{% endif %}
+
+{% with canonical_url="https://fanz.to"|add:share_path|add:"?lang="|add:share_lang %}
+
+<style>
+.fanz-biz-event-share {
+    box-sizing: border-box;
+    margin: 14px 0;
+    padding: 12px;
+    background: rgba(255,255,255,.94);
+    border-radius: 14px;
+}
+.fanz-biz-event-share .share-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+.fanz-biz-event-share .share-action {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 17px;
+    border: 0;
+    border-radius: 12px;
+    color: white;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    text-align: center;
+}
+.fanz-biz-event-share .share-action:hover {
+    filter: brightness(.92);
+}
+.fanz-biz-event-share .share-action:focus-visible {
+    outline: 3px solid #a78bfa;
+    outline-offset: 3px;
+}
+.fanz-biz-event-share .share-native { background: #7135d6; }
+.fanz-biz-event-share .share-whatsapp { background: #087c42; }
+.fanz-biz-event-share .share-telegram { background: #0078ac; }
+.fanz-biz-event-share .share-pinterest { background: #bd081c; }
+.fanz-biz-event-share .share-copy {
+    background: #f1ecff;
+    color: #5424a5;
+}
+.fanz-biz-event-share .share-feedback {
+    text-align: center;
+    color: #5424a5;
+    font-size: .85rem;
+}
+.fanz-biz-event-share .share-manual {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px;
+}
+@media (max-width: 600px) {
+    .fanz-biz-event-share .share-action {
+        flex: 1 1 42%;
+    }
+}
+</style>
+
+<section class="fanz-biz-event-share"
+         data-share-url="{{ canonical_url }}"
+         data-share-title="{{ share_title }}"
+         data-copied="{{ copied_label }}"
+         data-manual="{{ manual_label }}"
+         aria-label="{{ share_label }}">
+
+    <div class="share-buttons">
+
+        <button type="button"
+                class="share-action share-native">
+            🔗 {{ share_label }}
+        </button>
+
+        <a class="share-action share-whatsapp"
+           href="https://wa.me/?text={{ share_title|urlencode:"" }}%20{{ canonical_url|urlencode:"" }}"
+           target="_blank" rel="noopener noreferrer">
+            WhatsApp
+        </a>
+
+        <a class="share-action share-telegram"
+           href="https://t.me/share/url?url={{ canonical_url|urlencode:"" }}&amp;text={{ share_title|urlencode:"" }}"
+           target="_blank" rel="noopener noreferrer">
+            Telegram
+        </a>
+
+        {% if share_image %}
+            {% with image_url=share_image.url %}
+                {% if image_url|slice:":1" == "/" and image_url|slice:":2" != "//" %}
+                    {% with media_url="https://fanz.to"|add:image_url %}
+                        <a class="share-action share-pinterest"
+                           href="https://www.pinterest.com/pin/create/button/?url={{ canonical_url|urlencode:"" }}&amp;media={{ media_url|urlencode:"" }}&amp;description={{ share_title|urlencode:"" }}"
+                           target="_blank" rel="noopener noreferrer">
+                            Pinterest
+                        </a>
+                    {% endwith %}
+                {% endif %}
+            {% endwith %}
+        {% endif %}
+
+        <button type="button"
+                class="share-action share-copy">
+            {{ copy_label }}
+        </button>
+
+    </div>
+
+    <div class="share-feedback"
+         role="status"
+         aria-live="polite"></div>
+
+    <input type="text"
+           class="share-manual"
+           value="{{ canonical_url }}"
+           aria-label="{{ manual_label }}"
+           readonly hidden>
+
+</section>
+
+<script>
+(() => {
+    "use strict";
+
+    const root = document.currentScript.previousElementSibling;
+
+    if (!root || !root.classList.contains("fanz-biz-event-share")) {
+        return;
+    }
+
+    const url = root.dataset.shareUrl;
+    const title = root.dataset.shareTitle;
+    const feedback = root.querySelector(".share-feedback");
+    const manual = root.querySelector(".share-manual");
+
+    async function copyLink() {
+        try {
+            if (!navigator.clipboard ||
+                typeof navigator.clipboard.writeText !== "function") {
+                throw new Error("Clipboard unavailable");
+            }
+
+            await navigator.clipboard.writeText(url);
+
+            manual.hidden = true;
+            feedback.textContent = root.dataset.copied;
+
+        } catch (error) {
+            manual.hidden = false;
+            manual.focus();
+            manual.select();
+
+            feedback.textContent = root.dataset.manual;
+        }
+    }
+
+    root.querySelector(".share-native").addEventListener(
+        "click", async () => {
+
+            feedback.textContent = "";
+            manual.hidden = true;
+
+            if (typeof navigator.share === "function") {
+                try {
+                    await navigator.share({title, url});
+                    return;
+                } catch (error) {
+                    if (error && error.name === "AbortError") {
+                        return;
+                    }
+                }
+            }
+
+            await copyLink();
+        }
+    );
+
+    root.querySelector(".share-copy").addEventListener(
+        "click", copyLink
+    );
+})();
+</script>
+
+{% endwith %}

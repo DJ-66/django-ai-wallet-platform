@@ -184,13 +184,7 @@
             </a>
         {% endif %}
 
-        <button
-            type="button"
-            class="event-detail-action"
-            id="event-share-button"
-        >
-            🔗 {% trans "Share Event" %}
-        </button>
+
 
         {% can_manage_event request.user event as event_manager %}
 {% if event_manager %}
@@ -222,6 +216,12 @@
         {% endif %}
 
     </div>
+
+    {% url 'event_detail' event.pk as share_path %}
+    {% with share_title=event|business_localized:"title" %}
+        {% include "includes/_biz_event_share.html" with share_kind="event" share_image=event.image %}
+    {% endwith %}
+
     </section>
 
         {% include "auctions/events/_community_discussion.html" %}

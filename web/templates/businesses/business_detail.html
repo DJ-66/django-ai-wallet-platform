@@ -224,6 +224,13 @@
   </section>
 {% endif %}
 
+{% url 'businesses:detail' business.slug as share_path %}
+{% if business.is_claimed %}
+    {% include "includes/_biz_event_share.html" with share_kind="business" share_title=business.name share_image=business.hero_image %}
+{% else %}
+    {% include "includes/_biz_event_share.html" with share_kind="business" share_title=business.name share_image=None %}
+{% endif %}
+
 {% include "businesses/_business_rating.html" %}
 
      {% if featured_update %}
