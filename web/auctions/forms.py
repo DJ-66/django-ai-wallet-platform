@@ -389,6 +389,40 @@ class MultipleFileInput(forms.ClearableFileInput):
 
 
 class FeedPostForm(forms.ModelForm):
+    profile_visibility_version = forms.CharField(
+        required=False,
+        initial="1",
+        widget=forms.HiddenInput,
+    )
+
+    def clean_profile_visibility_version(self):
+        value = self.cleaned_data.get(
+            "profile_visibility_version", ""
+        )
+
+        if value not in ("", "1"):
+            raise forms.ValidationError(
+                _("Invalid visibility selection.")
+            )
+
+        return value
+
+    def save(self, commit=True):
+        post = super().save(commit=False)
+
+        if self.cleaned_data.get(
+            "profile_visibility_version"
+        ) == "1":
+            post.profile_only = not (
+                post.is_public or post.is_paid
+            )
+
+        if commit:
+            post.save()
+            self.save_m2m()
+
+        return post
+
     alltags_requested = forms.BooleanField(
         required=False,
         initial=False,

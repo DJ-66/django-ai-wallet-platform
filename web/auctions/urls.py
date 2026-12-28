@@ -384,6 +384,11 @@ urlpatterns = [
         name="promote_existing_post",
     ),
     path("feed/post/<int:post_id>/pin/", views.toggle_pin_post, name="toggle_pin_post"),
+    path(
+        "feed/post/<int:post_id>/visibility/",
+        views.set_profile_post_visibility,
+        name="set_profile_post_visibility",
+    ),
     path("feed/post/<int:post_id>/delete/", views.delete_feed_post, name="delete_feed_post"),
     path("feed/post/<int:post_id>/comment/", views.add_post_comment, name="add_post_comment"),
     path(

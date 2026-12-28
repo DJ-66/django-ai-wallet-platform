@@ -496,13 +496,14 @@
 <div class="feed-access-options">
     <label class="feed-access-option feed-public-option">
         {{ form.is_public }}
+        {{ form.profile_visibility_version }}
 
         <span class="feed-access-option-content">
             <span class="feed-access-option-icon">🌎</span>
 
             <span>
                 <strong>{% trans "Public Post" %}</strong>
-                <small>{% trans "Public discovery enabled" %}</small>
+                <small>{% trans "Untick to show only on your profile." %}</small>
             </span>
         </span>
     </label>
@@ -527,6 +528,17 @@
         </span>
     </label>
 
+
+    <label class="feed-access-option" aria-disabled="true">
+        <input type="checkbox" disabled>
+        <span class="feed-access-option-content">
+            <span class="feed-access-option-icon">🔒</span>
+            <span>
+                <strong>{% trans "Private / Super Fanz Only — Coming Soon" %}</strong>
+                <small>{% trans "Exclusive content for members only." %}</small>
+            </span>
+        </span>
+    </label>
 
 </div>
 

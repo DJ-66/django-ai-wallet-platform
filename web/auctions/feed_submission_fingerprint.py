@@ -24,6 +24,11 @@ def fingerprint_feed_submission(post_data, files):
         for name in FIELDS
     }
 
+    if "profile_visibility_version" in post_data:
+        fields["profile_visibility_version"] = (
+            post_data.getlist("profile_visibility_version")
+        )
+
     encoded = json.dumps(
         fields,
         sort_keys=True,

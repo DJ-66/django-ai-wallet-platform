@@ -6282,7 +6282,15 @@ def visible_posts_for_viewer(
     include_official_policy=False,
 ):
     """Return posts visible to the viewer under the existing flags."""
-    visibility = Q(is_public=True) | Q(is_paid=True)
+    visibility = (
+        Q(is_public=True)
+        | Q(is_paid=True)
+        | Q(
+            profile_only=True,
+            is_public=False,
+            is_paid=False,
+        )
+    )
 
     if viewer.is_authenticated:
         visibility |= Q(user_id=viewer.pk)
@@ -6924,6 +6932,37 @@ def toggle_pin_post(request, post_id):
 
 @login_required
 @require_POST
+@transaction.atomic
+def set_profile_post_visibility(request, post_id):
+    from django.http import HttpResponseBadRequest
+
+    post = get_object_or_404(
+        FeedPost.objects.select_for_update(),
+        pk=post_id,
+        user=request.user,
+        is_public=False,
+        is_paid=False,
+        deleted_at__isnull=True,
+    )
+
+    visibility = request.POST.get("visibility")
+
+    if visibility not in ("profile", "private"):
+        return HttpResponseBadRequest(
+            "Invalid profile visibility."
+        )
+
+    post.profile_only = visibility == "profile"
+    post.save(update_fields=["profile_only"])
+
+    return redirect(
+        "public_profile_root",
+        username=request.user.username,
+    )
+
+
+@login_required
+@require_POST
 def delete_feed_post(request, post_id):
     from django.utils import timezone
 
@@ -6956,11 +6995,13 @@ def delete_feed_post(request, post_id):
 
             post.deleted_at = timezone.now()
             post.is_public = False
+            post.profile_only = False
             post.is_pinned = False
 
             post.save(update_fields=[
                 "deleted_at",
                 "is_public",
+                "profile_only",
                 "is_pinned",
             ])
 

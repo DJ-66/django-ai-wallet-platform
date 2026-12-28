@@ -1461,6 +1461,10 @@ class FeedPost(models.Model):
     is_pinned = models.BooleanField(default=False)
 
     is_public = models.BooleanField(default=True)
+    profile_only = models.BooleanField(
+        default=False,
+        db_default=False,
+    )
 
     # 🔒 Paid / locked posts
     is_paid = models.BooleanField(default=False)

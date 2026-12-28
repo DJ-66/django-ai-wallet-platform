@@ -1,0 +1,19 @@
+{% load i18n %}
+
+{% if request.user == post.user and not post.is_public and not post.is_paid %}
+<form method="post" action="{% url 'set_profile_post_visibility' post.id %}">
+    {% csrf_token %}
+
+    {% if post.profile_only %}
+        <input type="hidden" name="visibility" value="private">
+        <button type="submit" class="feed-like-btn">
+            🔒 {% trans "Hide from Visitors" %}
+        </button>
+    {% else %}
+        <input type="hidden" name="visibility" value="profile">
+        <button type="submit" class="feed-like-btn">
+            👁️ {% trans "Show on Profile" %}
+        </button>
+    {% endif %}
+</form>
+{% endif %}

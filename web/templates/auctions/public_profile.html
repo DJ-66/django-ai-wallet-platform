@@ -1680,6 +1680,7 @@
 {% if request.user == post.user %}
     <div class="post-owner-actions">
 {% include "auctions/includes/_alltags_owner_action.html" with post=post %}
+{% include "auctions/includes/_profile_visibility_action.html" with post=post %}
         <form method="post" action="{% url 'toggle_pin_post' post.id %}">
             {% csrf_token %}
             <button type="submit" class="feed-like-btn">
@@ -1722,6 +1723,7 @@
     {% if request.user == post.user %}
         <div class="post-owner-actions">
 {% include "auctions/includes/_alltags_owner_action.html" with post=post %}
+{% include "auctions/includes/_profile_visibility_action.html" with post=post %}
             <form method="post" action="{% url 'toggle_pin_post' post.id %}">
                 {% csrf_token %}
                 <button type="submit" class="feed-like-btn">
@@ -1922,7 +1924,7 @@
  {% endif %}      
       {% empty %}
 
-    <p>{% trans "No public posts yet." %}</p>
+    <p>{% trans "No visible posts yet." %}</p>
 {% endfor %}
 
     {% if profile_post_page and profile_post_page.paginator.num_pages > 1 %}
