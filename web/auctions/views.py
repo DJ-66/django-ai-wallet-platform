@@ -1642,55 +1642,9 @@ def activate_view(request, uidb64, token):
             wallet=wallet,
         )
 
-        # ---------------------------------------------------
-        # WALLET QR
-        # ---------------------------------------------------
-        qr_path = os.path.join(
-            settings.MEDIA_ROOT,
-            "qr_codes",
-            f"{wallet.wallet_code}.png",
-        )
+        from .wallet_provisioning import ensure_wallet_qrs
 
-        if not os.path.exists(qr_path):
-            payment_url = (
-                "https://fanz.to/auctions/pay/"
-                f"{wallet.pay_code}/"
-            )
-
-            img = qrcode.make(payment_url)
-
-            os.makedirs(
-                os.path.dirname(qr_path),
-                exist_ok=True,
-            )
-
-            img.save(qr_path)
-
-        # ---------------------------------------------------
-        # REFERRAL QR
-        # ---------------------------------------------------
-        ref_qr_path = os.path.join(
-            settings.MEDIA_ROOT,
-            "qr_codes",
-            f"ref_{wallet.referral_code}.png",
-        )
-
-        if not os.path.exists(ref_qr_path):
-            referral_url = (
-                "https://fanz.to/auctions/signup/"
-                f"?ref={wallet.referral_code}"
-            )
-
-            img = make_branded_referral_qr(
-                referral_url
-            )
-
-            os.makedirs(
-                os.path.dirname(ref_qr_path),
-                exist_ok=True,
-            )
-
-            img.save(ref_qr_path)
+        ensure_wallet_qrs(wallet)
 
         # ---------------------------------------------------
         # SESSION CLEANUP
@@ -5240,6 +5194,10 @@ def create_platform_account(request):
                     "is_official",
                 ]
             )
+
+            from .wallet_provisioning import provision_wallet
+
+            provision_wallet(user)
 
             messages.success(
                 request,
