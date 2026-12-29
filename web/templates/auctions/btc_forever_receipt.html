@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.btc-receipt {
+    max-width: 780px;
+    margin: 24px auto;
+    padding: 24px;
+    background: #11151c;
+    color: #f4f4f5;
+    border-radius: 18px;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+.btc-receipt h1, .btc-receipt a { color: #f7931a; }
+.btc-receipt blockquote {
+    background: #1b222c;
+    color: #8edbc7;
+    font-size: 1.5rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    margin: 20px 0;
+    padding: 20px;
+    border-radius: 12px;
+}
+.btc-receipt dt { color: #b8c3cf; margin-top: 16px; }
+.btc-receipt dd { margin: 6px 0; }
+</style>
+
+<main class="btc-receipt" lang="{{ btc_lang }}">
+    <h1>₿ BTC Forever</h1>
+
+    <blockquote>{{ receipt.message }}</blockquote>
+
+    <p>{{ receipt.message_bytes }} / 75 bytes</p>
+
+    <dl>
+        <dt>{{ btc_copy.block }}</dt>
+        <dd>
+            {% if receipt.block_url %}
+            <a href="{{ receipt.block_url }}"
+               target="_blank" rel="noopener noreferrer">
+                {{ receipt.block_height }}
+            </a>
+            {% else %}
+                {{ receipt.block_height }}
+            {% endif %}
+        </dd>
+
+        <dt>{{ btc_copy.transactions }}</dt>
+        <dd>{{ receipt.block_transaction_count }}</dd>
+
+        <dt>{{ btc_wall_copy.transaction }}</dt>
+        <dd>
+            {% if receipt.transaction_url %}
+            <a href="{{ receipt.transaction_url }}"
+               target="_blank" rel="noopener noreferrer">
+                {{ receipt.txid }}
+            </a>
+            {% else %}
+                {{ receipt.txid }}
+            {% endif %}
+        </dd>
+
+        <dt>{{ btc_wall_copy.confirmations }}</dt>
+        <dd>{{ receipt.confirmations }}</dd>
+
+        <dt>{{ btc_wall_copy.verified }}</dt>
+        <dd>{{ receipt.verified_at|date:"Y-m-d H:i T" }}</dd>
+    </dl>
+
+    <p>
+        <a href="{% url 'btc_forever' %}?lang={{ btc_lang }}">
+            ← {{ btc_wall_copy.back }}
+        </a>
+    </p>
+</main>
+
+{% endblock %}

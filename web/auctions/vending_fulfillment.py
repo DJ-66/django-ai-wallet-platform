@@ -220,7 +220,20 @@ def fulfill_coin_bakery_creation(intent):
         raise VendingFulfillmentError(str(exc)) from exc
 
 
+def fulfill_btc_forever(intent):
+    from .btc_forever_services import (
+        BTCForeverError, bind_reported_settlement,
+    )
+    from .models import BTCForeverOrder
+
+    try:
+        return bind_reported_settlement(intent)
+    except (BTCForeverError, BTCForeverOrder.DoesNotExist) as exc:
+        raise VendingFulfillmentError(str(exc)) from exc
+
+
 FULFILLMENT_HANDLERS = {
+    "btc_forever_publication": fulfill_btc_forever,
     "coin_bakery_creation": fulfill_coin_bakery_creation,
     "credit_package":
         fulfill_credit_package,

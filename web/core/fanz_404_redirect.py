@@ -10,6 +10,11 @@ class Fanz404RedirectMiddleware:
 
         if (
             response.status_code == 404
+            and getattr(
+                getattr(request, "resolver_match", None),
+                "view_name",
+                None,
+            ) != "btc_forever_receipt"
             and request.path != "/auctions/tag/404/"
             and request.method in ("GET", "HEAD")
         ):

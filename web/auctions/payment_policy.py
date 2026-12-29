@@ -176,6 +176,25 @@ def required_btcpay_confirmations(payment_intent):
             "PaymentIntent is not a BTC/DOGE payment."
         )
 
+    # BTC Forever publishes irreversible public messages.
+    # Never accept its Processing/zero-conf path.
+    metadata = payment_intent.metadata or {}
+
+    product = (
+        payment_intent.vending_product
+        if getattr(payment_intent, "vending_product_id", None)
+        else None
+    )
+
+    if (
+        metadata.get("service") == "btc_forever_publication"
+        or getattr(product, "product_key", None)
+            == "btc-forever-message"
+        or getattr(product, "fulfillment_type", None)
+            == "btc_forever_publication"
+    ):
+        return 1
+
     currency = str(
         payment_intent.currency or ""
     ).strip().upper()

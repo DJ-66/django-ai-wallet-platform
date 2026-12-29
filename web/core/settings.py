@@ -339,3 +339,24 @@ HASHTAG_INTELLIGENCE_V1_ENABLED = (
     os.getenv("HASHTAG_INTELLIGENCE_V1_ENABLED", "").lower()
     in {"1", "true", "yes"}
 )
+
+
+# BTC Forever V1 — independent, default-OFF development gates.
+BTC_FOREVER_ENABLED = (
+    os.getenv("BTC_FOREVER_ENABLED", "").lower() == "true"
+)
+BTC_FOREVER_CHECKOUT_ENABLED = (
+    os.getenv("BTC_FOREVER_CHECKOUT_ENABLED", "").lower() == "true"
+)
+BTC_FOREVER_PUBLICATION_ENABLED = (
+    os.getenv("BTC_FOREVER_PUBLICATION_ENABLED", "").lower() == "true"
+)
+
+
+# Independent public wall activation.
+BTC_FOREVER_WALL_ENABLED = (
+    os.getenv("BTC_FOREVER_WALL_ENABLED", "").lower() == "true"
+)
+BTC_FOREVER_EXPLORER_BASE_URL = os.getenv(
+    "BTC_FOREVER_EXPLORER_BASE_URL", ""
+)

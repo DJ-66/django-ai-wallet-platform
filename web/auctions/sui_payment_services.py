@@ -90,6 +90,22 @@ def _settle_locked_sui_payment(
 ):
     _validate_sui_intent(intent)
 
+    # Until the dedicated BTC Forever signed-payment verifier
+    # is qualified, do not accept this service through generic
+    # SUI settlement entry points.
+    if (
+        (intent.metadata or {}).get("service")
+            == "btc_forever_publication"
+        or (
+            intent.vending_product_id
+            and intent.vending_product.fulfillment_type
+                == "btc_forever_publication"
+        )
+    ):
+        raise SuiPaymentSettlementError(
+            "Dedicated BTC Forever SUI verification is required."
+        )
+
     # Standalone rebrands currently support BTC/DOGE only.
     # Enforce this independently of the HTTP checkout endpoint.
     rebrand_metadata = intent.metadata or {}

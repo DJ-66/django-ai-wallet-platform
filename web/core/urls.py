@@ -7,6 +7,7 @@ from django.views.generic import RedirectView
 from django.contrib.auth import views as auth_views
 from auctions.views import activate_view
 from auctions import views as auction_views
+from auctions import btc_forever_views
 from django.shortcuts import redirect
 from django.utils.translation import get_language_from_request
 
@@ -276,6 +277,9 @@ urlpatterns = [
     path("activate/<uidb64>/<token>/", activate_view, name="activate"),
     path("ai/", include("auctions.ai_urls")),
     path("sui/coin-bakery/", auction_views.sui_coin_bakery, name="sui_coin_bakery"),
+    path("BTC/", btc_forever_views.storefront, name="btc_forever"),
+    path("BTC/preview/", btc_forever_views.preview_message, name="btc_forever_preview"),
+    path("BTC/receipt/<str:txid>/", btc_forever_views.receipt, name="btc_forever_receipt"),
     path("<str:username>/", auction_views.public_profile, name="public_profile_root"),
 
 ]

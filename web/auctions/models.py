@@ -5098,3 +5098,229 @@ class AffiliateCommissionReversal(models.Model):
                 name="aff_valid_reversal_amounts",
             ),
         ]
+
+
+class BTCForeverOrder(models.Model):
+    """An independent BTC message and its commercial obligation."""
+
+    STATUS_CHOICES = [
+        ("review", "Awaiting content review"),
+        ("rejected", "Rejected"),
+        ("approved", "Approved for payment"),
+        ("awaiting_payment", "Awaiting payment"),
+        ("payment_review", "Payment verification required"),
+        ("paid", "Verified payment"),
+        ("prepared", "Publication prepared"),
+        ("submitted", "Publication submitted"),
+        ("confirmed", "Publication confirmed"),
+        ("reorg", "Blockchain confirmation changed"),
+    ]
+
+    id = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False,
+    )
+
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="btc_forever_orders",
+    )
+
+    payment_intent = models.OneToOneField(
+        PaymentIntent,
+        null=True, blank=True,
+        on_delete=models.PROTECT,
+        related_name="btc_forever_order",
+    )
+
+    message = models.CharField(max_length=75)
+
+    payment_method = models.CharField(
+        max_length=8,
+        blank=True,
+        default="",
+        choices=[
+            ("btc", "BTC"),
+            ("doge", "DOGE"),
+            ("sui", "SUI"),
+        ],
+    )
+
+    payment_binding_sha256 = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+    )
+
+    binding_sha256 = models.CharField(max_length=64)
+
+    price_usd = models.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        default=Decimal("7.00"),
+    )
+
+    status = models.CharField(
+        max_length=24,
+        choices=STATUS_CHOICES,
+        default="review",
+        db_index=True,
+    )
+
+    consented_at = models.DateTimeField()
+
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.PROTECT,
+        related_name="btc_forever_reviewed_orders",
+    )
+
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    approved_binding_sha256 = models.CharField(
+        max_length=64, blank=True, default="",
+    )
+
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price_usd=Decimal("7.00")),
+                name="btc_forever_fixed_price",
+            ),
+        ]
+
+
+class BTCForeverPublication(models.Model):
+    """Private signed-transaction and verified receipt journal."""
+
+    order = models.OneToOneField("BTCForeverOrder", on_delete=models.PROTECT, related_name="publication")
+    id = models.BigAutoField(primary_key=True, serialize=False)
+    network = models.CharField(max_length=8)
+    binding_sha256 = models.CharField(max_length=64)
+    message_sha256 = models.CharField(max_length=64)
+    txid = models.CharField(max_length=64, unique=True)
+    signed_hex = models.TextField(editable=False)
+    status = models.CharField(max_length=12, default="prepared", choices=[("prepared", "Prepared"), ("submitted", "Submitted"), ("confirmed", "Confirmed"), ("reorg", "Reorganization")])
+    op_return_vout = models.PositiveIntegerField()
+    fee_sats = models.PositiveBigIntegerField(null=True, blank=True)
+    block_height = models.PositiveBigIntegerField(null=True, blank=True)
+    block_hash = models.CharField(max_length=64, blank=True, default="")
+    block_transaction_count = models.PositiveIntegerField(null=True, blank=True)
+    block_tx_index = models.PositiveIntegerField(null=True, blank=True)
+    confirmations = models.PositiveIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    visible = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class BTCForeverPaymentClaim(models.Model):
+    """A blockchain payment identity reserved to one Forever order."""
+
+    id = models.BigAutoField(primary_key=True)
+
+    order = models.ForeignKey(
+        BTCForeverOrder,
+        on_delete=models.PROTECT,
+        related_name="payment_claims",
+    )
+
+    rail = models.CharField(max_length=16)
+    external_id = models.CharField(max_length=128)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["rail", "external_id"],
+                name="btc_forever_unique_payment_claim",
+            ),
+        ]
+
+
+class BTCForeverPublicationInput(models.Model):
+    """Durable reservation of one publisher funding output."""
+
+    id = models.BigAutoField(primary_key=True)
+
+    publication = models.ForeignKey(
+        BTCForeverPublication,
+        on_delete=models.PROTECT,
+        related_name="inputs",
+    )
+
+    network = models.CharField(max_length=8)
+
+    previous_txid = models.CharField(max_length=64)
+
+    previous_vout = models.PositiveBigIntegerField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "network",
+                    "previous_txid",
+                    "previous_vout",
+                ],
+                name="btc_forever_unique_pub_input",
+            ),
+        ]
+
+
+class BTCForeverSubmissionAttempt(models.Model):
+    """One irreversible submission claim per mainnet publication."""
+
+    id = models.BigAutoField(primary_key=True)
+
+    publication = models.OneToOneField(
+        BTCForeverPublication,
+        on_delete=models.PROTECT,
+        related_name="submission_attempt",
+    )
+
+    txid = models.CharField(max_length=64, unique=True)
+
+    binding_sha256 = models.CharField(max_length=64)
+
+    signed_sha256 = models.CharField(max_length=64)
+
+    state = models.CharField(
+        max_length=8,
+        choices=[
+            ("claimed", "Submission claimed"),
+            ("accepted", "Submission acknowledged"),
+        ],
+        default="claimed",
+    )
+
+    claimed_at = models.DateTimeField(auto_now_add=True)
+
+    accepted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        state="claimed",
+                        accepted_at__isnull=True,
+                    )
+                    | models.Q(
+                        state="accepted",
+                        accepted_at__isnull=False,
+                    )
+                ),
+                name="btc_forever_submission_attempt_state",
+            ),
+        ]
