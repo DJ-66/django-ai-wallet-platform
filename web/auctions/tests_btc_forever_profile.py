@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils.html import escape
 
 from .models import (
     BTCForeverOrder,
@@ -43,12 +44,51 @@ class BTCForeverProfileTests(TestCase):
             "Bitcoin Million Block Countdown!",
             "The World Forgets. Bitcoin Remembers.",
             "Nice Guys Rarely Make History.",
-            "Burn Your Message Into Bitcoin.",
+            "Burn Your Message Into Bitcoin, Now !",
         ):
             self.assertContains(response, phrase)
 
         self.assertContains(response, "Checkout coming soon")
 
+
+    def test_final_cta_and_preview_copy_localized(self):
+        choices = {
+            "en": (
+                "Burn Your Message Into Bitcoin, Now !",
+                "Here's what your message will look like.",
+            ),
+            "es": (
+                "Graba tu mensaje en Bitcoin, ¡ahora!",
+                "Así se verá tu mensaje.",
+            ),
+            "pt": (
+                "Grave sua mensagem no Bitcoin, agora!",
+                "Veja como ficará sua mensagem.",
+            ),
+        }
+
+        before = self.financial_counts()
+        message = "The world forgets. Bitcoin remembers."
+
+        for lang, (cta, preview_copy) in choices.items():
+            with self.subTest(language=lang):
+                response = self.client.get(
+                    self.url + "?lang=" + lang
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, escape(cta))
+
+                response = self.client.post(
+                    self.preview + "?lang=" + lang,
+                    {"message": message, "consent": "yes"},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["btc_preview"])
+                self.assertEqual(response.context["btc_message"], message)
+                self.assertContains(response, escape(preview_copy))
+                self.assertEqual(self.financial_counts(), before)
 
     def test_localized_message_inspiration(self):
         for lang in ("en", "es", "pt"):
@@ -173,7 +213,10 @@ class BTCForeverProfileTests(TestCase):
             "auctions/public_profile.html",
         )
 
-        self.assertContains(response, "Message format verified")
+        self.assertContains(
+            response,
+            escape("Here's what your message will look like."),
+        )
         self.assertEqual(self.financial_counts(), before)
 
     def test_invalid_utf8_boundary_and_csrf_protection(self):
