@@ -79,7 +79,6 @@ BLIND_RESERVE_HANDLES = [
     "app",
     "web",
     "dev",
-    "btc",
     "doge",
     "coin",
     "play",

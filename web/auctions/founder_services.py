@@ -23,6 +23,7 @@ FOUNDER_PLATFORM_FEE_RATE = Decimal("0.15")
 PROTECTED_FOUNDER_HANDLES = frozenset({
     "dj",
     "sui",
+    "btc",
 })
 
 

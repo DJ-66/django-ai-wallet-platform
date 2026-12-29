@@ -328,7 +328,7 @@ class ProtectedFounderTests(TestCase):
 
     def test_task4_historical_credit_reservations_never_transfer(self):
         from auctions.founder_cart_services import purchase_founder_vending_reservation
-        for handle in ("dj", "sui"):
+        for handle in ("dj", "sui", "btc"):
             with self.subTest(handle=handle):
                 founder = FounderAccount.objects.create(
                     handle=handle, owner_root=self.platform,
@@ -1127,4 +1127,227 @@ class ProtectedFounderTests(TestCase):
 
             vending_verify.assert_not_called()
             p2p_verify.assert_not_called()
+
+    def test_btc_cannot_be_listed_p2p(self):
+        founder = FounderAccount.objects.create(
+            handle="btc",
+            owner_root=self.dj,
+            current_account=self.dj,
+            status=FounderAccount.STATUS_OWNED,
+        )
+
+        with self.assertRaises(ValidationError):
+            create_founder_listing(
+                founder_account=founder,
+                seller=self.dj,
+                sale_type=FounderListing.SALE_FIXED,
+                fixed_price_credits=100_000,
+            )
+
+        self.assertFalse(
+            FounderListing.objects.filter(
+                founder_account=founder,
+                status=FounderListing.STATUS_ACTIVE,
+            ).exists()
+        )
+
+
+    def test_btc_cannot_transfer_ownership(self):
+        founder = FounderAccount.objects.create(
+            handle="btc",
+            owner_root=self.dj,
+            current_account=self.dj,
+            status=FounderAccount.STATUS_OWNED,
+        )
+
+        with self.assertRaises(ValidationError):
+            transfer_founder_ownership(
+                founder_account=founder,
+                buyer=self.buyer,
+                sale_price_credits=1_000,
+            )
+
+        founder.refresh_from_db()
+
+        self.assertEqual(
+            founder.owner_root_id,
+            self.dj.pk,
+        )
+
+
+    def test_stale_btc_tienda_listing_cannot_be_purchased(self):
+        founder = FounderAccount.objects.create(
+            handle="btc",
+            owner_root=self.platform,
+            status=FounderAccount.STATUS_LISTED,
+        )
+
+        listing = FounderListing.objects.create(
+            founder_account=founder,
+            seller_root=self.platform,
+            listing_source=FounderListing.SOURCE_TIENDA,
+            tienda_lane=FounderListing.TIENDA_FIXED,
+            sale_type=FounderListing.SALE_FIXED,
+            fixed_price_credits=100_000,
+            status=FounderListing.STATUS_ACTIVE,
+        )
+
+        before = self.buyer.bidwallet.credits
+
+        with self.assertRaises(ValidationError):
+            purchase_tienda_fixed_listing(
+                listing=listing,
+                buyer=self.buyer,
+            )
+
+        founder.refresh_from_db()
+        listing.refresh_from_db()
+        self.buyer.bidwallet.refresh_from_db()
+
+        self.assertEqual(
+            founder.owner_root_id,
+            self.platform.pk,
+        )
+        self.assertEqual(
+            listing.status,
+            FounderListing.STATUS_ACTIVE,
+        )
+        self.assertEqual(
+            self.buyer.bidwallet.credits,
+            before,
+        )
+
+
+    def test_btc_protected_and_removed_from_curated_inventory(self):
+        from auctions.management.commands.replenish_founder_tienda import (
+            BLIND_HANDLES,
+            BLIND_RESERVE_HANDLES,
+        )
+
+        self.assertIn("btc", PROTECTED_FOUNDER_HANDLES)
+        self.assertIn("dj", PROTECTED_FOUNDER_HANDLES)
+        self.assertNotIn("btc", BLIND_HANDLES + BLIND_RESERVE_HANDLES)
+        self.assertTrue(is_protected_founder(FounderAccount(handle="BTC")))
+
+
+    def test_btc_stale_blind_listing_rejects_new_bid_without_charge(self):
+        founder = FounderAccount.objects.create(
+            handle="btc",
+            owner_root=self.platform,
+            status=FounderAccount.STATUS_LISTED,
+        )
+        listing = FounderListing.objects.create(
+            founder_account=founder,
+            seller_root=self.platform,
+            listing_source=FounderListing.SOURCE_TIENDA,
+            tienda_lane=FounderListing.TIENDA_BLIND,
+            sale_type=FounderListing.SALE_BLIND,
+            minimum_bid_credits=500,
+            starts_at=timezone.now() - timedelta(hours=1),
+            ends_at=timezone.now() + timedelta(hours=1),
+        )
+        before = self.buyer.bidwallet.credits
+        with self.assertRaises(ValidationError):
+            place_founder_blind_bid(
+                listing=listing,
+                bidder=self.buyer,
+                amount_credits=500,
+            )
+        self.buyer.bidwallet.refresh_from_db()
+        self.assertEqual(self.buyer.bidwallet.credits, before)
+        self.assertFalse(FounderBid.objects.filter(listing=listing).exists())
+        self.assertFalse(FounderCreditHold.objects.filter(bid__listing=listing).exists())
+
+
+    def test_btc_new_vending_reservation_or_cart_item_rejected(self):
+        before = self.buyer.bidwallet.credits
+        for handle in ("btc", "@BTC"):
+            for service in (add_founder_cart_item, create_founder_vending_reservation):
+                with self.subTest(handle=handle, service=service.__name__):
+                    with self.assertRaises(FounderCartError):
+                        service(purchaser=self.buyer, wanted_handle=handle,
+                                budget_credits=10000)
+        self.buyer.bidwallet.refresh_from_db()
+        self.assertEqual(self.buyer.bidwallet.credits, before)
+        self.assertFalse(FounderCartItem.objects.filter(wanted_handle="btc").exists())
+
+
+    def test_funded_stale_btc_listing_requires_operator_resolution(self):
+        founder = FounderAccount.objects.create(
+            handle="btc",
+            owner_root=self.platform,
+            status=FounderAccount.STATUS_LISTED,
+        )
+        listing = FounderListing.objects.create(
+            founder_account=founder,
+            seller_root=self.platform,
+            listing_source=FounderListing.SOURCE_TIENDA,
+            tienda_lane=FounderListing.TIENDA_BLIND,
+            sale_type=FounderListing.SALE_BLIND,
+            minimum_bid_credits=500,
+            starts_at=timezone.now() - timedelta(hours=2),
+            ends_at=timezone.now() - timedelta(hours=1),
+        )
+        bid = FounderBid.objects.create(
+            listing=listing,
+            bidder_root=self.buyer,
+            amount_credits=500,
+            status=FounderBid.STATUS_ACTIVE,
+        )
+        wallet = self.buyer.bidwallet
+        wallet.credits -= 500
+        wallet.save(update_fields=["credits"])
+        hold = FounderCreditHold.objects.create(
+            bid=bid,
+            wallet=wallet,
+            amount_credits=500,
+            status=FounderCreditHold.STATUS_HELD,
+        )
+        before = wallet.credits
+        with self.assertRaises(ValidationError):
+            close_founder_blind_listing(listing=listing)
+        founder.refresh_from_db()
+        listing.refresh_from_db()
+        bid.refresh_from_db()
+        hold.refresh_from_db()
+        wallet.refresh_from_db()
+        self.assertEqual(founder.owner_root, self.platform)
+        self.assertEqual(listing.status, FounderListing.STATUS_ACTIVE)
+        self.assertEqual(bid.status, FounderBid.STATUS_ACTIVE)
+        self.assertEqual(hold.status, FounderCreditHold.STATUS_HELD)
+        self.assertEqual(wallet.credits, before)
+
+
+
+    def test_btc_never_eligible_for_automatic_replenishment(self):
+        from auctions.founder_blind_replenishment import _eligible_asset
+
+        founder = FounderAccount.objects.create(
+            handle="btc",
+            owner_root=self.platform,
+            status=FounderAccount.STATUS_AVAILABLE,
+        )
+
+        for status in (
+            FounderAccount.STATUS_AVAILABLE,
+            FounderAccount.STATUS_TREASURY,
+            FounderAccount.STATUS_RESERVED,
+        ):
+            with self.subTest(status=status):
+                founder.status = status
+                founder.save(update_fields=["status"])
+
+                self.assertFalse(
+                    _eligible_asset(
+                        founder,
+                        self.platform.pk,
+                        timezone.now(),
+                    )
+                )
+
+        self.assertFalse(
+            FounderListing.objects.filter(
+                founder_account=founder
+            ).exists()
+        )
 
