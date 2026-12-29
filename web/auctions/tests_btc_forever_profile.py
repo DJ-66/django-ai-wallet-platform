@@ -34,6 +34,58 @@ class BTCForeverProfileTests(TestCase):
         self.url = reverse("btc_forever")
         self.preview = reverse("btc_forever_preview")
 
+
+    def test_final_btc_forever_branding(self):
+        response = self.client.get(self.url + "?lang=en")
+        self.assertEqual(response.status_code, 200)
+
+        for phrase in (
+            "Bitcoin Million Block Countdown!",
+            "The world forgets. Bitcoin remembers.",
+            "Nice guys rarely make history.",
+            "Burn your message into Bitcoin.",
+        ):
+            self.assertContains(response, phrase)
+
+        self.assertContains(response, "Checkout coming soon")
+
+
+    def test_localized_message_inspiration(self):
+        for lang in ("en", "es", "pt"):
+            with self.subTest(language=lang):
+                response = self.client.get(
+                    self.url + "?lang=" + lang
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(
+                    response,
+                    'id="btc-message-presets"',
+                )
+                self.assertContains(
+                    response,
+                    'id="btc-message-inspiration-script"',
+                )
+                presets = response.context["btc_copy"]["message_presets"]
+                self.assertEqual(len(presets), 10)
+                self.assertEqual(len(set(presets)), 10)
+                for preset in presets:
+                    self.assertTrue(
+                        1 <= len(preset.encode("utf-8")) <= 75
+                    )
+
+    def test_edited_inspiration_remains_preview_only(self):
+        before = self.financial_counts()
+        edited = "My own words. My own piece of history."
+
+        response = self.client.post(
+            self.preview + "?lang=en",
+            {"message": edited, "consent": "yes"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["btc_message"], edited)
+        self.assertEqual(self.financial_counts(), before)
+
     def financial_counts(self):
         return (
             BTCForeverOrder.objects.count(),
@@ -62,9 +114,12 @@ class BTCForeverProfileTests(TestCase):
         self.assertContains(response, 'id="btc-bitfeed-panel"')
         self.assertContains(response, 'id="btc-message"')
         self.assertContains(response, "Checkout coming soon")
-        self.assertContains(response, "120,939")
-        self.assertContains(response, "~840")
-        self.assertContains(response, "Illustrative data")
+        self.assertContains(response, 'id="btc-bitfeed-frame"')
+        self.assertContains(response, 'src="https://bitfeed.fanz.to/"')
+        self.assertContains(response, "Waiting for live block data")
+        self.assertNotContains(response, "120,939")
+        self.assertNotContains(response, "879,061")
+        self.assertNotContains(response, "Illustrative data")
         self.assertContains(response, "btc-pay-btc")
         self.assertContains(response, "btc-pay-doge")
         self.assertContains(response, "btc-pay-sui")
@@ -174,11 +229,11 @@ class BTCForeverProfileTests(TestCase):
         self.assertEqual(ordinary.status_code, 200)
         self.assertNotContains(ordinary, 'id="btc-bitfeed-panel"')
 
-    def test_countdown_is_explicitly_nonlive_in_all_languages(self):
+    def test_countdown_waits_for_real_data_in_all_languages(self):
         messages = {
-            "en": "Illustrative data",
-            "es": "Datos ilustrativos",
-            "pt": "Dados ilustrativos",
+            "en": "Waiting for live block data",
+            "es": "Esperando datos de bloques en vivo",
+            "pt": "Aguardando dados de blocos ao vivo",
         }
 
         for code, marker in messages.items():
@@ -189,9 +244,11 @@ class BTCForeverProfileTests(TestCase):
 
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, marker)
-                self.assertEqual(
-                    response.context["btc_demo_days"],
-                    840,
+                self.assertContains(
+                    response, 'id="btc-live-height">—</strong>'
+                )
+                self.assertNotIn(
+                    "btc_demo_height", response.context
                 )
 
     def test_unrelated_profile_remains_unchanged(self):

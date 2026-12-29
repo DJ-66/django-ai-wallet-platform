@@ -131,185 +131,194 @@
     }
     .btc-table td:first-child { min-width: 180px; }
 
-.btc-countdown-panel {
-    text-align: center;
+
+.btc-bitfeed-panel {
+    overflow: hidden;
+    background: #112428;
+    border: 1px solid #343e4c;
+    border-radius: 12px;
 }
-.btc-demo-label {
-    display: inline-block;
-    padding: 5px 12px;
-    border: 1px solid #946d37;
-    color: #ffd095;
-    border-radius: 18px;
+.btc-bitfeed-iframe {
+    display: block;
+    border: 0;
+    width: 100%;
+    height: 340px;
+    height: clamp(280px, 36svh, 360px);
+    background: #112428;
+}
+.btc-bitfeed-footer {
+    padding: 7px 12px;
+    text-align: right;
     font-size: .8rem;
 }
-.btc-countdown-target {
-    font-size: clamp(2rem, 7vw, 3.5rem);
-    font-weight: 800;
-    margin: 16px 0;
-    color: #f7931a;
-    letter-spacing: .04em;
+.btc-countdown-panel {
+    margin: 10px 0;
+    padding: 12px;
+    text-align: center;
 }
-.btc-countdown-label {
-    color: #b9c2cc;
+.btc-countdown-panel h2 {
+    font-size: 1rem;
+    margin: 0 0 8px;
+}
+.btc-countdown-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
     font-size: .85rem;
-    text-transform: uppercase;
 }
-.btc-countdown-remaining {
-    font-size: clamp(2rem, 6vw, 3rem);
-    font-weight: 800;
-    margin: 6px 0 18px;
+.btc-countdown-stats strong {
+    font-size: 1rem;
+    color: #f7931a;
     font-variant-numeric: tabular-nums;
 }
 .btc-progress-track {
-    height: 9px;
+    height: 6px;
     overflow: hidden;
-    border-radius: 20px;
+    border-radius: 8px;
     background: #343e4c;
+    margin: 9px 0;
 }
 .btc-progress-value {
-    width: 87.9061%;
+    width: 0;
     height: 100%;
     background: linear-gradient(90deg, #db7510, #ffc56d);
 }
-.btc-network-metrics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin: 18px 0;
-}
-.btc-network-metrics > div {
-    background: #11151c;
-    border: 1px solid #343e4c;
-    border-radius: 10px;
-    padding: 12px 8px;
-}
-.btc-network-metrics span {
-    display: block;
-    font-size: .8rem;
+.btc-live-status {
+    font-size: .76rem;
     color: #b9c2cc;
+    margin: 6px 0 0;
 }
-.btc-network-metrics strong {
+.btc-live-status[data-live="true"] {
+    color: #8edbc7;
+}
+.btc-banner {
+    padding: 10px 6px;
+}
+.btc-banner h1 {
+    margin: 6px 0;
+}
+.btc-banner p {
+    margin: 6px 0;
+}
+@media (max-width: 600px) {
+    .btc-bitfeed-iframe { height: 280px; }
+    .btc-countdown-panel { padding: 9px; }
+}
+
+#btc-inspiration-picker {
+    margin-bottom: 0.75rem;
+}
+
+#btc-message-presets {
     display: block;
-    color: #f7931a;
-    font-size: 1.2rem;
-    margin-top: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    margin: 6px 0;
+    border: 1px solid #394450;
+    border-radius: 8px;
+    background: #141a23;
+    color: #f4f4f4;
+    font: inherit;
 }
-.btc-bitfeed-panel {
-    margin-top: 0;
-    text-align: center;
-    padding: 12px;
-    border: 1px solid #343e4c;
-    border-radius: 12px;
-    background: #101319;
-}
-.btc-bitfeed-panel h3 {
-    color: #f7931a;
-    margin: 8px 0 16px;
-}
-.btc-block-mosaic {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 7px;
-}
-.btc-demo-block {
-    background: #211c15;
-    padding: 5px;
-    border: 1px solid #59442b;
-    border-radius: 6px;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px;
-}
-.btc-demo-tile {
-    aspect-ratio: 1;
-    border-radius: 2px;
-}
-.btc-tile-1 { background: #f7931a; }
-.btc-tile-2 { background: #a85d28; }
-.btc-tile-3 { background: #ffbd69; }
-.btc-tile-4 { background: #735330; }
-.btc-bitfeed-panel p {
-    color: #b9c2cc;
-    font-size: .85rem;
+
+#btc-preset-hint {
+    color: #b6bdc6;
+    font-size: 0.8rem;
+    margin: 4px 0 8px;
 }
 
 </style>
 
 <section class="btc-forever" id="btc-forever-product">
     <div id="btc-bitfeed-panel" class="btc-bitfeed-panel">
-
-        <h3>₿ Bitcoin Network</h3>
-
-        <div class="btc-demo-label">
-            {{ btc_copy.demo_data }}
+        <iframe
+            id="btc-bitfeed-frame"
+            class="btc-bitfeed-iframe"
+            src="https://bitfeed.fanz.to/"
+            title="{{ btc_copy.network_heading }}"
+            loading="eager"
+            sandbox="allow-scripts allow-same-origin"
+            referrerpolicy="strict-origin-when-cross-origin">
+        </iframe>
+        <div class="btc-bitfeed-footer">
+            <a href="https://bitfeed.fanz.to/"
+               target="_blank"
+               rel="noopener noreferrer">
+                {{ btc_copy.open_fullscreen }} ↗
+            </a>
         </div>
-
-
-        <div class="btc-block-mosaic" aria-hidden="true">
-
-            {% for block in btc_demo_blocks %}
-                <div class="btc-demo-block">
-
-                    {% for tile in btc_demo_tiles %}
-                        <span class="btc-demo-tile
-                            btc-tile-{{ tile }}"></span>
-                    {% endfor %}
-
-                </div>
-            {% endfor %}
-
-        </div>
-
-        <p>{{ btc_copy.live_pending }}</p>
-
     </div>
 
-    <section class="btc-panel btc-countdown-panel">
+    <section class="btc-panel btc-countdown-panel"
+             id="btc-live-countdown"
+             data-locale="{{ btc_copy.number_locale }}"
+             data-waiting="{{ btc_copy.live_waiting }}"
+             data-unavailable="{{ btc_copy.live_unavailable }}"
+             data-connected="{{ btc_copy.live_connected }}">
         <h2 class="btc-accent">{{ btc_copy.countdown }}</h2>
 
-        <p class="btc-countdown-target">1,000,000</p>
+        <div class="btc-countdown-stats">
+            <span>{{ btc_copy.current_block }}:
+                <strong id="btc-live-height">—</strong>
+            </span>
+            <span>{{ btc_copy.blocks_left }}:
+                <strong id="btc-live-remaining">—</strong>
+            </span>
+            <span>{{ btc_copy.estimated_days }}:
+                <strong id="btc-live-days">—</strong>
+            </span>
+        </div>
 
-        <p class="btc-countdown-label">
-            {{ btc_copy.blocks_left }}
-        </p>
-
-        <p class="btc-countdown-remaining">
-            {{ btc_demo_remaining }}
-        </p>
-
-        <div class="btc-progress-track"
+        <div id="btc-live-progress"
+             class="btc-progress-track"
              role="progressbar"
              aria-label="{{ btc_copy.countdown }}"
              aria-valuemin="0"
-             aria-valuemax="100"
-             aria-valuenow="{{ btc_demo_progress }}">
-            <div class="btc-progress-value"></div>
+             aria-valuemax="100">
+            <div id="btc-live-progress-value"
+                 class="btc-progress-value"></div>
         </div>
 
-        <div class="btc-network-metrics">
-
-            <div>
-                <span>{{ btc_copy.current_block }}</span>
-                <strong>{{ btc_demo_height }}</strong>
-            </div>
-
-            <div>
-                <span>{{ btc_copy.estimated_days }}</span>
-                <strong>~{{ btc_demo_days }}</strong>
-            </div>
-
-        </div>
+        <p id="btc-live-status"
+           class="btc-live-status"
+           data-live="false"
+           aria-live="polite">{{ btc_copy.live_waiting }}</p>
     </section>
 
     <header class="btc-banner">
         <h1>₿ BTC Forever</h1>
-        <p>{{ btc_copy.description }}</p>
+        <p>
+            <strong>{{ btc_copy.description }}</strong><br>
+            {{ btc_copy.history_line }}<br>
+            {{ btc_copy.burn_cta }}
+        </p>
     </header>
 
     <section class="btc-panel">
         <form method="post"
               action="{% url 'btc_forever_preview' %}?lang={{ btc_lang }}">
             {% csrf_token %}
+
+            <div id="btc-inspiration-picker" hidden>
+                <label for="btc-message-presets">
+                    {{ btc_copy.preset_label }}
+                </label>
+
+                <select id="btc-message-presets"
+                        aria-describedby="btc-preset-hint"
+                        data-confirm-replace="{{ btc_copy.preset_confirm }}">
+                    <option value="">{{ btc_copy.preset_placeholder }}</option>
+                    {% for preset in btc_copy.message_presets %}
+                    <option value="{{ preset }}">{{ preset }}</option>
+                    {% endfor %}
+                </select>
+
+                <p id="btc-preset-hint">{{ btc_copy.preset_hint }}</p>
+            </div>
 
             <label for="btc-message">{{ btc_copy.message }}</label>
 
@@ -468,5 +477,142 @@
     input.addEventListener("input", update);
     consent.addEventListener("change", update);
     update();
+})();
+</script>
+
+<script id="btc-live-countdown-script">
+(function () {
+    'use strict';
+
+    const frame = document.getElementById('btc-bitfeed-frame');
+    const root = document.getElementById('btc-live-countdown');
+
+    if (!frame || !root) return;
+
+    const height = document.getElementById('btc-live-height');
+    const remaining = document.getElementById('btc-live-remaining');
+    const days = document.getElementById('btc-live-days');
+    const progress = document.getElementById('btc-live-progress');
+    const bar = document.getElementById('btc-live-progress-value');
+    const status = document.getElementById('btc-live-status');
+
+    const TARGET = 1000000;
+    const ORIGIN = 'https://bitfeed.fanz.to';
+    const STALE_MS = 45000;
+    const formatter = new Intl.NumberFormat(root.dataset.locale);
+
+    let lastUpdate = null;
+
+    function setStatus(message, live) {
+        if (status.textContent !== message) {
+            status.textContent = message;
+        }
+        status.dataset.live = String(live);
+    }
+
+    function clear(message) {
+        lastUpdate = null;
+        height.textContent = '—';
+        remaining.textContent = '—';
+        days.textContent = '—';
+        bar.style.width = '0%';
+        progress.removeAttribute('aria-valuenow');
+        setStatus(message, false);
+    }
+
+    function show(blockHeight) {
+        const left = Math.max(0, TARGET - blockHeight);
+        const percent = Math.min(100, blockHeight / TARGET * 100);
+
+        height.textContent = formatter.format(blockHeight);
+        remaining.textContent = formatter.format(left);
+        days.textContent = '~' + formatter.format(
+            Math.ceil(left / 144)
+        );
+
+        bar.style.width = percent + '%';
+
+        progress.setAttribute(
+            'aria-valuenow',
+            percent.toFixed(4)
+        );
+
+        lastUpdate = performance.now();
+        setStatus(root.dataset.connected, true);
+    }
+
+    window.addEventListener('message', function (event) {
+        if (event.origin !== ORIGIN) return;
+        if (event.source !== frame.contentWindow) return;
+
+        const data = event.data;
+
+        if (!data || typeof data !== 'object') return;
+        if (data.type !== 'fanz.bitfeed.tip.v1') return;
+
+        if (data.connected !== true ||
+            !Number.isSafeInteger(data.height) ||
+            data.height <= 0) {
+            clear(root.dataset.unavailable);
+            return;
+        }
+
+        show(data.height);
+    });
+
+    window.setInterval(function () {
+        if (lastUpdate !== null &&
+            performance.now() - lastUpdate >= STALE_MS) {
+            clear(root.dataset.unavailable);
+        }
+    }, 5000);
+
+    clear(root.dataset.waiting);
+})();
+</script>
+
+
+<script id="btc-message-inspiration-script">
+(function () {
+    "use strict";
+
+    var picker = document.getElementById("btc-inspiration-picker");
+    var select = document.getElementById("btc-message-presets");
+    var input = document.getElementById("btc-message");
+
+    if (!picker || !select || !input) {
+        return;
+    }
+
+    select.addEventListener("change", function () {
+        var value = select.value;
+
+        select.value = "";
+
+        if (!value || new TextEncoder().encode(value).length > 75) {
+            return;
+        }
+
+        if (input.value.trim() &&
+            input.value !== value &&
+            !window.confirm(select.getAttribute("data-confirm-replace"))) {
+            return;
+        }
+
+        input.value = value;
+
+        input.dispatchEvent(
+            new Event("input", { bubbles: true })
+        );
+
+        input.focus();
+
+        input.setSelectionRange(
+            input.value.length,
+            input.value.length
+        );
+    });
+
+    picker.hidden = false;
 })();
 </script>
