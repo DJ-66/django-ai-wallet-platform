@@ -41,9 +41,9 @@ class BTCForeverProfileTests(TestCase):
 
         for phrase in (
             "Bitcoin Million Block Countdown!",
-            "The world forgets. Bitcoin remembers.",
-            "Nice guys rarely make history.",
-            "Burn your message into Bitcoin.",
+            "The World Forgets. Bitcoin Remembers.",
+            "Nice Guys Rarely Make History.",
+            "Burn Your Message Into Bitcoin.",
         ):
             self.assertContains(response, phrase)
 
@@ -266,3 +266,202 @@ class BTCForeverProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'id="btc-bitfeed-panel"')
         self.assertNotContains(response, 'id="btc-message"')
+
+    def test_ui_v2_official_profile_is_compact(self):
+        viewer = get_user_model().objects.create_user(
+            username="btc_ui_viewer",
+        )
+        self.client.force_login(viewer)
+
+        response = self.client.get(self.url + "?lang=en")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(
+            response, 'class="profile-stats"'
+        )
+        self.assertNotContains(
+            response, 'class="profile-compact-actions"'
+        )
+        self.assertContains(
+            response, 'class="profile-public-card"'
+        )
+        self.assertContains(
+            response, 'id="btc-bitfeed-frame"'
+        )
+
+    def test_ui_v2_ordinary_profile_keeps_social_header(self):
+        viewer = get_user_model().objects.create_user(
+            username="ordinary_ui_viewer",
+        )
+        other = get_user_model().objects.create_user(
+            username="ordinary_ui_creator",
+        )
+
+        self.client.force_login(viewer)
+
+        response = self.client.get(
+            reverse(
+                "public_profile_root",
+                kwargs={"username": other.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response, 'class="profile-stats"'
+        )
+        self.assertContains(
+            response, 'class="profile-compact-actions"'
+        )
+        self.assertNotContains(
+            response, 'id="btc-bitfeed-frame"'
+        )
+
+    @override_settings(BTC_FOREVER_ENABLED=False)
+    def test_ui_v2_disabled_storefront_keeps_social_header(self):
+        response = self.client.get("/btc/?lang=en")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response, 'class="profile-stats"'
+        )
+        self.assertNotContains(
+            response, 'id="btc-bitfeed-frame"'
+        )
+
+    def test_ui_v2_localized_wall_headings(self):
+        choices = {
+            "en": ("Message", "Block", "# of Tx"),
+            "es": ("Mensaje", "Bloque", "# de Tx"),
+            "pt": ("Mensagem", "Bloco", "# de Tx"),
+        }
+
+        for lang, headings in choices.items():
+            with self.subTest(language=lang):
+                response = self.client.get(
+                    self.url + "?lang=" + lang
+                )
+                self.assertEqual(response.status_code, 200)
+
+                for heading in (*headings, "TxID"):
+                    self.assertContains(
+                        response,
+                        '<th scope="col">' + heading + '</th>',
+                    )
+
+                self.assertContains(
+                    response,
+                    '<td colspan="4" class="btc-table-empty">',
+                )
+                self.assertNotContains(
+                    response, "min-width: 180px"
+                )
+
+    def test_ui_v2_checkout_buttons_stay_disabled(self):
+        from html.parser import HTMLParser
+
+        class PaymentButtons(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.buttons = []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+
+                if tag == "button":
+                    if any(
+                        cls.startswith("btc-pay-")
+                        for cls in attrs.get("class", "").split()
+                    ):
+                        self.buttons.append(attrs)
+
+        before = self.financial_counts()
+        response = self.client.get(self.url + "?lang=en")
+
+        parser = PaymentButtons()
+        parser.feed(response.content.decode(response.charset))
+
+        self.assertEqual(len(parser.buttons), 3)
+
+        for button in parser.buttons:
+            self.assertIn("disabled", button)
+            self.assertEqual(button["type"], "button")
+
+        self.assertContains(response, "$7 USD")
+        self.assertEqual(self.financial_counts(), before)
+
+    def test_ui_v2_initial_preview_has_return_anchor(self):
+        response = self.client.get(self.url + "?lang=en")
+
+        self.assertContains(
+            response,
+            'action="' + self.preview +
+            '?lang=en#btc-preview-button"',
+        )
+
+        self.assertNotContains(
+            response, 'id="btc-preview-scroll-script"'
+        )
+        self.assertNotContains(
+            response, 'id="btc-preview-result"'
+        )
+
+    def test_ui_v2_successful_preview_returns_to_button(self):
+        before = self.financial_counts()
+
+        response = self.client.post(
+            self.preview + "?lang=en",
+            {
+                "message": "The world forgets. Bitcoin remembers.",
+                "consent": "yes",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["btc_preview"])
+        self.assertTrue(response.context["btc_consent"])
+
+        self.assertContains(
+            response, 'id="btc-preview-scroll-script"'
+        )
+        self.assertContains(
+            response, 'id="btc-preview-result"'
+        )
+
+        body = response.content.decode(response.charset)
+
+        self.assertLess(
+            body.index('id="btc-preview-button"'),
+            body.index('id="btc-preview-result"'),
+        )
+
+        self.assertLess(
+            body.index('id="btc-preview-result"'),
+            body.index('class="btc-price"'),
+        )
+
+        self.assertEqual(self.financial_counts(), before)
+
+    def test_ui_v2_invalid_preview_returns_to_button(self):
+        before = self.financial_counts()
+
+        response = self.client.post(
+            self.preview + "?lang=en",
+            {"message": "é" * 38, "consent": "yes"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(response.context["btc_error"])
+
+        self.assertContains(
+            response,
+            'id="btc-preview-scroll-script"',
+            status_code=400,
+        )
+        self.assertContains(
+            response,
+            'id="btc-preview-result"',
+            status_code=400,
+        )
+
+        self.assertEqual(self.financial_counts(), before)

@@ -64,14 +64,50 @@
 }
 .btc-table {
     width: 100%;
+    max-width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
 }
 .btc-table th, .btc-table td {
-    padding: 10px;
+    min-width: 0;
+    padding: 10px 7px;
     border-bottom: 1px solid #343e4c;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    vertical-align: top;
 }
-.btc-table-scroll { overflow-x: auto; }
+.btc-table th:nth-child(1) { width: 40%; }
+.btc-table th:nth-child(2) { width: 20%; }
+.btc-table th:nth-child(3) { width: 18%; }
+.btc-table th:nth-child(4) { width: 22%; }
+
+.btc-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.btc-table td a,
+.btc-table td span {
+    overflow-wrap: anywhere;
+}
+
+.btc-table-empty {
+    color: #b7c2cf;
+    text-align: center;
+}
+
+@media (max-width: 600px) {
+    .btc-table {
+        font-size: .78rem;
+    }
+    .btc-table th,
+    .btc-table td {
+        padding: 8px 4px;
+    }
+}
 .btc-forever a { color: #f7931a; }
 @media (max-width: 600px) {
     .btc-forever { padding: 10px; margin: 10px auto; }
@@ -83,44 +119,125 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
-}
-.btc-payment-options .btc-button {
+    width: 100%;
     min-width: 0;
-    padding: 12px 8px;
-    white-space: nowrap;
+}
+
+.btc-payment-options .btc-button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 70px;
+    padding: 10px 5px;
+    border: 1.5px solid var(--btc-pay-accent);
+    border-radius: 10px;
+    color: var(--btc-pay-accent);
+    background:
+        linear-gradient(
+            155deg,
+            var(--btc-pay-tint),
+            #111823 56%,
+            #080b12 100%
+        );
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.22),
+        inset 0 -3px 0 rgba(0,0,0,.48),
+        0 3px 8px rgba(0,0,0,.55),
+        0 0 17px var(--btc-pay-glow);
+    text-shadow:
+        0 0 7px var(--btc-pay-glow),
+        0 0 16px var(--btc-pay-glow);
+    letter-spacing: .075em;
+    font-weight: 800;
+}
+
+.btc-payment-options .btc-button::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--btc-pay-accent),
+        transparent
+    );
+    box-shadow: 0 0 8px var(--btc-pay-accent);
+    pointer-events: none;
+}
+
+.btc-payment-options .btc-pay-symbol {
+    display: block;
+    font-size: 1.55rem;
+    line-height: 1;
+}
+
+.btc-payment-options .btc-pay-btc {
+    --btc-pay-accent: #ffac38;
+    --btc-pay-tint: #633b14;
+    --btc-pay-glow: rgba(247,147,26,.48);
+}
+
+.btc-payment-options .btc-pay-doge {
+    --btc-pay-accent: #f5d76c;
+    --btc-pay-tint: #5b4c1d;
+    --btc-pay-glow: rgba(224,192,68,.43);
+}
+
+.btc-payment-options .btc-pay-sui {
+    --btc-pay-accent: #72ccff;
+    --btc-pay-tint: #164c78;
+    --btc-pay-glow: rgba(77,162,255,.48);
+}
+
+.btc-payment-options .btc-button:disabled {
+    opacity: 1;
+    color: var(--btc-pay-accent);
+    cursor: not-allowed;
 }
 
 @media (max-width: 600px) {
     .btc-payment-options {
-        gap: 8px;
+        gap: 7px;
     }
 
     .btc-payment-options .btc-button {
         margin-top: 0;
-        font-size: 0.95rem;
+        font-size: .8rem;
+        min-height: 64px;
+    }
+
+    .btc-payment-options .btc-pay-symbol {
+        font-size: 1.35rem;
     }
 }
 
-@media (max-width: 340px) {
-    .btc-payment-options {
-        grid-template-columns: minmax(0, 1fr);
+#btc-preview-button {
+    scroll-margin-top: 135px;
+}
+
+#btc-preview-result {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #405b57;
+    border-radius: 10px;
+    background: #111c22;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    #btc-preview-button {
+        scroll-margin-top: 120px;
     }
 }
 
-.btc-payment-options .btc-pay-btc {
-    background: #F7931A;
-}
-.btc-payment-options .btc-pay-doge {
-    background: #C2A633;
-}
-.btc-payment-options .btc-pay-sui {
-    background: #4DA2FF;
-}
-.btc-payment-options .btc-button:disabled {
-    opacity: .65;
-    color: #11151c;
-    cursor: not-allowed;
-}
 .btc-pagination {
         display: flex;
         justify-content: center;
@@ -129,7 +246,6 @@
         gap: 18px;
         margin-top: 18px;
     }
-    .btc-table td:first-child { min-width: 180px; }
 
 
 .btc-bitfeed-panel {
@@ -300,7 +416,7 @@
 
     <section class="btc-panel">
         <form method="post"
-              action="{% url 'btc_forever_preview' %}?lang={{ btc_lang }}">
+              action="{% url 'btc_forever_preview' %}?lang={{ btc_lang }}#btc-preview-button">
             {% csrf_token %}
 
             <div id="btc-inspiration-picker" hidden>
@@ -345,36 +461,45 @@
             <button class="btc-button" id="btc-preview-button"
                     type="submit">{{ btc_copy.preview }}</button>
 
+            {% if btc_error or btc_preview %}
+                <div id="btc-preview-result">
+                    {% if btc_error %}
+                        <p role="alert">{{ btc_copy.invalid }}</p>
+                    {% endif %}
+
+                    {% if btc_preview %}
+                        <p role="status">{{ btc_copy.approved_preview }}</p>
+                        <p class="btc-preview">{{ btc_message }}</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+
             <p class="btc-price">$7 USD</p>
 
             <div class="btc-payment-options">
                 <button class="btc-button btc-pay-btc"
                         type="button" disabled>
-                    ₿ BTC
+                    <span class="btc-pay-symbol" aria-hidden="true">₿</span>
+                    <span>BTC</span>
                 </button>
 
                 <button class="btc-button btc-pay-doge"
                         type="button" disabled>
-                    Ð DOGE
+                    <span class="btc-pay-symbol" aria-hidden="true">Ð</span>
+                    <span>DOGE</span>
                 </button>
 
                 <button class="btc-button btc-pay-sui"
                         type="button" disabled>
-                    💧 SUI
+                    <span class="btc-pay-symbol" aria-hidden="true">💧</span>
+                    <span>SUI</span>
                 </button>
             </div>
 
             <p>{{ btc_copy.payment_pending }}</p>
         </form>
 
-        {% if btc_error %}
-            <p role="alert">{{ btc_copy.invalid }}</p>
-        {% endif %}
 
-        {% if btc_preview %}
-            <p>{{ btc_copy.approved_preview }}</p>
-            <p class="btc-preview">{{ btc_message }}</p>
-        {% endif %}
     </section>
 
     <section class="btc-panel">
@@ -383,10 +508,10 @@
             <table class="btc-table">
                 <thead>
                     <tr>
-                        <th>{{ btc_copy.message }}</th>
-                        <th>{{ btc_copy.block }}</th>
-                        <th>{{ btc_copy.transactions }}</th>
-                        <th>{{ btc_copy.receipt }}</th>
+                        <th scope="col">{{ btc_copy.wall_message }}</th>
+                        <th scope="col">{{ btc_copy.block }}</th>
+                        <th scope="col">{{ btc_copy.wall_transactions }}</th>
+                        <th scope="col">{{ btc_copy.wall_txid }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -419,7 +544,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="4">
+                        <td colspan="4" class="btc-table-empty">
                             {% if btc_wall_enabled %}
                                 {{ btc_copy.empty }}
                             {% else %}
@@ -616,3 +741,35 @@
     picker.hidden = false;
 })();
 </script>
+
+
+{% if btc_error or btc_preview %}
+<script id="btc-preview-scroll-script">
+(function () {
+    "use strict";
+
+    function restorePreviewPosition() {
+        var target = document.getElementById("btc-preview-button");
+
+        if (!target) return;
+
+        window.requestAnimationFrame(function () {
+            target.scrollIntoView({
+                block: "start",
+                behavior: "auto"
+            });
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener(
+            "DOMContentLoaded",
+            restorePreviewPosition,
+            { once: true }
+        );
+    } else {
+        restorePreviewPosition();
+    }
+})();
+</script>
+{% endif %}

@@ -95,7 +95,7 @@
         </span>
         {% endif %}
 
-        {% if not is_credit_storefront %}
+        {% if not is_credit_storefront and not btc_forever_profile %}
         <div class="profile-stats">
             <div class="profile-stat">
                 📝 {{ profile_post_count }}
@@ -166,7 +166,7 @@
                 </div>
             {% endif %}
 
-        {% if request.user.is_authenticated and request.user != profile_user %}
+        {% if not btc_forever_profile and request.user.is_authenticated and request.user != profile_user %}
 <div class="profile-compact-actions">
             {% if show_profile_fan or profile_user.username|lower == "fanz" %}
             <a href="{% url 'toggle_fan' profile_user.username %}"
