@@ -51,8 +51,12 @@
                 <small>{% if language == "es" %}No modifica las recompensas por referidos existentes.{% elif language == "pt" %}Não altera as recompensas por indicações existentes.{% else %}Existing referral rewards are unchanged.{% endif %}</small>
             {% endif %}
 
+            {% if module == "autopost" %}
+                <a class="fab-button" href="{% url 'public_profile_root' username='autoPoster' %}">{% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}</a>
+            {% endif %}
+
             {% if fnr_url %}
-                <a class="fab-button" href="{{ fnr_url }}?lang={{ language|urlencode }}#fnr-program">{% if language == "es" %}Programa FNR{% elif language == "pt" %}Programa FNR{% else %}FNR Program{% endif %}</a>
+                <a class="{% if module == 'autopost' %}fab-secondary{% else %}fab-button{% endif %}" href="{{ fnr_url }}?lang={{ language|urlencode }}#fnr-program">{% if language == "es" %}Programa FNR{% elif language == "pt" %}Programa FNR{% else %}FNR Program{% endif %}</a>
             {% endif %}
 
             {% if module == "coin" %}

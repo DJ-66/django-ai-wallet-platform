@@ -6,7 +6,7 @@ from auctions.templatetags.fanz_service_pages import fanz_service_page
 
 
 class AIServiceMarketingTests(SimpleTestCase):
-    accounts = ("Localization", "AutoPost", "allTags", "Business", "Addons", "Premium", "DieHard")
+    accounts = ("Localization", "autoPoster", "allTags", "Business", "Addons", "Premium", "DieHard")
 
     def test_official_services_have_three_languages(self):
         for account in self.accounts:
@@ -26,8 +26,8 @@ class AIServiceMarketingTests(SimpleTestCase):
         self.assertIsNone(fanz_service_page("another-account", "en", True))
 
     def test_case_and_language_fallback(self):
-        self.assertEqual(fanz_service_page("AUTOpOst", "fr", True),
-                         fanz_service_page("AutoPost", "en", True))
+        self.assertEqual(fanz_service_page("AUTOPOSTER", "fr", True),
+                         fanz_service_page("autoPoster", "en", True))
 
     def render_marketing(self, account, language="en"):
         return Template(
@@ -38,7 +38,7 @@ class AIServiceMarketingTests(SimpleTestCase):
         }))
 
     def test_autopost_has_no_activation_or_purchase_action(self):
-        html = self.render_marketing("AutoPost")
+        html = self.render_marketing("autoPoster")
         self.assertIn("5 CR per post — Standard", html)
         self.assertIn("3 CR per post — Founder accounts", html)
         self.assertNotIn("150 Credits / 30 days", html)
@@ -64,7 +64,7 @@ class AIServiceMarketingTests(SimpleTestCase):
     def test_autoposter_workflow_and_prices_localized(self):
         for language in ("en", "es", "pt"):
             with self.subTest(language=language):
-                html = self.render_marketing("AutoPost", language)
+                html = self.render_marketing("autoPoster", language)
                 for marker in ("5 CR", "3 CR", "Founder", "CTA", "hashtags"):
                     self.assertIn(marker, html)
                 self.assertNotIn('class="fanz-service-button"', html)
@@ -149,7 +149,7 @@ class PublicAutoPosterMarketingTests(SimpleTestCase):
                 '{% include "auctions/includes/_ai_service_marketing.html" %}'
             ).render(Context({
                 "ai_service": fanz_service_page(
-                    "AutoPost", language, True
+                    "autoPoster", language, True
                 ),
                 "language": language,
                 "request": SimpleNamespace(
@@ -227,3 +227,71 @@ class PublicAutoPosterMarketingTests(SimpleTestCase):
                 html = self.render_page(language, True, True)
                 self.assertIn(retained, html)
                 self.assertNotIn(removed, html)
+
+
+class AutoPosterMarketingConsolidationTests(SimpleTestCase):
+
+    def test_canonical_marketing_profile(self):
+        for language in ("en", "es", "pt"):
+            with self.subTest(language=language):
+                service = fanz_service_page(
+                    "autoPoster", language, True
+                )
+                self.assertIsNotNone(service)
+                self.assertEqual(service["accent"], "autopost")
+
+                self.assertEqual(
+                    service,
+                    fanz_service_page(
+                        "AUTOPOSTER", language, True
+                    ),
+                )
+
+    def test_old_marketing_namespace_released(self):
+        for language in ("en", "es", "pt"):
+            self.assertIsNone(
+                fanz_service_page("AutoPost", language, True)
+            )
+
+    def test_regular_account_does_not_get_marketing(self):
+        self.assertIsNone(
+            fanz_service_page("autoPoster", "en", False)
+        )
+
+    def test_both_ai_menu_links_use_canonical_profile(self):
+        url = reverse(
+            "public_profile_root",
+            kwargs={"username": "autoPoster"},
+        )
+        old_url = reverse(
+            "public_profile_root",
+            kwargs={"username": "AutoPost"},
+        )
+
+        for language in ("en", "es", "pt"):
+            with self.subTest(language=language):
+                html = Template(
+                    '{% include "auctions/includes/_ai_business_dashboard.html" %}'
+                ).render(Context({
+                    "language": language,
+                    "fnr_modules": ["coin", "autopost", "addons", "hosts"],
+                    "fnr_url": "/FNR/",
+                }))
+
+                self.assertEqual(
+                    html.count(f'href="{url}"'), 2
+                )
+
+                self.assertNotIn(
+                    f'href="{old_url}"', html
+                )
+
+                self.assertEqual(
+                    html.count("#fnr-program"), 4
+                )
+
+    def test_active_application_url_unchanged(self):
+        self.assertEqual(
+            reverse("autopost_subscription"),
+            "/auctions/ai/autopost/",
+        )

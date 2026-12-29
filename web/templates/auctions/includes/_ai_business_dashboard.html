@@ -46,7 +46,7 @@
 <article class="fab-card">
             <div class="fab-icon">🤖</div>
             <h3>AutoPost Pro</h3>
-            {% fanz_service_page "AutoPost" language True as autopost_service %}
+            {% fanz_service_page "autoPoster" language True as autopost_service %}
 
             {% if language == "es" %}
                 <p>Sube tus imágenes y deja que AutoPoster cree los títulos, el contenido, adjunte los CTA preconfigurados, genere hashtags y publique automáticamente.</p>
@@ -65,7 +65,7 @@
                 {% if autopost_service.status == "soon" %}<span class="fab-status">Activation Coming Soon</span>{% endif %}
             {% endif %}
 
-                    <a class="fab-button" href="{% url 'public_profile_root' username='AutoPost' %}">
+                    <a class="fab-button" href="{% url 'public_profile_root' username='autoPoster' %}">
                 {% if language == "es" %}Más Información{% elif language == "pt" %}Saiba Mais{% else %}Learn More{% endif %}
             </a>
         </article>

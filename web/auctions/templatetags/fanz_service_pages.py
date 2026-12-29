@@ -46,7 +46,7 @@ SERVICES = json.loads('''{
       "Crie sua conta gratuita no FANZ e comece a se comunicar com sua comunidade."
     ]
   },
-  "autopost": {
+  "autoposter": {
     "icon": "🤖",
     "accent": "autopost",
     "status": "soon",
