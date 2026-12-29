@@ -236,3 +236,168 @@ class ProfileVisibilityV1Tests(TestCase):
             )
 
             self.assertEqual(cursor.fetchone(), (False,))
+
+    def test_owner_can_make_existing_free_post_public(self):
+        self.client.force_login(self.owner)
+
+        profile_url = reverse(
+            "public_profile_root",
+            kwargs={"username": self.owner.username},
+        )
+
+        self.assertContains(
+            self.client.get(profile_url),
+            "Make Public",
+        )
+
+        for post in (self.profile, self.private):
+            original_pin = post.is_pinned
+
+            response = self.client.post(
+                reverse(
+                    "set_profile_post_visibility",
+                    args=[post.pk],
+                ),
+                {"visibility": "public"},
+            )
+
+            self.assertEqual(response.status_code, 302)
+
+            post.refresh_from_db()
+
+            self.assertTrue(post.is_public)
+            self.assertFalse(post.profile_only)
+            self.assertFalse(post.is_paid)
+            self.assertEqual(post.is_pinned, original_pin)
+
+        self.client.force_login(self.visitor)
+
+        response = self.client.get(reverse("feed_home"))
+
+        self.assertContains(response, "Profile-only post")
+        self.assertContains(response, "Historical private post")
+
+    def test_make_public_preserves_authorization_guards(self):
+        self.client.force_login(self.visitor)
+
+        url = reverse(
+            "set_profile_post_visibility",
+            args=[self.profile.pk],
+        )
+
+        self.assertEqual(
+            self.client.post(
+                url, {"visibility": "public"},
+            ).status_code,
+            404,
+        )
+
+        self.client.force_login(self.owner)
+
+        self.assertEqual(
+            self.client.get(url).status_code,
+            405,
+        )
+
+        paid = FeedPost.objects.create(
+            user=self.owner,
+            content="Locked content",
+            is_public=False,
+            is_paid=True,
+            unlock_price=25,
+        )
+
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    "set_profile_post_visibility",
+                    args=[paid.pk],
+                ),
+                {"visibility": "public"},
+            ).status_code,
+            404,
+        )
+
+        paid.refresh_from_db()
+
+        self.assertFalse(paid.is_public)
+        self.assertTrue(paid.is_paid)
+        self.assertEqual(paid.unlock_price, 25)
+
+        self.profile.refresh_from_db()
+        self.assertFalse(self.profile.is_public)
+        self.assertTrue(self.profile.profile_only)
+
+    def test_composer_options_in_expected_order(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse("feed_home"))
+        self.assertEqual(response.status_code, 200)
+
+        html = response.content.decode()
+
+        public = 'class="feed-access-option feed-public-option"'
+        paid = 'class="feed-access-option feed-premium-option"'
+        super_fanz = 'class="feed-super-fanz-row"'
+
+        for marker in (public, paid, super_fanz):
+            self.assertContains(response, marker, count=1)
+
+        self.assertLess(
+            html.index(public),
+            html.index(paid),
+        )
+
+        self.assertLess(
+            html.index(paid),
+            html.index(super_fanz),
+        )
+
+    def test_image_before_caption_on_community_and_profile(self):
+        for post, name in (
+            (self.public, "regular"),
+            (self.profile, "featured"),
+        ):
+            post.title = f"UX {name} title"
+            post.content = f"UX {name} caption"
+            post.image = f"feed/ux-{name}-photo.jpg"
+            post.save(update_fields=[
+                "title", "content", "image",
+            ])
+
+        def assert_order(html, name):
+            title = html.index(f"UX {name} title")
+            media = html.index(
+                f"ux-{name}-photo.jpg", title,
+            )
+            caption = html.index(
+                f"UX {name} caption", title,
+            )
+
+            self.assertLess(title, media)
+            self.assertLess(media, caption)
+
+        self.client.force_login(self.visitor)
+
+        community = self.client.get(reverse("feed_home"))
+
+        self.assertEqual(community.status_code, 200)
+
+        assert_order(
+            community.content.decode(),
+            "regular",
+        )
+
+        profile = self.client.get(
+            reverse(
+                "public_profile_root",
+                kwargs={"username": self.owner.username},
+            )
+        )
+
+        self.assertEqual(profile.status_code, 200)
+
+        html = profile.content.decode()
+
+        assert_order(html, "regular")
+        assert_order(html, "featured")

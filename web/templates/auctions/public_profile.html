@@ -1632,11 +1632,11 @@
 <div class="feed-content">
 
 {% post_youtube_media post %}
-{{ post|youtube_post_caption }}
-
 {% if not post.is_paid or request.user == post.user or post.id in unlocked_post_ids %}
     {% include "auctions/includes/_post_media.html" with post=post %}
 {% endif %}
+
+{{ post|youtube_post_caption }}
 
 
 {% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
@@ -1720,6 +1720,26 @@
         <h3 class="feed-post-title">{{ post.display_title }}</h3>
     {% endif %}
 
+
+
+    {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
+{% include "auctions/includes/_premium_storefront_preview.html" with post=post %}
+{% endif %}
+
+<div class="feed-content">
+        {% post_youtube_media post %}
+{% if not post.is_paid or request.user == post.user or post.id in unlocked_post_ids %}
+    {% include "auctions/includes/_post_media.html" with post=post %}
+{% endif %}
+
+{{ post|youtube_post_caption }}
+
+
+{% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
+
+{% include "auctions/includes/_post_hashtags.html" with post=post %}
+    </div>
+
     {% if request.user == post.user %}
         <div class="post-owner-actions">
 {% include "auctions/includes/_alltags_owner_action.html" with post=post %}
@@ -1750,23 +1770,6 @@
         </div>
     {% endif %}
 
-    {% if post.is_paid and request.user != post.user and post.id not in unlocked_post_ids %}
-{% include "auctions/includes/_premium_storefront_preview.html" with post=post %}
-{% endif %}
-
-<div class="feed-content">
-        {% post_youtube_media post %}
-{{ post|youtube_post_caption }}
-
-{% if not post.is_paid or request.user == post.user or post.id in unlocked_post_ids %}
-    {% include "auctions/includes/_post_media.html" with post=post %}
-{% endif %}
-
-
-{% include "auctions/includes/_post_marketing_suffix.html" with post=post %}
-
-{% include "auctions/includes/_post_hashtags.html" with post=post %}
-    </div>
 
 
 

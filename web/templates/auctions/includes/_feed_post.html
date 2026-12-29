@@ -103,9 +103,9 @@
 <div class="feed-content">
 
 {% post_youtube_media post %}
-{{ post|youtube_post_caption }}
-
 {% include "auctions/includes/_post_media.html" with post=post %}
+
+{{ post|youtube_post_caption }}
 
 
 {% include "auctions/includes/_post_marketing_suffix.html" with post=post %}

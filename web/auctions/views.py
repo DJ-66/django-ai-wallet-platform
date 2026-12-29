@@ -6947,13 +6947,14 @@ def set_profile_post_visibility(request, post_id):
 
     visibility = request.POST.get("visibility")
 
-    if visibility not in ("profile", "private"):
+    if visibility not in ("public", "profile", "private"):
         return HttpResponseBadRequest(
             "Invalid profile visibility."
         )
 
+    post.is_public = visibility == "public"
     post.profile_only = visibility == "profile"
-    post.save(update_fields=["profile_only"])
+    post.save(update_fields=["is_public", "profile_only"])
 
     return redirect(
         "public_profile_root",

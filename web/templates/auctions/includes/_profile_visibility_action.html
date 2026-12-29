@@ -16,4 +16,17 @@
         </button>
     {% endif %}
 </form>
+
+<form method="post" action="{% url 'set_profile_post_visibility' post.id %}">
+    {% csrf_token %}
+    <input type="hidden" name="visibility" value="public">
+    <button
+        type="submit"
+        class="feed-like-btn"
+        data-confirm="{% trans 'Make this post visible in the Community Feed?' %}"
+        onclick="return window.confirm(this.dataset.confirm);"
+    >
+        🌎 {% trans "Make Public" %}
+    </button>
+</form>
 {% endif %}
