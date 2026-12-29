@@ -347,6 +347,43 @@
     margin: 4px 0 8px;
 }
 
+
+/* BTC Forever countdown title: gentle 500ms lens pulse. */
+.btc-countdown-panel h2.btc-accent {
+    --btc-countdown-pulse-scale: 1.045;
+    transform-origin: center;
+    animation: btc-countdown-title-pulse
+        1000ms ease-in-out 4;
+}
+
+@keyframes btc-countdown-title-pulse {
+    0%, 100% {
+        transform: scale(1);
+        color: #f7931a;
+        text-shadow: 0 0 0 transparent;
+    }
+
+    50% {
+        transform: scale(var(--btc-countdown-pulse-scale));
+        color: #ffb341;
+        text-shadow: 0 0 12px rgba(247,147,26,.52);
+    }
+}
+
+@media (max-width: 380px) {
+    .btc-countdown-panel h2.btc-accent {
+        --btc-countdown-pulse-scale: 1.025;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btc-countdown-panel h2.btc-accent {
+        animation: none;
+        transform: none;
+        text-shadow: none;
+    }
+}
+
 </style>
 
 <section class="btc-forever" id="btc-forever-product">
