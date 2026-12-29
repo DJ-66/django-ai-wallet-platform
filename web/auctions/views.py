@@ -5549,7 +5549,11 @@ def _fnr_program_url():
     return reverse("public_profile_root", kwargs={"username": "FNR"})
 
 
-def public_profile(request, username):
+def public_profile(
+    request, username, *,
+    btc_storefront_context=None,
+    btc_status=200,
+):
     from .models import PaymentIntent, VendingProduct
     from .profile_feed import build_profile_feed
     if username.lower() == "fnr" and not User.objects.filter(
@@ -5579,6 +5583,35 @@ def public_profile(request, username):
         User,
         username__iexact=username
     )
+
+    official_btc = (
+        profile_user.username.lower() == "btc"
+        and profile_user.is_active
+        and getattr(settings, "BTC_FOREVER_ENABLED", False)
+        and UserProfile.objects.filter(
+            user=profile_user,
+            is_platform_account=True,
+        ).exists()
+    )
+
+    if btc_storefront_context is not None and not official_btc:
+        raise Http404
+
+    if official_btc and btc_storefront_context is None:
+        from django.http import (
+            HttpResponseNotAllowed,
+            HttpResponsePermanentRedirect,
+        )
+
+        if request.method not in ("GET", "HEAD"):
+            return HttpResponseNotAllowed(["GET", "HEAD"])
+
+        target = reverse("btc_forever")
+        query = request.META.get("QUERY_STRING", "")
+
+        return HttpResponsePermanentRedirect(
+            target + ("?" + query if query else "")
+        )
 
     if profile_user.username.lower() == "ai":
         from django.http import HttpResponsePermanentRedirect
@@ -6265,7 +6298,9 @@ def public_profile(request, username):
                 credit_sui_checkout,
             **bakery_context,
             **fnr_context,
-        }
+            **(btc_storefront_context or {}),
+        },
+        status=btc_status,
     )
 
 

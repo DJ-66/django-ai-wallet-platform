@@ -1,0 +1,194 @@
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from .models import (
+    BTCForeverOrder,
+    BTCForeverPublication,
+    FeedPost,
+    PaymentIntent,
+    UserProfile,
+)
+
+
+@override_settings(
+    BTC_FOREVER_ENABLED=True,
+    BTC_FOREVER_CHECKOUT_ENABLED=False,
+    BTC_FOREVER_WALL_ENABLED=False,
+)
+class BTCForeverProfileTests(TestCase):
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="btc",
+        )
+
+        self.profile, _ = UserProfile.objects.get_or_create(
+            user=self.user,
+        )
+
+        self.profile.is_platform_account = True
+        self.profile.display_name = "BTC Forever"
+        self.profile.save()
+
+        self.url = reverse("btc_forever")
+        self.preview = reverse("btc_forever_preview")
+
+    def financial_counts(self):
+        return (
+            BTCForeverOrder.objects.count(),
+            BTCForeverPublication.objects.count(),
+            PaymentIntent.objects.count(),
+        )
+
+    def test_official_profile_contains_product_and_posts(self):
+        FeedPost.objects.create(
+            user=self.user,
+            content="BTC official announcements",
+            is_public=True,
+        )
+
+        response = self.client.get(self.url + "?lang=en")
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertTemplateUsed(
+            response,
+            "auctions/public_profile.html",
+        )
+
+        self.assertEqual(response.context["profile_user"], self.user)
+        self.assertContains(response, "BTC official announcements")
+        self.assertContains(response, 'id="btc-bitfeed-panel"')
+        self.assertContains(response, 'id="btc-message"')
+        self.assertContains(response, "Checkout coming soon")
+        self.assertContains(response, "120,939")
+        self.assertContains(response, "~840")
+        self.assertContains(response, "Illustrative data")
+        self.assertContains(response, "btc-pay-btc")
+        self.assertContains(response, "btc-pay-doge")
+        self.assertContains(response, "btc-pay-sui")
+
+    def test_official_lowercase_and_legacy_urls(self):
+        for url in ("/btc/", "/auctions/u/btc/"):
+            with self.subTest(url=url):
+                response = self.client.get(url + "?lang=pt")
+
+                self.assertRedirects(
+                    response,
+                    self.url + "?lang=pt",
+                    status_code=301,
+                    fetch_redirect_response=False,
+                )
+
+    def test_profile_preview_has_no_financial_side_effect(self):
+        before = self.financial_counts()
+
+        response = self.client.post(
+            self.preview + "?lang=en",
+            {
+                "message": "Hello from Paraguay.",
+                "consent": "yes",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["btc_preview"])
+        self.assertEqual(response.context["profile_user"], self.user)
+
+        self.assertTemplateUsed(
+            response,
+            "auctions/public_profile.html",
+        )
+
+        self.assertContains(response, "Message format verified")
+        self.assertEqual(self.financial_counts(), before)
+
+    def test_invalid_utf8_boundary_and_csrf_protection(self):
+        before = self.financial_counts()
+
+        response = self.client.post(
+            self.preview + "?lang=en",
+            {
+                "message": "é" * 38,
+                "consent": "yes",
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertContains(
+            response,
+            "Enter a valid message",
+            status_code=400,
+        )
+
+        protected_client = Client(enforce_csrf_checks=True)
+
+        response = protected_client.post(
+            self.preview,
+            {"message": "Test", "consent": "yes"},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.financial_counts(), before)
+
+    @override_settings(BTC_FOREVER_ENABLED=False)
+    def test_disabled_feature_preserves_ordinary_profile(self):
+        response = self.client.get("/btc/?lang=en")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'id="btc-bitfeed-panel"')
+        self.assertNotContains(response, 'id="btc-message"')
+
+    def test_nonplatform_btc_cannot_host_embedded_product(self):
+        self.profile.is_platform_account = False
+        self.profile.save(update_fields=["is_platform_account"])
+
+        standalone = self.client.get(self.url + "?lang=en")
+
+        self.assertTemplateUsed(
+            standalone,
+            "auctions/btc_forever.html",
+        )
+
+        ordinary = self.client.get("/btc/?lang=en")
+
+        self.assertEqual(ordinary.status_code, 200)
+        self.assertNotContains(ordinary, 'id="btc-bitfeed-panel"')
+
+    def test_countdown_is_explicitly_nonlive_in_all_languages(self):
+        messages = {
+            "en": "Illustrative data",
+            "es": "Datos ilustrativos",
+            "pt": "Dados ilustrativos",
+        }
+
+        for code, marker in messages.items():
+            with self.subTest(language=code):
+                response = self.client.get(
+                    self.url + "?lang=" + code,
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, marker)
+                self.assertEqual(
+                    response.context["btc_demo_days"],
+                    840,
+                )
+
+    def test_unrelated_profile_remains_unchanged(self):
+        other = get_user_model().objects.create_user(
+            username="otherprofile",
+        )
+
+        response = self.client.get(
+            reverse(
+                "public_profile_root",
+                kwargs={"username": other.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'id="btc-bitfeed-panel"')
+        self.assertNotContains(response, 'id="btc-message"')

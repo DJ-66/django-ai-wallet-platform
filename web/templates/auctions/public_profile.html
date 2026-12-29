@@ -306,6 +306,10 @@
 
     </div>
 
+    {% if btc_forever_profile %}
+        {% include "auctions/includes/_btc_forever_product.html" %}
+    {% endif %}
+
     {% if profile_user.username|lower == "ai" and profile.is_platform_account %}
         {% include "auctions/includes/_ai_digital_equalizer.html" %}
         {% include "auctions/includes/_ai_business_dashboard.html" %}
