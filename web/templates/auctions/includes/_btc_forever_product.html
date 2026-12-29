@@ -195,7 +195,8 @@
     margin-top: 8px;
 }
 .btc-bitfeed-panel {
-    margin-top: 24px;
+    margin-top: 0;
+    text-align: center;
     padding: 12px;
     border: 1px solid #343e4c;
     border-radius: 12px;
@@ -235,17 +236,36 @@
 </style>
 
 <section class="btc-forever" id="btc-forever-product">
-    <header class="btc-banner">
-        <h1>₿ BTC Forever</h1>
-        <p>{{ btc_copy.description }}</p>
-    </header>
+    <div id="btc-bitfeed-panel" class="btc-bitfeed-panel">
 
-    <section class="btc-panel btc-countdown-panel">
-        <h2 class="btc-accent">{{ btc_copy.countdown }}</h2>
+        <h3>₿ Bitcoin Network</h3>
 
         <div class="btc-demo-label">
             {{ btc_copy.demo_data }}
         </div>
+
+
+        <div class="btc-block-mosaic" aria-hidden="true">
+
+            {% for block in btc_demo_blocks %}
+                <div class="btc-demo-block">
+
+                    {% for tile in btc_demo_tiles %}
+                        <span class="btc-demo-tile
+                            btc-tile-{{ tile }}"></span>
+                    {% endfor %}
+
+                </div>
+            {% endfor %}
+
+        </div>
+
+        <p>{{ btc_copy.live_pending }}</p>
+
+    </div>
+
+    <section class="btc-panel btc-countdown-panel">
+        <h2 class="btc-accent">{{ btc_copy.countdown }}</h2>
 
         <p class="btc-countdown-target">1,000,000</p>
 
@@ -279,30 +299,12 @@
             </div>
 
         </div>
-
-        <div id="btc-bitfeed-panel" class="btc-bitfeed-panel">
-
-            <h3>₿ Bitcoin Network</h3>
-
-            <div class="btc-block-mosaic" aria-hidden="true">
-
-                {% for block in btc_demo_blocks %}
-                    <div class="btc-demo-block">
-
-                        {% for tile in btc_demo_tiles %}
-                            <span class="btc-demo-tile
-                                btc-tile-{{ tile }}"></span>
-                        {% endfor %}
-
-                    </div>
-                {% endfor %}
-
-            </div>
-
-            <p>{{ btc_copy.live_pending }}</p>
-
-        </div>
     </section>
+
+    <header class="btc-banner">
+        <h1>₿ BTC Forever</h1>
+        <p>{{ btc_copy.description }}</p>
+    </header>
 
     <section class="btc-panel">
         <form method="post"

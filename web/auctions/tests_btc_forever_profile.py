@@ -69,6 +69,23 @@ class BTCForeverProfileTests(TestCase):
         self.assertContains(response, "btc-pay-doge")
         self.assertContains(response, "btc-pay-sui")
 
+        body = response.content.decode(response.charset)
+
+        markers = (
+            'class="profile-public-card"',
+            'id="btc-forever-product"',
+            'id="btc-bitfeed-panel"',
+            'class="btc-panel btc-countdown-panel"',
+            'class="btc-banner"',
+            'id="btc-message"',
+            'class="btc-payment-options"',
+            "BTC official announcements",
+        )
+
+        positions = [body.index(marker) for marker in markers]
+
+        self.assertEqual(positions, sorted(positions))
+
     def test_official_lowercase_and_legacy_urls(self):
         for url in ("/btc/", "/auctions/u/btc/"):
             with self.subTest(url=url):
