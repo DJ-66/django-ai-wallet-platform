@@ -14,7 +14,7 @@ class Fanz404RedirectMiddleware:
                 getattr(request, "resolver_match", None),
                 "view_name",
                 None,
-            ) != "btc_forever_receipt"
+            ) not in ("btc_forever_receipt", "btc_forever_order")
             and request.path != "/auctions/tag/404/"
             and request.method in ("GET", "HEAD")
         ):

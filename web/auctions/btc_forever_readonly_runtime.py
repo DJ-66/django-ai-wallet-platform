@@ -297,6 +297,26 @@ class ReadOnlyRuntime:
 
         return result
 
+    def authorize_reported_btcpay(self, *, order_id):
+        """Independently verify reported BTC/DOGE settlement.
+
+        Existing durable authorization records payment claims.
+        Provider settlement alone is insufficient.
+
+        No invoice creation, signing, funding or publication.
+        """
+        _enabled()
+
+        from .btc_forever_authorization import (
+            authorize_btcpay,
+        )
+
+        return authorize_btcpay(
+            order_id=order_id,
+            rpc=None,
+            _runtime=self,
+        )
+
     def reverify_payment(self, order):
         _enabled()
 

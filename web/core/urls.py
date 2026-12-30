@@ -8,6 +8,7 @@ from django.contrib.auth import views as auth_views
 from auctions.views import activate_view
 from auctions import views as auction_views
 from auctions import btc_forever_views
+from auctions import btc_forever_sui_checkout_views
 from django.shortcuts import redirect
 from django.utils.translation import get_language_from_request
 
@@ -279,6 +280,24 @@ urlpatterns = [
     path("sui/coin-bakery/", auction_views.sui_coin_bakery, name="sui_coin_bakery"),
     path("BTC/", btc_forever_views.storefront, name="btc_forever"),
     path("BTC/preview/", btc_forever_views.preview_message, name="btc_forever_preview"),
+    path("BTC/review/", btc_forever_views.submit_review, name="btc_forever_review"),
+    path("BTC/checkout/", btc_forever_views.submit_direct_checkout, name="btc_forever_checkout"),
+    path(
+        "BTC/order/<uuid:order_id>/sui/begin/",
+        btc_forever_sui_checkout_views.begin_wallet_payment,
+        name="btc_forever_sui_begin",
+    ),
+    path(
+        "BTC/order/<uuid:order_id>/sui/proof/",
+        btc_forever_sui_checkout_views.wallet_payment_proof,
+        name="btc_forever_sui_proof",
+    ),
+    path(
+        "BTC/order/<uuid:order_id>/sui/verify/",
+        btc_forever_sui_checkout_views.verify_wallet_payment,
+        name="btc_forever_sui_verify",
+    ),
+    path("BTC/order/<uuid:order_id>/", btc_forever_views.order_status, name="btc_forever_order"),
     path("BTC/receipt/<str:txid>/", btc_forever_views.receipt, name="btc_forever_receipt"),
     path("<str:username>/", auction_views.public_profile, name="public_profile_root"),
 

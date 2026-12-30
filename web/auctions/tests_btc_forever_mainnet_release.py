@@ -429,3 +429,146 @@ class MainnetPublicReleaseTests(TransactionTestCase):
 
         self.assert_state("confirmed", False)
         self.assertIsNone(public_receipt(self.rpc.txid))
+
+
+@override_settings(**FLAGS)
+class MainnetCustomerPublicReleaseTests(TransactionTestCase):
+
+    def test_customer_publication_confirmation_and_reorg(self):
+        from .btc_forever_authorization import assert_authorized
+
+        helper = fixtures.MainnetPreparationJournalTests
+
+        order = helper.order(self)
+
+        order.reviewer = None
+        order.reviewed_at = None
+        order.approved_binding_sha256 = ""
+        order.customer_authorized_at = order.consented_at
+        order.customer_authorized_binding_sha256 = (
+            order.binding_sha256
+        )
+
+        order.save(update_fields=[
+            "reviewer",
+            "reviewed_at",
+            "approved_binding_sha256",
+            "customer_authorized_at",
+            "customer_authorized_binding_sha256",
+        ])
+
+        assert_authorized(order)
+
+        self.assertEqual(order.status, "paid")
+        self.assertIsNone(order.reviewer_id)
+
+        fake = helper.synthetic_rpc(self, order)
+
+        journal_id = helper.prepare(
+            self,
+            order,
+            fake,
+        )
+
+        publication = BTCForeverPublication.objects.get(
+            pk=journal_id
+        )
+
+        self.assertEqual(publication.status, "prepared")
+        self.assertFalse(publication.visible)
+
+        self.assertIsNone(
+            public_receipt(publication.txid)
+        )
+
+        rpc = observations.SyntheticObservationRPC(fake)
+
+        def release():
+            return refresh_mainnet_public_release(
+                order_id=order.pk,
+                rpc=rpc,
+                reverify_payment=fixtures.chain_proof,
+                expected_wallet="synthetic-publisher",
+                min_confirmations=3,
+            )
+
+        # Unknown and mempool-only transactions must not
+        # become public receipts.
+        self.assertFalse(release())
+
+        rpc.mempool = {"vsize": 100}
+
+        self.assertFalse(release())
+
+        self.assertIsNone(
+            public_receipt(publication.txid)
+        )
+
+        # Synthetic independently confirmed transaction.
+        rpc.confirmed()
+
+        self.assertTrue(release())
+
+        publication.refresh_from_db()
+        order.refresh_from_db()
+
+        self.assertEqual(order.status, "confirmed")
+        self.assertEqual(publication.status, "confirmed")
+        self.assertTrue(publication.visible)
+
+        calls_before = list(rpc.calls)
+
+        receipt = public_receipt(publication.txid)
+
+        self.assertIsNotNone(receipt)
+        self.assertEqual(receipt["message"], order.message)
+        self.assertEqual(receipt["txid"], publication.txid)
+
+        for private in (
+            "signed_hex",
+            "order_id",
+            "buyer_id",
+            "payment_intent_id",
+            "customer_authorized_binding_sha256",
+        ):
+            self.assertNotIn(private, receipt)
+
+        self.assertEqual(rpc.calls, calls_before)
+
+        # Synthetic chain reorganization revokes visibility.
+        rpc.wallet_tx = None
+        rpc.active_block = "f" * 64
+
+        self.assertFalse(release())
+
+        publication.refresh_from_db()
+        order.refresh_from_db()
+
+        self.assertEqual(order.status, "reorg")
+        self.assertFalse(publication.visible)
+
+        self.assertIsNone(
+            public_receipt(publication.txid)
+        )
+
+        # Reconfirmation restores the existing receipt,
+        # without replacing the publication transaction.
+        rpc.confirmed(block="f" * 64)
+
+        self.assertTrue(release())
+
+        publication.refresh_from_db()
+
+        self.assertTrue(publication.visible)
+        self.assertEqual(publication.block_hash, "f" * 64)
+
+        self.assertIsNotNone(
+            public_receipt(publication.txid)
+        )
+
+        self.assertEqual(
+            BTCForeverPublication.objects.filter(
+                order=order
+            ).count(),
+            1,
+        )

@@ -41,7 +41,7 @@ class BTCForeverProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
         for phrase in (
-            "Bitcoin Million Block Countdown!",
+            "Bitcoin Million Blocks Countdown!",
             "The World Forgets. Bitcoin Remembers.",
             "Nice Guys Rarely Make History.",
             "Burn Your Message Into Bitcoin, Now !",
@@ -506,5 +506,55 @@ class BTCForeverProfileTests(TestCase):
             'id="btc-preview-result"',
             status_code=400,
         )
+
+        self.assertEqual(self.financial_counts(), before)
+
+
+    def test_commercial_privacy_warning_beside_preview(self):
+        before = self.financial_counts()
+
+        for lang in ("en", "es", "pt"):
+            with self.subTest(language=lang):
+                response = self.client.get(self.url + "?lang=" + lang)
+
+                self.assertEqual(response.status_code, 200)
+
+                body = response.content.decode(response.charset)
+
+                self.assertContains(response, 'class="btc-preview-row"')
+                self.assertContains(
+                    response,
+                    'id="btc-privacy"',
+                    count=1,
+                )
+
+                self.assertRegex(
+                    body,
+                    r'(?s)<div class="btc-preview-row">\s*'
+                    r'<button[^>]*id="btc-preview-button"[^>]*>'
+                    r'.*?</button>\s*'
+                    r'<p id="btc-privacy">.*?</p>\s*</div>',
+                )
+
+                self.assertContains(
+                    response,
+                    'aria-describedby="btc-byte-feedback btc-privacy"',
+                )
+
+                self.assertLess(
+                    body.index('id="btc-consent"'),
+                    body.index('class="btc-preview-row"'),
+                )
+
+                self.assertContains(
+                    response,
+                    escape(response.context["btc_copy"]["privacy"]),
+                )
+
+                if lang == "en":
+                    self.assertContains(
+                        response,
+                        "Do NOT include private or sensitive personal info.",
+                    )
 
         self.assertEqual(self.financial_counts(), before)

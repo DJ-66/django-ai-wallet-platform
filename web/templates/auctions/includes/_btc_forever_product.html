@@ -1,3 +1,4 @@
+{% load static %}
 <style>
 .btc-forever {
     max-width: 1000px;
@@ -218,6 +219,35 @@
         font-size: 1.35rem;
     }
 }
+
+
+.btc-preview-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+}
+
+.btc-preview-row #btc-preview-button {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 55%;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.btc-preview-row #btc-privacy {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    font-size: .85rem;
+    font-style: italic;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
 
 #btc-preview-button {
     scroll-margin-top: 135px;
@@ -487,7 +517,7 @@
                 <span id="btc-byte-count">0</span> / 75 bytes
             </div>
 
-            <p id="btc-privacy">{{ btc_copy.privacy }}</p>
+
 
             <label class="btc-consent">
                 <input type="checkbox" name="consent"
@@ -496,8 +526,11 @@
                 <span>{{ btc_copy.consent }}</span>
             </label>
 
-            <button class="btc-button" id="btc-preview-button"
+            <div class="btc-preview-row">
+                <button class="btc-button" id="btc-preview-button"
                     type="submit">{{ btc_copy.preview }}</button>
+                <p id="btc-privacy">{{ btc_copy.privacy }}</p>
+            </div>
 
             {% if btc_error or btc_preview %}
                 <div id="btc-preview-result">
@@ -512,31 +545,206 @@
                 </div>
             {% endif %}
 
+            {% if btc_direct_checkout_selected and btc_review_token %}
+                <input type="hidden" name="review_token"
+                       value="{{ btc_review_token }}">
+            {% endif %}
+
             <p class="btc-price">$7 USD</p>
 
             <div class="btc-payment-options">
                 <button class="btc-button btc-pay-btc"
-                        type="button" disabled>
+                        {% if btc_direct_checkout_enabled and btc_review_token %}
+                        type="submit" name="payment_method" value="btc"
+                        data-btc-direct-pay
+                        formaction="{% url 'btc_forever_checkout' %}?lang={{ btc_lang }}"
+                        {% else %}type="button" disabled{% endif %}>
                     <span class="btc-pay-symbol" aria-hidden="true">₿</span>
                     <span>BTC</span>
                 </button>
 
                 <button class="btc-button btc-pay-doge"
-                        type="button" disabled>
+                        {% if btc_direct_checkout_enabled and btc_review_token %}
+                        type="submit" name="payment_method" value="doge"
+                        data-btc-direct-pay
+                        formaction="{% url 'btc_forever_checkout' %}?lang={{ btc_lang }}"
+                        {% else %}type="button" disabled{% endif %}>
                     <span class="btc-pay-symbol" aria-hidden="true">Ð</span>
                     <span>DOGE</span>
                 </button>
 
                 <button class="btc-button btc-pay-sui"
-                        type="button" disabled>
+                        {% if btc_direct_checkout_enabled and btc_review_token %}
+                        type="submit" name="payment_method" value="sui"
+                        data-btc-direct-pay
+                        formaction="{% url 'btc_forever_checkout' %}?lang={{ btc_lang }}"
+                        {% else %}type="button" disabled{% endif %}>
                     <span class="btc-pay-symbol" aria-hidden="true">💧</span>
                     <span>SUI</span>
                 </button>
             </div>
 
-            <p>{{ btc_copy.payment_pending }}</p>
+            {% if btc_direct_checkout_enabled %}
+                <p id="btc-checkout-hint" aria-live="polite">
+                    {% if btc_review_token %}
+                        {{ btc_checkout_copy.choose }}
+                    {% else %}
+                        {{ btc_checkout_copy.preview_first }}
+                    {% endif %}
+                </p>
+            {% else %}
+                <p>{{ btc_copy.payment_pending }}</p>
+            {% endif %}
         </form>
 
+        {% if btc_review_token and not btc_direct_checkout_selected %}
+            <form method="post"
+                  action="{% url 'btc_forever_review' %}?lang={{ btc_lang }}"
+                  id="btc-review-form">
+                {% csrf_token %}
+                <input type="hidden" name="review_token"
+                       value="{{ btc_review_token }}">
+                <button class="btc-button" type="submit">
+                    {{ btc_review_copy.submit }}
+                </button>
+            </form>
+        {% endif %}
+
+
+        {% if btc_direct_checkout_enabled and btc_review_token %}
+            <script>
+                (function () {
+                    const message = document.getElementById("btc-message");
+                    const consent = document.getElementById("btc-consent");
+                    const hint = document.getElementById("btc-checkout-hint");
+                    const buttons = document.querySelectorAll("[data-btc-direct-pay]");
+
+                    if (!message || !consent || !buttons.length) return;
+
+                    const previewed = message.value;
+                    const initialHint = hint ? hint.textContent : "";
+
+                    function refreshCheckout() {
+                        const changed = message.value !== previewed || !consent.checked;
+
+                        buttons.forEach(button => {
+                            button.disabled = changed;
+                        });
+
+                        if (hint) {
+                            hint.textContent = changed
+                                ? "{{ btc_checkout_copy.stale|escapejs }}"
+                                : initialHint;
+                        }
+                    }
+
+                    message.addEventListener("input", refreshCheckout);
+                    consent.addEventListener("change", refreshCheckout);
+
+                    refreshCheckout();
+                })();
+            </script>
+        {% endif %}
+
+        {% if btc_review_order %}
+            <div id="btc-review-order">
+                <h3>
+                    {% if btc_review_order.customer_authorized_at %}
+                        {{ btc_checkout_copy.heading }}
+                    {% else %}
+                        {{ btc_review_copy.heading }}
+                    {% endif %}
+                </h3>
+                <p class="btc-preview">{{ btc_review_order.message }}</p>
+                <p role="status">{{ btc_review_status }}</p>
+
+                {% if btc_checkout_unavailable %}
+                    <p role="alert">{{ btc_checkout_copy.unavailable }}</p>
+                {% endif %}
+
+                {% if btc_checkout_info.checkout_url %}
+                    <a class="btc-button"
+                       href="{{ btc_checkout_info.checkout_url }}"
+                       rel="noopener noreferrer">
+                        {{ btc_checkout_copy.resume }}
+                    </a>
+                {% endif %}
+
+                {% if btc_checkout_info.quote %}
+                    <p>{{ btc_checkout_copy.quote_ready }}</p>
+                    <p>{{ btc_checkout_info.quote.amount_sui_display }} SUI</p>
+                    {% if not btc_sui_wallet_controls %}
+                        <p>{{ btc_checkout_copy.wallet_pending }}</p>
+                    {% endif %}
+                {% endif %}
+                {% if btc_sui_wallet_controls %}
+                    <section id="btc-sui-wallet"
+                             data-order-id="{{ btc_review_order.pk }}"
+                             data-begin-url="{% url 'btc_forever_sui_begin' order_id=btc_review_order.pk %}"
+                             data-proof-url="{% url 'btc_forever_sui_proof' order_id=btc_review_order.pk %}"
+                             data-verify-url="{% url 'btc_forever_sui_verify' order_id=btc_review_order.pk %}"
+                             data-recovery-only="{% if btc_sui_wallet_controls.recovery_only %}true{% else %}false{% endif %}"
+                             data-lang="{{ btc_lang }}">
+
+                        {% csrf_token %}
+
+                        {% if not btc_sui_wallet_controls.recovery_only %}
+                            <button type="button"
+                                    id="btc-sui-wallet-pay"
+                                    class="btc-button"
+                                    disabled>
+                                💧 {% if btc_lang == "es" %}Pagar con Sui Wallet{% elif btc_lang == "pt" %}Pagar com Sui Wallet{% else %}Pay with Sui Wallet{% endif %}
+                            </button>
+                        {% endif %}
+
+                        <p id="btc-sui-wallet-status"
+                           role="status"
+                           aria-live="polite"></p>
+
+                        <details id="btc-sui-recovery"
+                                 {% if btc_sui_wallet_controls.recovery_only %}open{% endif %}>
+                            <summary>
+                                {% if btc_lang == "es" %}Recuperar pago SUI{% elif btc_lang == "pt" %}Recuperar pagamento SUI{% else %}Recover SUI Payment{% endif %}
+                            </summary>
+
+                            <label for="btc-sui-recovery-payer">
+                                {% if btc_lang == "es" %}Dirección de la billetera{% elif btc_lang == "pt" %}Endereço da carteira{% else %}Wallet address{% endif %}
+                            </label>
+
+                            <input id="btc-sui-recovery-payer"
+                                   type="text"
+                                   maxlength="66"
+                                   autocomplete="off"
+                                   spellcheck="false">
+
+                            <label for="btc-sui-recovery-digest">
+                                {% if btc_lang == "es" %}Digest de transacción{% elif btc_lang == "pt" %}Digest da transação{% else %}Transaction digest{% endif %}
+                            </label>
+
+                            <input id="btc-sui-recovery-digest"
+                                   type="text"
+                                   maxlength="44"
+                                   autocomplete="off"
+                                   spellcheck="false">
+
+                            <button id="btc-sui-recovery-verify"
+                                    type="button"
+                                    class="btc-button"
+                                    disabled>
+                                {% if btc_lang == "es" %}Verificar pago existente{% elif btc_lang == "pt" %}Verificar pagamento existente{% else %}Verify Existing Payment{% endif %}
+                            </button>
+                        </details>
+                    </section>
+
+                    <script type="module"
+                            src="{% static 'js/fanz-sui-wallet.js' %}?v=8"></script>
+
+                    <script defer
+                            src="{% static 'js/btc-forever-sui-wallet.js' %}?v=1"></script>
+                {% endif %}
+
+            </div>
+        {% endif %}
 
     </section>
 

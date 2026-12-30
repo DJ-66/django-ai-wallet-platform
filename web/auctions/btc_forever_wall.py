@@ -5,7 +5,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import F
+from django.db.models import F, Q
 from django.urls import reverse
 
 from .btc_forever_contract import (
@@ -92,6 +92,37 @@ def public_receipt_policy():
     return min_confirmations, max_age_seconds
 
 
+def approval_candidates(prefix=""):
+    """Select potential legacy or customer-authorized receipts.
+
+    This is only a database prefilter. Exact authorization,
+    binding and durable payment claims must still be verified
+    by assert_authorized before any receipt becomes public.
+    """
+
+    def fields(**values):
+        return {
+            prefix + key: value
+            for key, value in values.items()
+        }
+
+    legacy = Q(**fields(
+        reviewed_at__isnull=False,
+        reviewer__isnull=False,
+        approved_binding_sha256=F(
+            prefix + "binding_sha256"
+        ),
+    ))
+
+    customer = Q(**fields(
+        customer_authorized_at__isnull=False,
+        reviewer__isnull=True,
+        reviewed_at__isnull=True,
+    ))
+
+    return legacy | customer
+
+
 def eligible_publications():
     policy = public_receipt_policy()
 
@@ -117,10 +148,9 @@ def eligible_publications():
         block_hash__regex=r"^[0-9a-f]{64}$",
         order__status="confirmed",
         order__paid_at__isnull=False,
-        order__reviewed_at__isnull=False,
-        order__reviewer__isnull=False,
         binding_sha256=F("order__binding_sha256"),
-        order__approved_binding_sha256=F("order__binding_sha256"),
+    ).filter(
+        approval_candidates("order__"),
     ).exclude(
         order__reviewer_id=F("order__buyer_id"),
     ).values(
@@ -181,11 +211,9 @@ def public_row(row):
             message=message,
             status="confirmed",
             paid_at__isnull=False,
-            reviewed_at__isnull=False,
-            reviewer__isnull=False,
             binding_sha256=row["binding_sha256"],
-            approved_binding_sha256=row["binding_sha256"],
         )
+        .filter(approval_candidates())
         .exclude(reviewer_id=F("buyer_id"))
         .first()
     )

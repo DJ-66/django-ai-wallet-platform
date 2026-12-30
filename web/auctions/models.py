@@ -5181,6 +5181,17 @@ class BTCForeverOrder(models.Model):
         max_length=64, blank=True, default="",
     )
 
+    customer_authorized_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    customer_authorized_binding_sha256 = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+    )
+
     paid_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

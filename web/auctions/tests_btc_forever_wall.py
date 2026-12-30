@@ -59,7 +59,13 @@ class BTCForeverWallTests(TestCase):
             is_staff=True,
         )
 
-    def publication(self, number, authorized=True, **changes):
+    def publication(
+        self,
+        number,
+        authorized=True,
+        customer=False,
+        **changes,
+    ):
         message = f"Forever fixture {number}"
         key = uuid.uuid4()
         now = timezone.now()
@@ -123,6 +129,21 @@ class BTCForeverWallTests(TestCase):
             status="payment_review",
         )
 
+        if customer:
+            order.reviewer = None
+            order.reviewed_at = None
+            order.approved_binding_sha256 = ""
+            order.customer_authorized_at = now
+            order.customer_authorized_binding_sha256 = binding
+
+            order.save(update_fields=[
+                "reviewer",
+                "reviewed_at",
+                "approved_binding_sha256",
+                "customer_authorized_at",
+                "customer_authorized_binding_sha256",
+            ])
+
         if authorized:
             identity = f"{number + 100000:064x}-0"
 
@@ -164,6 +185,92 @@ class BTCForeverWallTests(TestCase):
         values.update(changes)
 
         return BTCForeverPublication.objects.create(**values)
+
+    def test_customer_authorized_wall_and_receipt(self):
+        legacy = self.publication(601)
+        direct = self.publication(602, customer=True)
+
+        direct.order.refresh_from_db()
+
+        self.assertIsNone(direct.order.reviewer_id)
+        self.assertIsNone(direct.order.reviewed_at)
+
+        assert_authorized(direct.order)
+
+        response = self.client.get(reverse("btc_forever"))
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(
+            [
+                row["txid"]
+                for row in response.context["btc_wall_rows"]
+            ],
+            [direct.txid, legacy.txid],
+        )
+
+        receipt = self.client.get(reverse(
+            "btc_forever_receipt",
+            kwargs={"txid": direct.txid},
+        ))
+
+        self.assertContains(receipt, direct.order.message)
+
+        for private in (
+            "private-wall-buyer",
+            "private-wall-operator",
+            "private-signed-transaction-fixture",
+            str(direct.order_id),
+            direct.order.payment_intent.btcpay_invoice_id,
+            direct.order.customer_authorized_binding_sha256,
+        ):
+            self.assertNotContains(receipt, private)
+
+    def test_customer_authorization_binding_tamper_hidden(self):
+        publication = self.publication(603, customer=True)
+
+        BTCForeverOrder.objects.filter(
+            pk=publication.order_id
+        ).update(
+            customer_authorized_binding_sha256="0" * 64
+        )
+
+        self.assert_publication_hidden(publication)
+
+    def test_customer_missing_authorization_hidden(self):
+        publication = self.publication(604, customer=True)
+
+        BTCForeverOrder.objects.filter(
+            pk=publication.order_id
+        ).update(
+            customer_authorized_at=None
+        )
+
+        self.assert_publication_hidden(publication)
+
+    def test_customer_mixed_operator_approval_hidden(self):
+        publication = self.publication(605, customer=True)
+
+        BTCForeverOrder.objects.filter(
+            pk=publication.order_id
+        ).update(
+            reviewer=self.operator,
+            reviewed_at=timezone.now(),
+            approved_binding_sha256=(
+                publication.order.binding_sha256
+            ),
+        )
+
+        self.assert_publication_hidden(publication)
+
+    def test_customer_unverified_payment_hidden(self):
+        publication = self.publication(
+            606,
+            customer=True,
+            authorized=False,
+        )
+
+        self.assert_publication_hidden(publication)
 
     def test_guest_wall_pagination_and_order(self):
         for number in range(1, 52):

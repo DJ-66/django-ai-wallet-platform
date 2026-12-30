@@ -293,7 +293,7 @@ def record_authorization(order, intent, proof):
 
 
 @transaction.atomic
-def authorize_btcpay(*, order_id, rpc):
+def authorize_btcpay(*, order_id, rpc, _runtime=None):
     enabled()
 
     require(
@@ -304,6 +304,22 @@ def authorize_btcpay(*, order_id, rpc):
         ),
         "BTCPay verification disabled",
     )
+
+    if _runtime is not None:
+        from .btc_forever_readonly_runtime import (
+            ReadOnlyRuntime,
+        )
+
+        require(
+            isinstance(_runtime, ReadOnlyRuntime)
+            and rpc is None
+            and getattr(
+                settings,
+                "BTC_FOREVER_READONLY_RUNTIME_ENABLED",
+                False,
+            ) is True,
+            "Explicit trusted settlement runtime required",
+        )
 
     order, intent = locked_order(order_id)
 
@@ -323,11 +339,27 @@ def authorize_btcpay(*, order_id, rpc):
         "Reported settlement required",
     )
 
-    invoice = get_invoice(intent.btcpay_invoice_id)
+    if _runtime is None:
+        invoice = get_invoice(intent.btcpay_invoice_id)
 
-    methods = get_invoice_payment_methods(
-        intent.btcpay_invoice_id
-    )
+        methods = get_invoice_payment_methods(
+            intent.btcpay_invoice_id
+        )
+    else:
+        rail = PAYMENT_RAILS[order.payment_method][1]
+
+        invoice = _runtime.invoice(
+            intent.btcpay_invoice_id
+        )
+
+        methods = _runtime.payment_methods(
+            intent.btcpay_invoice_id
+        )
+
+        def rpc(method, *args):
+            return _runtime.payment_rpc(
+                rail, method, *args
+            )
 
     from .payment_policy import (
         required_btcpay_confirmations,

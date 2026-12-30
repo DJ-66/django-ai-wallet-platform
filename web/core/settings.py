@@ -360,3 +360,12 @@ BTC_FOREVER_WALL_ENABLED = (
 BTC_FOREVER_EXPLORER_BASE_URL = os.getenv(
     "BTC_FOREVER_EXPLORER_BASE_URL", ""
 )
+
+
+# Explicit BTC Forever commercial configuration.
+# Every new financial/lifecycle gate defaults to disabled.
+from core.btc_forever_config import (
+    commercial_environment as _btc_forever_environment,
+)
+
+globals().update(_btc_forever_environment(os.environ))

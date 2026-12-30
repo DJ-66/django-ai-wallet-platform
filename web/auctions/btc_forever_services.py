@@ -22,7 +22,10 @@ from .btc_forever_contract import (
     order_binding,
 )
 from .models import BTCForeverOrder, PaymentIntent, VendingProduct
-from .vending_services import create_vending_payment_intent
+from .vending_services import (
+    VendingProductError,
+    create_vending_payment_intent,
+)
 
 
 class BTCForeverError(RuntimeError):
@@ -50,6 +53,33 @@ def assert_binding(order):
 def assert_approved(order):
     expected = assert_binding(order)
 
+    customer_at = getattr(order, "customer_authorized_at", None)
+    customer_binding = getattr(
+        order, "customer_authorized_binding_sha256", ""
+    )
+
+    if customer_at is not None or customer_binding:
+        # Customer authorization is a distinct, durable path.
+        # Never manufacture an operator or operator approval.
+        if (
+            customer_at is None
+            or customer_binding != expected
+            or not order.consented_at
+            or customer_at < order.consented_at
+            or order.reviewer_id
+            or order.reviewed_at
+            or order.approved_binding_sha256
+            or order.status not in {
+                "approved", "awaiting_payment", "payment_review",
+                "paid", "prepared", "submitted", "confirmed", "reorg",
+            }
+        ):
+            raise BTCForeverError(
+                "Exact customer authorization required"
+            )
+        return
+
+    # Preserve the historical operator approval contract.
     if (
         not order.reviewer_id
         or not order.reviewed_at
@@ -323,3 +353,122 @@ def bind_reported_settlement(intent):
     # Existing fulfillment dispatcher must leave this intent unsettled
     # with respect to delivery. Publication is independently qualified.
     return False
+
+
+@transaction.atomic
+def prepare_customer_checkout(
+    *,
+    buyer,
+    request_id,
+    message,
+    consent,
+    expected_binding,
+    method,
+):
+    """Authorize the exact customer message and create a local intent.
+
+    The HTTP caller must independently verify the signed preview token.
+    This service does not create invoices, freeze external quotes,
+    verify payments, sign transactions, or publish messages.
+    """
+
+    for flag in (
+        "BTC_FOREVER_ENABLED",
+        "BTC_FOREVER_CHECKOUT_ENABLED",
+        "BTC_FOREVER_PUBLICATION_ENABLED",
+    ):
+        if not getattr(settings, flag, False):
+            raise BTCForeverError("BTC checkout unavailable")
+
+    if (
+        not getattr(buyer, "is_authenticated", False)
+        or not getattr(buyer, "is_active", False)
+        or consent is not True
+    ):
+        raise BTCForeverError(
+            "Authentication and consent required"
+        )
+
+    if not isinstance(method, str) or method not in PAYMENT_RAILS:
+        raise BTCForeverError("Unsupported payment method")
+
+    try:
+        key = uuid.UUID(str(request_id))
+        expected = order_binding(key, buyer.pk, message)
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise BTCForeverError("Invalid checkout message") from exc
+
+    if (
+        not isinstance(expected_binding, str)
+        or expected_binding != expected
+    ):
+        raise BTCForeverError("Customer message binding mismatch")
+
+    try:
+        order = create_review_order(
+            buyer=buyer,
+            request_id=key,
+            message=message,
+            consent=consent,
+        )
+    except get_user_model().DoesNotExist as exc:
+        raise BTCForeverError("Active buyer required") from exc
+
+    order = BTCForeverOrder.objects.select_for_update().get(
+        pk=order.pk,
+        buyer_id=buyer.pk,
+    )
+
+    assert_binding(order)
+
+    if (
+        order.customer_authorized_at is not None
+        or order.customer_authorized_binding_sha256
+    ):
+        # Existing direct authorization must remain valid.
+        assert_approved(order)
+
+    else:
+        # Neither rejected nor historically reviewed orders may
+        # be silently converted to customer-authorized orders.
+        if (
+            order.status != "review"
+            or order.reviewer_id
+            or order.reviewed_at
+            or order.approved_binding_sha256
+            or order.payment_intent_id
+            or order.payment_method
+            or order.payment_binding_sha256
+        ):
+            raise BTCForeverError(
+                "Order not eligible for direct checkout"
+            )
+
+        order.customer_authorized_at = timezone.now()
+        order.customer_authorized_binding_sha256 = expected
+        order.status = "approved"
+
+        order.save(update_fields=[
+            "customer_authorized_at",
+            "customer_authorized_binding_sha256",
+            "status",
+            "updated_at",
+        ])
+
+        assert_approved(order)
+
+    # Reuse the existing fixed-price, owner-scoped and rail-bound
+    # platform payment intent. All writes roll back on failure.
+    try:
+        return prepare_payment_intent(
+            buyer=buyer,
+            order_id=order.pk,
+            method=method,
+        )
+    except (
+        VendingProduct.DoesNotExist,
+        VendingProductError,
+    ) as exc:
+        raise BTCForeverError(
+            "Platform checkout unavailable"
+        ) from exc
