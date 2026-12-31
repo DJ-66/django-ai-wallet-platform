@@ -158,7 +158,7 @@ class Cut17PublicationBillingTests(TestCase):
             payment.receiver_id, self.platform_wallet.pk
         )
 
-        self.assertFalse(
+        self.assertTrue(
             (self.root / publication.source_path).exists()
         )
 

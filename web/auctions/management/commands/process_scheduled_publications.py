@@ -635,6 +635,7 @@ class Command(BaseCommand):
                 )
 
             saved_files = []
+            retain_paid_source = False
 
             def track_file(storage, name):
                 saved_files.append((storage, name))
@@ -696,6 +697,16 @@ class Command(BaseCommand):
                                 raise PublicationCadenceDeferred(
                                     next_release
                                 )
+
+                    if (
+                        locked.publication_key.startswith(
+                            ("ai:paid:v1:", "ai:recycle:v1:", "ai:retry:v1:")
+                        )
+                        and not is_billable_publication(locked)
+                    ):
+                        raise RuntimeError(
+                            "Recycled publication billing authorization unavailable."
+                        )
 
                     content = locked.content
 
@@ -790,7 +801,8 @@ class Command(BaseCommand):
                     )
 
                     if is_billable_publication(locked):
-                        record_publication_fee(locked)
+                        receipt = record_publication_fee(locked)
+                        retain_paid_source = receipt is not None
 
                         locked.billing_retry_at = None
                         locked.save(
@@ -798,6 +810,16 @@ class Command(BaseCommand):
                                 "billing_retry_at",
                                 "updated_at",
                             ]
+                        )
+
+                    if (
+                        locked.publication_key.startswith(
+                            ("ai:paid:v1:", "ai:recycle:v1:", "ai:retry:v1:")
+                        )
+                        and not retain_paid_source
+                    ):
+                        raise RuntimeError(
+                            "Recycled publication requires a billing receipt."
                         )
 
                     # Recheck lease before completing ownership.
@@ -828,9 +850,11 @@ class Command(BaseCommand):
                         pass
                 raise
 
-            # Database publication is committed before consuming the
-            # working-copy source asset. Windows remains the master.
-            source.unlink()
+            # Successfully billed AutoPost media stays available
+            # for subsequent independently billed publications.
+            # Preserve the original consumption policy otherwise.
+            if not retain_paid_source:
+                source.unlink()
 
             self.stdout.write(
                 self.style.SUCCESS(
@@ -838,7 +862,8 @@ class Command(BaseCommand):
                 )
             )
             self.stdout.write(
-                "scheduled_publication_source_consumed=true"
+                "scheduled_publication_source_consumed="
+                + ("false" if retain_paid_source else "true")
             )
 
         except PublicationCadenceDeferred as exc:

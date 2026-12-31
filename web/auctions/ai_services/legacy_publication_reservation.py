@@ -58,6 +58,235 @@ def creator_has_active_ai_publication(creator):
     return False
 
 
+def paid_fresh_publication_key(*, creator_id, source_path):
+    """Stable identity for newly reserved paid AI media."""
+    from hashlib import sha256
+
+    digest = sha256(source_path.encode("utf-8")).hexdigest()
+    return f"ai:paid:v1:{creator_id}:{digest[:32]}"
+
+
+def paid_recycling_key_current(
+    *,
+    creator_id,
+    anchor_id,
+):
+    """Return a new cycle or safe retry identity, otherwise None."""
+
+    from datetime import timedelta
+    from django.db.models import Q
+    from django.utils import timezone
+    from auctions.models import AutoPostPublicationBillingReceipt
+
+    if not anchor_id:
+        return None
+
+    base = f"ai:recycle:v1:{creator_id}:{anchor_id}"
+
+    rows = list(
+        ScheduledPublication.objects.filter(
+            Q(publication_key=base)
+            | Q(publication_key__startswith=base + ":retry:"),
+            creator_id=creator_id,
+            media_asset__isnull=True,
+        ).order_by("pk")
+    )
+
+    expected = base
+
+    for row in rows:
+        # Require an intact chain of failed attempts.
+        if row.publication_key != expected:
+            return None
+
+        if row.status != ScheduledPublication.STATUS_FAILED:
+            return None
+
+        if row.feed_post_id is not None:
+            return None
+
+        if row.published_at is not None:
+            return None
+
+        if AutoPostPublicationBillingReceipt.objects.filter(
+            publication_id=row.pk
+        ).exists():
+            return None
+
+        expected = f"{base}:retry:{row.pk}"
+
+    if rows:
+        retry_not_before = (
+            rows[-1].updated_at + timedelta(minutes=60)
+        )
+
+        if timezone.now() < retry_not_before:
+            return None
+
+    if len(expected) > 160:
+        return None
+
+    return expected
+
+
+def paid_fresh_retry_key_current(
+    *,
+    creator_id,
+    source_path,
+):
+    """Recover failed-only AI media without reusing a paid identity."""
+
+    from datetime import timedelta
+    from django.utils import timezone
+    from auctions.models import AutoPostPublicationBillingReceipt
+
+    rows = list(
+        ScheduledPublication.objects.filter(
+            creator_id=creator_id,
+            source_path=source_path,
+        ).order_by("pk")
+    )
+
+    if not rows:
+        return None
+
+    first = rows[0]
+
+    if not first.publication_key.startswith("ai:"):
+        return None
+
+    if first.publication_key.startswith(
+        ("ai:recycle:v1:", "ai:retry:v1:")
+    ):
+        return None
+
+    expected = first.publication_key
+
+    for row in rows:
+        if row.publication_key != expected:
+            return None
+
+        if row.media_asset_id is not None:
+            return None
+
+        if row.status != ScheduledPublication.STATUS_FAILED:
+            return None
+
+        if row.feed_post_id is not None:
+            return None
+
+        if row.published_at is not None:
+            return None
+
+        if AutoPostPublicationBillingReceipt.objects.filter(
+            publication_id=row.pk
+        ).exists():
+            return None
+
+        expected = (
+            f"ai:retry:v1:{creator_id}:{first.pk}:{row.pk}"
+        )
+
+    if timezone.now() < (
+        rows[-1].updated_at + timedelta(minutes=60)
+    ):
+        return None
+
+    if len(expected) > 160:
+        return None
+
+    return expected
+
+
+def paid_generation_current(
+    *,
+    creator,
+    expected_anchor_id,
+    publication_key,
+    source_path,
+    scheduled_for,
+):
+    """Caller must hold the creator's database row lock."""
+
+    from datetime import timedelta
+    from auctions.ai_services.autopost_publication_billing import (
+        billing_enabled,
+        approved_pilot_ids,
+    )
+
+    if not billing_enabled():
+        return False
+
+    if creator.pk not in approved_pilot_ids():
+        return False
+
+    if ScheduledPublication.objects.filter(
+        creator=creator,
+        status__in=[
+            ScheduledPublication.STATUS_QUEUED,
+            ScheduledPublication.STATUS_PUBLISHING,
+        ],
+    ).exists():
+        return False
+
+    if creator_has_active_ai_publication(creator):
+        return False
+
+    published = ScheduledPublication.objects.filter(
+        creator=creator,
+        status=ScheduledPublication.STATUS_PUBLISHED,
+        publication_key__startswith="ai:",
+        media_asset__isnull=True,
+        published_at__isnull=False,
+    )
+
+    anchor = published.order_by(
+        "-published_at", "-pk"
+    ).first()
+
+    current_id = anchor.pk if anchor else 0
+
+    if current_id != expected_anchor_id:
+        return False
+
+    if anchor and scheduled_for < (
+        anchor.published_at + timedelta(hours=24)
+    ):
+        return False
+
+    if publication_key.startswith("ai:recycle:v1:"):
+        expected_key = paid_recycling_key_current(
+            creator_id=creator.pk,
+            anchor_id=current_id,
+        )
+
+        return bool(
+            anchor
+            and publication_key == expected_key
+            and published.filter(
+                source_path=source_path
+            ).exists()
+        )
+
+    if publication_key.startswith("ai:retry:v1:"):
+        return publication_key == paid_fresh_retry_key_current(
+            creator_id=creator.pk,
+            source_path=source_path,
+        )
+
+    if publication_key != paid_fresh_publication_key(
+        creator_id=creator.pk,
+        source_path=source_path,
+    ):
+        return False
+
+    # Fresh paid media must not already have a reservation.
+    return not ScheduledPublication.objects.filter(
+        creator=creator,
+        source_path=source_path,
+    ).exists()
+
+
 def reserve_ai_publication(
     *,
     creator,
@@ -67,6 +296,7 @@ def reserve_ai_publication(
     title,
     content,
     preparation_marker=PREPARING_MARKER,
+    expected_paid_anchor_id=None,
 ):
     """Atomically reserve one AI publication per creator."""
 
@@ -82,12 +312,28 @@ def reserve_ai_publication(
     if not source_path or not content:
         raise ValueError("Reservation requires source and content")
 
+    if (
+        publication_key.startswith("ai:paid:v1:")
+        and expected_paid_anchor_id is None
+    ):
+        return None
+
     with transaction.atomic():
         locked_creator = (
             get_user_model().objects
             .select_for_update()
             .get(pk=creator.pk)
         )
+
+        if expected_paid_anchor_id is not None:
+            if not paid_generation_current(
+                creator=locked_creator,
+                expected_anchor_id=expected_paid_anchor_id,
+                publication_key=publication_key,
+                source_path=source_path,
+                scheduled_for=scheduled_for,
+            ):
+                return None
 
         if creator_has_active_ai_publication(locked_creator):
             return None

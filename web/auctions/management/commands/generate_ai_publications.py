@@ -1,12 +1,18 @@
 import os
+import io
+import warnings
 import hashlib
 import json
 import random
+from hashlib import sha256
+from random import Random
 import stat
 from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -21,6 +27,10 @@ from auctions.ai_services.legacy_gemma_closer import CreativeCloserError
 from auctions.ai_services.legacy_publication_reservation import (
     claim_existing_ai_preparation,
     reserve_ai_publication,
+    paid_generation_current,
+    paid_fresh_publication_key,
+    paid_recycling_key_current,
+    paid_fresh_retry_key_current,
     claim_ai_reservation,
 )
 from auctions.ai_services.legacy_claimed_preparation import (
@@ -29,6 +39,7 @@ from auctions.ai_services.legacy_claimed_preparation import (
 )
 from auctions.ai_services.secure_creator_media import (
     MAX_SOURCE_BYTES,
+    read_creator_media,
 )
 from auctions.ai_services.creator_hashtag_selection import (
     split_creator_hashtag_pool,
@@ -51,6 +62,7 @@ IMAGE_EXTENSIONS = {
     ".jpg",
     ".jpeg",
     ".png",
+    ".webp",
 }
 
 EXCLUDED_DIRECTORY_NAMES = {
@@ -96,6 +108,38 @@ def publication_key(account, source_path):
     ).hexdigest()[:24]
 
     return f"ai:{account.lower()}:{digest}"
+
+
+def choose_public_media_id(
+    *,
+    eligible_ids,
+    publication_counts,
+    previous_id,
+    publication_key,
+):
+    """Prefer least-used eligible media and avoid consecutive repeats."""
+
+    candidates = sorted(set(eligible_ids))
+
+    if not candidates:
+        raise ValueError("No eligible AutoPost images available.")
+
+    if len(candidates) > 1 and previous_id in candidates:
+        candidates.remove(previous_id)
+
+    least_used = min(
+        publication_counts.get(media_id, 0)
+        for media_id in candidates
+    )
+
+    preferred = [
+        media_id for media_id in candidates
+        if publication_counts.get(media_id, 0) == least_used
+    ]
+
+    seed = sha256(publication_key.encode("utf-8")).digest()
+
+    return Random(seed).choice(preferred)
 
 
 class Command(BaseCommand):
@@ -145,10 +189,8 @@ class Command(BaseCommand):
         for pack_name in creator["packs"]:
             pack = source_root / pack_name
 
-            if not pack.is_dir():
-                raise CommandError(
-                    f"Creator pack missing: {pack}"
-                )
+            if not pack.is_dir() or pack.is_symlink():
+                continue
 
             for path in pack.rglob("*"):
                 if not path.is_file():
@@ -193,6 +235,53 @@ class Command(BaseCommand):
                 eligible.append(relative)
 
         return sorted(eligible)
+
+    def _choose_valid_source(
+        self, *, source_root, eligible, rng
+    ):
+        remaining = list(eligible)
+
+        while remaining:
+            relative = rng.choice(remaining)
+            remaining.remove(relative)
+
+            try:
+                raw = read_creator_media(
+                    source_root=source_root,
+                    relative_path=relative,
+                )
+
+                with warnings.catch_warnings():
+                    warnings.simplefilter(
+                        "error",
+                        Image.DecompressionBombWarning,
+                    )
+
+                    with Image.open(io.BytesIO(raw)) as image:
+                        if image.format not in {
+                            "JPEG", "PNG", "WEBP",
+                        }:
+                            continue
+
+                        image.verify()
+
+                    with Image.open(io.BytesIO(raw)) as image:
+                        image.load()
+
+                return relative
+
+            except (
+                ValidationError,
+                OSError,
+                ValueError,
+                SyntaxError,
+                EOFError,
+                Image.DecompressionBombError,
+                Image.DecompressionBombWarning,
+            ):
+                continue
+
+        return None
 
     def handle(self, *args, **options):
         source_root = Path(
@@ -356,12 +445,46 @@ class Command(BaseCommand):
 
             latest = history.first()
 
-            already_scheduled = set(
-                history.values_list(
-                    "source_path",
-                    flat=True,
-                )
+            from auctions.ai_services.autopost_publication_billing import (
+                billing_enabled,
+                approved_pilot_ids,
             )
+
+            paid = (
+                billing_enabled()
+                and user.pk in approved_pilot_ids()
+            )
+
+            paid_anchor_id = None
+            selected_key = None
+            published = []
+
+            if paid:
+                published = list(
+                    ScheduledPublication.objects.filter(
+                        creator=user,
+                        status=ScheduledPublication.STATUS_PUBLISHED,
+                        publication_key__startswith="ai:",
+                        media_asset__isnull=True,
+                        published_at__isnull=False,
+                    ).order_by("-published_at", "-pk")
+                )
+
+                paid_anchor_id = (
+                    published[0].pk if published else 0
+                )
+
+                already_scheduled = set(
+                    ScheduledPublication.objects.filter(
+                        creator=user
+                    ).values_list("source_path", flat=True)
+                )
+            else:
+                already_scheduled = set(
+                    history.values_list(
+                        "source_path", flat=True
+                    )
+                )
 
             eligible = self._eligible_files(
                 source_root=source_root,
@@ -369,52 +492,132 @@ class Command(BaseCommand):
                 already_scheduled=already_scheduled,
             )
 
-            if not eligible:
-                raise CommandError(
-                    f"@{account} has no eligible images."
+            # Always try fresh and valid media first.
+            source_path = self._choose_valid_source(
+                source_root=source_root,
+                eligible=eligible,
+                rng=rng,
+            )
+
+            if source_path is None and paid and published:
+
+                key = paid_recycling_key_current(
+                    creator_id=user.pk,
+                    anchor_id=paid_anchor_id,
                 )
 
-            source_path = rng.choice(eligible)
+                if key is not None and not (
+                    ScheduledPublication.objects.filter(
+                        publication_key=key
+                    ).exists()
+                ):
+
+                    counts = {}
+
+                    for previous in published:
+                        path = previous.source_path
+                        counts[path] = counts.get(path, 0) + 1
+
+                    available = set(
+                        self._eligible_files(
+                            source_root=source_root,
+                            creator=creator,
+                            already_scheduled=set(),
+                        )
+                    ) & set(counts)
+
+                    while available:
+                        chosen = choose_public_media_id(
+                            eligible_ids=available,
+                            publication_counts=counts,
+                            previous_id=published[0].source_path,
+                            publication_key=key,
+                        )
+
+                        available.remove(chosen)
+
+                        source_path = self._choose_valid_source(
+                            source_root=source_root,
+                            eligible=[chosen],
+                            rng=rng,
+                        )
+
+                        if source_path is not None:
+                            selected_key = key
+                            break
+
+            if source_path is None and paid:
+
+                failed_paths = set(
+                    ScheduledPublication.objects.filter(
+                        creator=user,
+                        status=ScheduledPublication.STATUS_FAILED,
+                        publication_key__startswith="ai:",
+                        media_asset__isnull=True,
+                    ).values_list("source_path", flat=True)
+                )
+
+                failed_paths &= set(
+                    self._eligible_files(
+                        source_root=source_root,
+                        creator=creator,
+                        already_scheduled=set(),
+                    )
+                )
+
+                while failed_paths:
+                    chosen = rng.choice(sorted(failed_paths))
+                    failed_paths.remove(chosen)
+
+                    retry_key = paid_fresh_retry_key_current(
+                        creator_id=user.pk,
+                        source_path=chosen,
+                    )
+
+                    if retry_key is None:
+                        continue
+
+                    source_path = self._choose_valid_source(
+                        source_root=source_root,
+                        eligible=[chosen],
+                        rng=rng,
+                    )
+
+                    if source_path is not None:
+                        selected_key = retry_key
+                        break
+
+            if source_path is None:
+                self.stderr.write(
+                    f"@{account} has no eligible decodable images; "
+                    "skipping creator."
+                )
+                continue
+
+            if selected_key is None:
+                if paid:
+                    selected_key = paid_fresh_publication_key(
+                        creator_id=user.pk,
+                        source_path=source_path,
+                    )
+                else:
+                    selected_key = publication_key(account, source_path)
 
             if latest is None:
                 scheduled_for = (
-                    initial_start
-                    + slot_spacing * slot_index
+                    initial_start + slot_spacing * slot_index
                 )
             else:
                 scheduled_for = max(
                     now,
-                    latest.scheduled_for
-                    + RELEASE_INTERVAL,
+                    latest.scheduled_for + RELEASE_INTERVAL,
                 )
 
-            # CUT-17: preserve a full 24-hour interval
-            # after the most recent successful AI release.
-            from auctions.ai_services.autopost_publication_billing import (
-                billing_enabled,
-                approved_pilot_ids,
-            )
-
-            if billing_enabled() and user.pk in approved_pilot_ids():
-                last_success = (
-                    ScheduledPublication.objects
-                    .filter(
-                        creator=user,
-                        status=ScheduledPublication.STATUS_PUBLISHED,
-                        publication_key__startswith="ai:",
-                        media_asset__isnull=True,
-                        published_at__isnull=False,
-                    )
-                    .order_by("-published_at")
-                    .values_list("published_at", flat=True)
-                    .first()
+            if paid and published:
+                scheduled_for = max(
+                    scheduled_for,
+                    published[0].published_at + RELEASE_INTERVAL,
                 )
-
-                if last_success is not None:
-                    scheduled_for = max(
-                        scheduled_for,
-                        last_success + RELEASE_INTERVAL,
-                    )
 
             hashtag_pool = creator.get(
                 "post_style",
@@ -503,6 +706,8 @@ class Command(BaseCommand):
                     "account": account,
                     "source_path": source_path,
                     "scheduled_for": scheduled_for,
+                    "selected_key": selected_key,
+                    "paid_anchor_id": paid_anchor_id,
                     "title": title,
                     "content": content,
                     "copy_source": copy_source,
@@ -526,10 +731,7 @@ class Command(BaseCommand):
             source_path = proposal["source_path"]
             scheduled_for = proposal["scheduled_for"]
 
-            key = publication_key(
-                account,
-                source_path,
-            )
+            key = proposal["selected_key"]
 
             self.stdout.write(
                 f"{scheduled_for.isoformat()} "
@@ -546,6 +748,13 @@ class Command(BaseCommand):
                     os.environ.get("FANZ_AUTOPOSTER_V2_ENABLED", "0")
                     == "1"
                 )
+                paid_kwargs = {}
+
+                if proposal["paid_anchor_id"] is not None:
+                    paid_kwargs["expected_paid_anchor_id"] = (
+                        proposal["paid_anchor_id"]
+                    )
+
                 reservation = reserve_ai_publication(
                     preparation_marker=(
                         "ai_v2_preparing" if use_v2 else "ai_preparing"
@@ -556,6 +765,7 @@ class Command(BaseCommand):
                     scheduled_for=scheduled_for,
                     title=proposal["title"],
                     content=proposal["content"],
+                    **paid_kwargs,
                 )
 
                 if reservation is None:
@@ -595,6 +805,22 @@ class Command(BaseCommand):
                 continue
 
             with transaction.atomic():
+                if proposal["paid_anchor_id"] is not None:
+                    locked_creator = (
+                        User.objects.select_for_update().get(
+                            pk=proposal["creator"].pk
+                        )
+                    )
+
+                    if not paid_generation_current(
+                        creator=locked_creator,
+                        expected_anchor_id=proposal["paid_anchor_id"],
+                        publication_key=key,
+                        source_path=source_path,
+                        scheduled_for=scheduled_for,
+                    ):
+                        continue
+
                 _, was_created = (
                     ScheduledPublication.objects.get_or_create(
                         publication_key=key,

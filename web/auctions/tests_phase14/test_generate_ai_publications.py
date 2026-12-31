@@ -36,7 +36,7 @@ def write_image(path):
 
 
 class GenerateAIPublicationsTests(TestCase):
-    def test_eligible_files_skips_avif_and_webp(self):
+    def test_eligible_files_accepts_webp_but_skips_avif(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             pack = root / "PackA"
@@ -69,6 +69,7 @@ class GenerateAIPublicationsTests(TestCase):
                     "PackA/photo.jpeg",
                     "PackA/photo.jpg",
                     "PackA/photo.png",
+                    "PackA/photo.webp",
                 ],
             )
 
@@ -76,6 +77,7 @@ class GenerateAIPublicationsTests(TestCase):
                 "photo.png",
                 "photo.jpg",
                 "photo.jpeg",
+                "photo.webp",
             ):
                 (pack / name).unlink()
 
