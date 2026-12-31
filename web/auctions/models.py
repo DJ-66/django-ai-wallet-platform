@@ -1260,7 +1260,7 @@ class UserProfile(models.Model):
     x_url = models.URLField(blank=True)
     tiktok = models.URLField(blank=True)
     telegram = models.URLField(blank=True)
-    whatsapp = models.CharField(max_length=40, blank=True)
+    whatsapp = models.CharField(max_length=255, blank=True)
 
     featured_link_1_label = models.CharField(max_length=80, blank=True)
     featured_link_1_url = models.URLField(blank=True)
@@ -1291,6 +1291,12 @@ class UserProfile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+
+    @property
+    def whatsapp_url(self):
+        from .profile_whatsapp import whatsapp_profile_url
+
+        return whatsapp_profile_url(self.whatsapp)
 
     def __str__(self):
         return self.display_name or self.user.username

@@ -220,8 +220,8 @@
                     <a href="{{ profile.telegram }}" target="_blank" rel="noopener">✈️ Telegram</a>
                 {% endif %}
 
-                {% if profile.whatsapp %}
-                    <a href="https://wa.me/{{ profile.whatsapp }}" target="_blank" rel="noopener">📱 WhatsApp</a>
+                {% if profile.whatsapp_url %}
+                    <a href="{{ profile.whatsapp_url }}" target="_blank" rel="noopener">📱 WhatsApp</a>
                 {% endif %}
 
                 {% if profile.featured_link_1_label and profile.featured_link_1_url %}

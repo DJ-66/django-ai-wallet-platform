@@ -1157,6 +1157,29 @@ class UserProfileForm(forms.ModelForm):
             "spellcheck": "false",
         })
 
+    def clean_whatsapp(self):
+        from .profile_whatsapp import whatsapp_profile_url
+
+        value = self.cleaned_data.get("whatsapp", "").strip()
+
+        if not value:
+            return ""
+
+        if whatsapp_profile_url(value):
+            return value
+
+        # Do not block unrelated edits to existing profiles
+        # solely because a legacy value is unsupported.
+        if self.instance.pk and self.instance.whatsapp == value:
+            return value
+
+        raise forms.ValidationError(
+            _(
+                "Enter a WhatsApp telephone number, "
+                "wa.me link or WhatsApp group invitation URL."
+            )
+        )
+
     def clean_sui_address(self):
         import re
 
